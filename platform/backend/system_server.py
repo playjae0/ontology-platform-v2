@@ -255,6 +255,8 @@ class World:
                     "events": self.events, "screen": self.screen[-600:]}
 
     def grid(self):
+        if self._grid is None and not self.flow.get("doc"):   # 문서 없는 흐름(골격 확정) — 원본 보기 대신 안내
+            self._grid = {"none": True, "note": self.flow.get("hint") or "이 흐름은 문서를 읽지 않는다 — 판단 재료는 오른쪽 카드"}
         if self._grid is None:
             rc, out = system(["show", "grid", self.doc(), "--json"], self.env)
             self._grid = next((json.loads(ln) for ln in out.splitlines() if ln.startswith("{")),

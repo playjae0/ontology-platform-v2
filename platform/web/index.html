@@ -189,6 +189,7 @@ function rowMarks(){
 function fileBar(extra){const name=(GRID?.path||ST?.doc||'').split('/').pop();return `<div class="filebar"><b>${esc(name)}</b> · ${esc(GRID?.format||'')} ${extra||''}</div>`}
 function renderLeft(){
  if(!GRID){$('left').innerHTML='<div class="pane">원본을 읽는 중…</div>';return}
+ if(GRID.none){$('left').innerHTML=`<div class="pane"><b>문서 없음</b><p class="small">${esc(GRID.note||'')}</p></div>`;return}
  if(GRID.error){$('left').innerHTML=`<div class="pane err">원본을 못 읽었다 — ${esc(GRID.error)}</div><pre class="told">${esc(GRID.out||'')}</pre>`;return}
  if(GRID.sheets?.length)return renderSheet();
  if(GRID.paragraphs)return renderParas();

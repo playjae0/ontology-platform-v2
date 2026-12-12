@@ -115,6 +115,9 @@ FLOWS += [
 
 FLOWS += [
     # ---------------------------------------------------------------- 준비(bootstrap 뒤 골격 확정)
+    {"id": "prep_confirm", "func": "준비", "label": "process 골격 확정 — 파생 대표 흐름 뷰 대조", "doc": "",
+     "steps": _ask(["skeleton-confirm", "process", "--by", "작업대"]), "sites": ["prep.skeleton_confirm"],
+     "hint": "json 통로는 아직 확정을 받지 않는다(B255 — 뷰 대조를 통로로 받을지 사용자 결정 대기). 흐름 뷰를 보이고 거부 문면으로 멈춘다."},
 ]
 
 BY_ID = {f["id"]: f for f in FLOWS}

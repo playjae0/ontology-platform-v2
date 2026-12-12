@@ -574,3 +574,9 @@
 - 비교 — `io_compare --base 705739f` 시나리오 20(인입 13 + 등록 7) 모두 같음 · `--static` 빠진 need 0 · system_guard 통과
 - 문답 셋은 mock 관문에서 rc 1(생성 답 없음) — 원본과 같은 끝
 - 가결정 D-334 · 명세 · core · parser 바꿈 0
+
+## S2 준비 — 골격 확정 자리: 카드 준비 · json 거부 그대로 · 흐름 1 (2026-12-12 · 칸 0.1)
+
+- 자리 — `prep.skeleton_confirm` 재료 · 선택지 준비, json 통로는 여전히 확정하지 않는다(D-335 ② — 사용자 판단 목록)
+- 화면 — 문서 없는 흐름은 원본 보기 자리에 안내 · 흐름 뷰와 거부 문면이 화면 줄로
+- system_guard 통과 · `io_compare --static` 빠진 need 0 · 명세 · core · parser 바꿈 0
