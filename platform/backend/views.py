@@ -65,7 +65,9 @@ def ledger_view(home, doc_type):
         m = _GATE.search(ln)
         if m:
             gate.append({"v": m[1], "code": m[2], "text": m[3].strip()})
+    ap = _read(d / "approval.json")
     return {"doc_type": doc_type, "revision": st.get("revision"), "samples": st.get("samples") or [],
+            "approved": {"by": ap.get("승인자"), "at": ap.get("시점")} if isinstance(ap, dict) else None,
             "header_row": exp.get("header_row"), "data_start_row": exp.get("data_start_row"),
             "columns": cols.get("columns") or [], "gate": gate,
             "fail": [g for g in gate if g["v"] == "FAIL"],
@@ -165,3 +167,94 @@ def parsed_view(home, doc_id, grid):
     return {"doc_id": doc_id, "payload_kind": parsed.get("payload_kind"), "doc_type": parsed.get("doc_type"),
             "header": {s: {"row": v[1], "cols": v[0]} for s, v in colmap.items()}, "labels": labels,
             "rows": rows, "ditto": ditto, "records": len(parsed["records"])}
+
+
+# ---------------------------------------------------------------- 정보층 스키마 — 열 ↔ 필드 연결
+_ROLE_KO = {"anchor": "공정 좌표", "entity": "개체(노드)", "attribute": "값 — 개체에 붙음", "content": "글 — 개체에 붙음", "meta": "그래프 밖"}
+
+
+def _schema_file(home, work, doc_type, st):
+    """이 등록이 쓰는 문서 유형 스키마 — 검수 상태의 `schema`(초안 판) → 활성 등록부 → fixture 순."""
+    for p in (st.get("schema"), Path(home) / "registry" / "schemas" / f"{doc_type}.json",
+              Path(work or "") / "fixtures" / "fixtures" / "schemas" / f"{doc_type}.json"):
+        if p and Path(p).is_file():
+            return Path(p)
+    return None
+
+
+def schema_view(home, work, doc_type):
+    """등록 화면 오른쪽 「정보층 스키마」 재료 — 읽기만.
+
+    - 층의 카테고리(정의문)와 부모 관계: `layers/common.json` · `layers/<층>/config.json`(시스템 사본 그대로)
+    - 이 형식의 필드: 문서 유형 스키마 `fields` + `use_blocks`로 합류한 블록 필드(`schemas/blocks.json`) + 구조 필드(`_structural`)
+    - 열 ↔ 필드: 열 판정 대장(`registry/review/<형식>/columns.json`) — 시스템이 **받아 적은** 연결(화면이 지은 것이 아니다)
+    - 다른 등록 형식의 필드: 참고(이 형식 어댑터의 expects에 없으면 지시 글로는 못 넣는다 — 재생성 몫)
+    """
+    home = Path(home)
+    d = home / "registry" / "review" / str(doc_type)
+    st, cols = _read(d / "state.json", {}) or {}, (_read(d / "columns.json", {}) or {}).get("columns") or []
+    sp = _schema_file(home, work, doc_type, st)
+    sch = _read(sp, {}) if sp else {}
+    if not sch:
+        return {"none": True, "doc_type": doc_type}
+    layer = sch.get("layer")
+    blocks = _read(_ROOT / "schemas" / "blocks.json", {}) or {}
+    common = _read(_ROOT / "layers" / "common.json", {}) or {}
+    lconf = _read(_ROOT / "layers" / str(layer) / "config.json", {}) or {}
+    defs = lconf.get("categories") or {}
+    cats = [{"name": k, "home": v.get("home"), "def": defs.get(k) or ""} for k, v in (common.get("categories") or {}).items()
+            if layer in (v.get("used_by") or [])]
+    rels = [{"lower": p.get("lower"), "upper": p.get("upper"), "rel": p.get("rel"), "src": p.get("src"), "def": p.get("정의문")}
+            for p in common.get("parent_pairs") or []]
+    by_field = {}
+    for c in cols:
+        if c.get("field"):
+            by_field.setdefault(c["field"], []).append(c)
+    fields = []
+
+    def add(name, spec, src):
+        spec = spec if isinstance(spec, dict) else {}
+        role = spec.get("role")
+        att = spec.get("attach_to_field")
+        fields.append({"name": name, "role": role, "role_ko": _ROLE_KO.get(role, ""), "src": src,
+                       "category": spec.get("category") or spec.get("target_category"), "attach_to": att,
+                       "attr_name": spec.get("attr_name"), "optional": bool(spec.get("optional")),
+                       "note": spec if isinstance(spec, str) else None,
+                       "cols": [{"col": c["col"], "label": c.get("label"), "status": c.get("status"), "by": c.get("by")}
+                                for c in by_field.get(name, [])]})
+    for b in sch.get("use_blocks") or []:
+        for name, spec in (blocks.get(b) or {}).items():
+            add(name, spec, f"블록 {b}")
+    for name, spec in (sch.get("fields") or {}).items():
+        add(name, spec, "형식 스키마")
+    known = {f["name"] for f in fields}
+    for name, why in ((blocks.get("_structural") or {}).items()):
+        if not name.startswith("_"):
+            add(name, {}, "구조 필드")
+            fields[-1]["note"] = why
+    for name in by_field:                                   # 대장에는 있는데 스키마 · 블록 · 구조 목록에 없는 필드(예: context)
+        if name not in known and name not in (blocks.get("_structural") or {}):
+            add(name, {}, "대장에만")
+    for f in fields:                                        # 열이 아니라 시스템이 채우는 필드(원본 위치 · 청크 위치)
+        f["auto"] = f["name"] in ("source_locator", "section")
+    for f in fields:                                        # 값 · 글은 붙는 개체의 카테고리를 따른다
+        if not f["category"] and f["attach_to"]:
+            tgt = next((x for x in fields if x["name"] == f["attach_to"]), None)
+            f["category"] = tgt and tgt["category"]
+    edges = [{"from": e.get("from"), "rel": e.get("relation"), "to": e.get("to")} for e in sch.get("edges") or []]
+    other = []
+    seen = set()
+    for p in sorted(list((home / "registry" / "schemas").glob("*.json")) + list((Path(work or "") / "fixtures" / "schemas").glob("*.json"))):
+        if p.stem == doc_type or p.stem in seen:
+            continue
+        s = _read(p, {}) or {}
+        if s.get("layer") != layer or not s.get("fields"):
+            continue
+        seen.add(p.stem)
+        other.append({"doc_type": p.stem, "fields": [{"name": k, "role": (v or {}).get("role"),
+                                                     "category": (v or {}).get("category")} for k, v in s["fields"].items()
+                                                    if k not in known]})
+    unlinked = [{"col": c["col"], "label": c.get("label"), "role": c.get("role"), "status": c.get("status")}
+                for c in cols if not c.get("field")]
+    return {"doc_type": doc_type, "layer": layer, "schema_file": sp.name, "use_blocks": sch.get("use_blocks") or [],
+            "categories": cats, "relations": rels, "edges": edges, "fields": fields, "other": other, "unlinked": unlinked}

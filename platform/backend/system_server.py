@@ -99,6 +99,11 @@ class World:
                         f"build_interpret(sys.argv[1])")
                 subprocess.run([sys.executable, "-c", code, str(self.work / "gen" / x["ppt"])], cwd=str(ROOT), env=self.env,
                                check=True, capture_output=True, timeout=120)
+            elif "regen" in x:                          # mock 재생성 답(flows.MOCK_REGEN) — 이 세계의 fixture 사본에만
+                fx = self.work / "fixtures" / "fixtures"
+                for n in range(1, int(x.get("upto", 30)) + 1):
+                    shutil.copy(ROOT / (x["src"] + ".py"), fx / "adapters" / f"{x['regen']}_rev{n}.py")
+                    shutil.copy(ROOT / (x["src"] + ".json"), fx / "schemas" / f"{x['regen']}_rev{n}.json")
             elif "knobs" in x:
                 home = Path(self.env["ONTO_MOCK_HOME"])
                 home.mkdir(parents=True, exist_ok=True)
@@ -130,21 +135,24 @@ class World:
         self._bump()
         return True, None
 
-    #: 흐름이 끝난 뒤 **같은 세계에서** 이어 치는 명령 — 화면 조작이 만든 글을 시스템 명령으로(서버가 명령을 짓는다 · 화면은 글만 보낸다)
-    MORE = {"instruct": lambda f, text: ["register", "review", f["reg_type"], "--allow-mock", "--instruct", text]}
+    #: 흐름이 끝난 뒤 **같은 세계에서** 이어 치는 명령 — 화면 조작이 만든 글을 시스템 명령으로(서버가 명령을 짓는다 · 화면은 글만 보낸다).
+    #: 등록 → 확정 → 인입이 **같은 문서 · 같은 세계**로 이어진다(흐름의 `then`에 있는 것만).
+    MORE = {"instruct": lambda w, text: ["register", "review", w.flow["reg_type"], "--allow-mock", "--instruct", text],
+            "confirm": lambda w, text: ["register", "confirm", w.flow["reg_type"], "--allow-mock"],
+            "ingest": lambda w, text: ["ingest-file", w.doc(), "--doc-type", w.flow["reg_type"], "--allow-mock", "--step"]}
 
     def more(self, kind, text):
-        """등록 격자 조작(헤더 행 · 열 역할 클릭)이 지은 지시 글 → `register review <형식> --instruct "<글>"` 한 줄을 이어 돈다."""
+        """등록 격자 조작(헤더 행 · 열 ↔ 필드 클릭)이 지은 지시 글 → `register review <형식> --instruct "<글>"`, 또는 확정 · 인입 한 줄을 이어 돈다."""
         text = " ".join(str(text or "").split())
-        if kind not in self.MORE or not self.flow.get("reg_type"):
+        if kind not in self.MORE or not self.flow.get("reg_type") or kind not in self.flow.get("then", ["instruct"]):
             return False, "이 흐름에는 이어 칠 명령이 없다"
-        if not text:
+        if kind == "instruct" and not text:
             return False, "보낼 지시 글이 비었다"
         if not self.cmd:
             return False, "흐름을 먼저 시작한다"
         if self.running():
             return False, "시스템이 아직 돌고 있다"
-        st = {"cmd": self.MORE[kind](self.flow, text), "ask": True, "keep": False, "rc": None, "more": True}
+        st = {"cmd": self.MORE[kind](self, text), "ask": True, "keep": False, "rc": None, "more": True, "kind": kind}
         with self.lock:
             self.steps.append(st)
             self.cmd.append(st["cmd"])
@@ -292,6 +300,8 @@ class World:
         """화면 재료 — 시스템 산출물 읽기(`views.py`) · 등록 열 대장 · 구조 겹침(파싱 계약) · 셀 판정(판정 대장 + 그래프)."""
         if what == "ledger":
             return views.ledger_view(self.home(), self.flow.get("reg_type")) if self.flow.get("reg_type") else {"none": True}
+        if what == "schema":
+            return views.schema_view(self.home(), self.work, self.flow.get("reg_type")) if self.flow.get("reg_type") else {"none": True}
         if not self.doc_id() or not self.grid().get("sheets"):
             return {"none": True}
         if what == "parsed":
@@ -335,7 +345,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, self.world.state(since, wait=min(float(qs.get("wait", "0") or 0), 25.0)))
         if path == "/api/grid":
             return self._send(200, self.world.grid())
-        if path in ("/api/ledger", "/api/parsed", "/api/cells"):
+        if path in ("/api/ledger", "/api/schema", "/api/parsed", "/api/cells"):
             return self._send(200, self.world.views(path.rsplit("/", 1)[1]))
         if path == "/api/flows":
             return self._send(200, {"flows": flows.public(), "now": self.world.flow["id"]})
