@@ -1,0 +1,18 @@
+{
+ "what": "CP01 관리계획서(bootstrap이 등록해 둔 형식 cp) — 표 인입 한 걸음씩 · 골격 칸 처분 기본 답",
+ "flow": "wb_ing",
+ "stages": [
+  {
+   "name": "인입",
+   "screen": {
+    "start": true
+   },
+   "cli": [
+    "ingest-file",
+    "tests/fixtures/raw/CP01.xlsx",
+    "--allow-mock",
+    "--step"
+   ]
+  }
+ ]
+}

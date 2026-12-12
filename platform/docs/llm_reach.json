@@ -1,0 +1,406 @@
+{
+ "from": "tools/io_scenarios",
+ "scenarios": {
+  "ingest_coord": {
+   "what": "인입 — 파일명(노칭_CP01)으로 문서 좌표 제안 → 노드 고르기",
+   "rc": 0,
+   "sites": [
+    "ingest.doc_coord"
+   ],
+   "llm": {
+    "mock:judge": {
+     "core/matcher.py:436": 18
+    }
+   }
+  },
+  "ingest_deck": {
+   "what": "인입 — 시험 덱(pptx) 덱 구조 고치기",
+   "rc": 0,
+   "sites": [
+    "ingest.go.step",
+    "ingest.deck",
+    "ingest.deck",
+    "ingest.go.step",
+    "ingest.go.step",
+    "ingest.go.extract",
+    "ingest.human_gate",
+    "ingest.go.write_result",
+    "ingest.go.step",
+    "ingest.go.step"
+   ],
+   "llm": {
+    "hint:deck": {
+     "core/build/deck.py:211": 1
+    },
+    "hint:reading": {
+     "core/build/reading.py:194": 10
+    },
+    "hint:outline": {
+     "core/build/outline.py:363": 1
+    },
+    "mock:extract": {
+     "core/build/extract.py:310": 11
+    }
+   }
+  },
+  "ingest_extract_human": {
+   "what": "인입 — DOC02(docx) 추출 예고 · 사람 후보",
+   "rc": 0,
+   "sites": [
+    "ingest.go.step",
+    "ingest.go.step",
+    "ingest.go.step",
+    "ingest.go.extract",
+    "ingest.human_gate",
+    "ingest.go.write_result",
+    "ingest.go.step",
+    "ingest.go.step"
+   ],
+   "llm": {
+    "hint:structure": {
+     "core/build/sheet_tree.py:220": 1
+    },
+    "hint:outline": {
+     "core/build/outline.py:363": 1
+    },
+    "mock:extract": {
+     "core/build/extract.py:310": 2
+    }
+   }
+  },
+  "ingest_gate_pick": {
+   "what": "인입 — 표 문서(CP01) 골격 칸 한 줄을 구조 답(pick)으로 처분: json은 pick {verb:a}, TTY는 a를 친다 — 같은 산출",
+   "rc": 0,
+   "sites": [
+    "ingest.go.step",
+    "ingest.go.step",
+    "ingest.gate_table",
+    "ingest.gate_table",
+    "ingest.go.judge_preview",
+    "ingest.go.process_group",
+    "ingest.go.process_group",
+    "ingest.go.write_result",
+    "ingest.go.step",
+    "ingest.go.step"
+   ],
+   "llm": {
+    "mock:gate_judge": {
+     "core/state/gate_judge.py:178": 1
+    },
+    "ask:gate_judge": {
+     "core/state/gate_judge.py:190": 1
+    },
+    "mock:judge": {
+     "core/matcher.py:436": 19
+    }
+   }
+  },
+  "ingest_interpret": {
+   "what": "인입 — 시험 덱 쪽 해석 확인",
+   "rc": 0,
+   "sites": [
+    "ingest.go.step",
+    "ingest.deck",
+    "ingest.interpret"
+   ],
+   "llm": {
+    "hint:deck": {
+     "core/build/deck.py:211": 1
+    },
+    "hint:interpret": {
+     "core/build/interpret.py:242": 5,
+     "core/build/interpret.py:254": 2
+    }
+   }
+  },
+  "ingest_judge_mid": {
+   "what": "인입 — CP01 판정 중간 멈춤(10호출마다)",
+   "rc": 0,
+   "sites": [
+    "ingest.go.judge_mid"
+   ],
+   "llm": {
+    "mock:judge": {
+     "core/matcher.py:436": 18
+    }
+   }
+  },
+  "ingest_lens_cap": {
+   "what": "인입 — TOC01 렌즈 둘 · 렌즈 호출 상한 1 넘음",
+   "rc": 0,
+   "sites": [
+    "ingest.go.step",
+    "ingest.go.step",
+    "ingest.go.step",
+    "ingest.go.lens_preview",
+    "ingest.go.lens_cap",
+    "ingest.human_gate",
+    "ingest.human_gate",
+    "ingest.go.write_result",
+    "ingest.go.step",
+    "ingest.go.step"
+   ],
+   "llm": {
+    "hint:structure": {
+     "core/build/sheet_tree.py:220": 1
+    },
+    "hint:outline": {
+     "core/build/outline.py:363": 2
+    },
+    "mock:extract": {
+     "core/build/extract.py:310": 4
+    }
+   }
+  },
+  "ingest_prose": {
+   "what": "인입 — 등록한 산문 종류(RFQ01) 단계마다 묻기: 사람 관문 포함",
+   "rc": 0,
+   "sites": [
+    "ingest.go.step",
+    "ingest.go.step",
+    "ingest.go.step",
+    "ingest.go.extract",
+    "ingest.human_gate",
+    "ingest.go.write_result",
+    "ingest.go.step",
+    "ingest.go.step"
+   ],
+   "llm": {
+    "hint:structure": {
+     "core/build/sheet_tree.py:220": 3
+    },
+    "hint:outline": {
+     "core/build/outline.py:363": 1
+    },
+    "mock:extract": {
+     "core/build/extract.py:310": 9
+    }
+   }
+  },
+  "ingest_provisional": {
+   "what": "인입 — PFMEA01 골격 칸에서 같은 것(m 스태킹::비전검사) → 같은 짧은 이름 노드 모두에 넣기(예)",
+   "rc": 0,
+   "sites": [
+    "ingest.go.step",
+    "ingest.go.step",
+    "ingest.gate_table",
+    "ingest.provisional",
+    "ingest.gate_table",
+    "ingest.go.judge_preview",
+    "ingest.go.write_result",
+    "ingest.go.step",
+    "ingest.go.step"
+   ],
+   "llm": {
+    "mock:gate_judge": {
+     "core/state/gate_judge.py:178": 1
+    },
+    "ask:gate_judge": {
+     "core/state/gate_judge.py:190": 1
+    },
+    "mock:judge": {
+     "core/matcher.py:436": 57
+    }
+   }
+  },
+  "ingest_sheet_roles": {
+   "what": "인입 — MIX01 여러 시트 문서 시트 역할 정하기",
+   "rc": 0,
+   "sites": [
+    "ingest.sheet_roles"
+   ],
+   "llm": {
+    "hint:structure": {
+     "core/build/sheet_tree.py:220": 1
+    },
+    "hint:outline": {
+     "core/build/outline.py:363": 1
+    },
+    "mock:extract": {
+     "core/build/extract.py:310": 2
+    }
+   }
+  },
+  "ingest_table": {
+   "what": "인입 — 표 문서(CP01) 단계마다 묻기(--step): 단계 관문 · 골격 칸 표 · 판정 예고 · 공정 그룹 · 쓰기 전 판정",
+   "rc": 0,
+   "sites": [
+    "ingest.go.step",
+    "ingest.go.step",
+    "ingest.gate_table",
+    "ingest.go.judge_preview",
+    "ingest.go.process_group",
+    "ingest.go.process_group",
+    "ingest.go.write_result",
+    "ingest.go.step",
+    "ingest.go.step"
+   ],
+   "llm": {
+    "mock:gate_judge": {
+     "core/state/gate_judge.py:178": 1
+    },
+    "ask:gate_judge": {
+     "core/state/gate_judge.py:190": 1
+    },
+    "mock:judge": {
+     "core/matcher.py:436": 18
+    }
+   }
+  },
+  "ops_review": {
+   "what": "정리 — 쌓인 수정 큐를 검토 표로(ops review): 한 건 받고 나머지 건너뛰기",
+   "rc": 0,
+   "sites": [
+    "ops.review",
+    "ops.review"
+   ],
+   "llm": {
+    "mock:gate_judge": {
+     "core/state/gate_judge.py:178": 2
+    },
+    "ask:gate_judge": {
+     "core/state/gate_judge.py:190": 2
+    }
+   }
+  },
+  "register_basic": {
+   "what": "등록 생성 — DOC01(docx) 전부 산문 → 고정 어댑터로(예)",
+   "rc": 0,
+   "sites": [
+    "register.basic"
+   ],
+   "llm": {
+    "told:instruct": {
+     "cli/register/variant.py:272": 2
+    }
+   }
+  },
+  "register_form": {
+   "what": "등록 생성 — FONT01 형태 판정이 서지 않음 → 사람이 산문(prose)으로",
+   "rc": 0,
+   "sites": [
+    "register.form"
+   ],
+   "llm": {
+    "told:instruct": {
+     "cli/register/variant.py:272": 2
+    }
+   }
+  },
+  "register_gate_more": {
+   "what": "등록 생성 — IPQC 양식으로 CP01 · 관문 FAIL 뒤 더 돌릴까",
+   "rc": 1,
+   "sites": [
+    "register.interview",
+    "register.interview",
+    "register.interview",
+    "register.gate_more"
+   ],
+   "llm": {
+    "mock:generate": {
+     "cli/register/draft.py:47": 2,
+     "cli/interview.py:435": 1,
+     "cli/interview.py:304": 1
+    },
+    "draft:generate": {
+     "cli/register/generate.py:574": 1,
+     "cli/register/gate.py:756": 1
+    },
+    "told:instruct": {
+     "cli/register/variant.py:272": 4,
+     "cli/interview.py:468": 1
+    }
+   }
+  },
+  "register_interview": {
+   "what": "등록 생성 — IPQC01 문답(질문 번호 고르기 · 교정 · 확정 요약)",
+   "rc": 1,
+   "sites": [
+    "register.interview",
+    "register.interview",
+    "register.interview",
+    "register.interview"
+   ],
+   "llm": {
+    "mock:generate": {
+     "cli/interview.py:435": 2,
+     "cli/interview.py:304": 1,
+     "cli/register/draft.py:47": 2
+    },
+    "told:instruct": {
+     "cli/interview.py:468": 2,
+     "cli/register/variant.py:272": 4
+    },
+    "draft:generate": {
+     "cli/register/generate.py:574": 1,
+     "cli/register/gate.py:756": 1
+    }
+   }
+  },
+  "register_interview_prior": {
+   "what": "등록 생성 — IPQC01 이전 문답이 있을 때 넣을까",
+   "rc": 1,
+   "sites": [
+    "register.interview_prior",
+    "register.interview",
+    "register.interview",
+    "register.interview",
+    "register.interview",
+    "register.interview"
+   ],
+   "llm": {
+    "mock:generate": {
+     "cli/interview.py:435": 2,
+     "cli/interview.py:304": 1,
+     "cli/register/draft.py:47": 2
+    },
+    "told:instruct": {
+     "cli/interview.py:468": 2,
+     "cli/register/variant.py:272": 4
+    },
+    "draft:generate": {
+     "cli/register/generate.py:574": 1,
+     "cli/register/gate.py:756": 1
+    }
+   }
+  },
+  "register_prose": {
+   "what": "등록 생성 — 산문 문서(RFQ01) 새 종류: 시트 역할 · 고정 어댑터 묻기",
+   "rc": 0,
+   "sites": [
+    "register.sheet_roles",
+    "register.basic"
+   ],
+   "llm": {
+    "told:instruct": {
+     "cli/register/variant.py:272": 2
+    }
+   }
+  },
+  "register_rehearsal": {
+   "what": "등록 검수 — DOC01 추출 리허설 켤까",
+   "rc": 0,
+   "sites": [
+    "register.rehearsal"
+   ],
+   "llm": {
+    "hint:structure": {
+     "core/build/sheet_tree.py:220": 1
+    }
+   }
+  },
+  "register_roles": {
+   "what": "등록 생성 — RFQ01 시트 역할을 번호:역할로 · 고정 어댑터",
+   "rc": 0,
+   "sites": [
+    "register.sheet_roles",
+    "register.basic"
+   ],
+   "llm": {
+    "told:instruct": {
+     "cli/register/variant.py:272": 2
+    }
+   }
+  }
+ }
+}
