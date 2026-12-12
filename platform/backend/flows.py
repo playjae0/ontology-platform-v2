@@ -41,6 +41,21 @@ def _ask(*cmds):
 DECK = {"ppt": "B233S.pptx"}
 
 FLOWS = [
+    # ---------------------------------------------------------------- 작업대(03 시안 흐름 — ① 올리기 ② 등록 ③ 인입 ④ 결과)
+    # 등록은 새 형식이어야 보인다 — mock에서 생성 초안(fixture)이 있는 표 형식은 ipqc뿐이라 IPQC01이다. CP01의 형식 cp는
+    # bootstrap이 이미 등록해 두므로 CP01은 등록을 건너뛰고 인입으로 간다(지문 스캔 → cp).
+    {"id": "wb_reg", "func": "작업대", "stage": "reg", "reg_type": "ipqc",
+     "label": "② 등록 — IPQC01 공정검사성적서(새 형식 ipqc)", "doc": RAW + "IPQC01.xlsx",
+     "steps": _ask(_gen("ipqc", "quality", RAW + "IPQC01.xlsx")),
+     "hint": "격자의 행 번호를 눌러 헤더 끝 · 데이터 시작을, 열 머리(A, B…)를 눌러 역할을 고르면 그 조작이 지시 글이 되어 "
+             "register review --instruct로 시스템에 간다. mock 초안은 관문 G13 · G14에서 늘 멈춘다(확정까지는 못 간다).",
+     "sites": []},
+    {"id": "wb_ing", "func": "작업대", "stage": "ing",
+     "label": "③ 인입 · ④ 결과 — CP01 관리계획서(등록된 형식 cp)", "doc": RAW + "CP01.xlsx",
+     "steps": _ask(_ing(RAW + "CP01.xlsx", "--step")),
+     "hint": "파싱 뒤 원본에 공정 띠 · 상동(〃) 겹침, 골격 칸 처분은 빨간 행 + 오른쪽 나무 클릭, 쓰기 전에는 셀마다 판정 색, "
+             "끝나면 셀을 눌러 노드 · 엣지를 본다.",
+     "sites": ["ingest.go.step", "ingest.gate_table", "ingest.go.judge_preview", "ingest.go.process_group", "ingest.go.write_result"]},
     # ---------------------------------------------------------------- 인입
     {"id": "cp01", "func": "인입", "label": "CP01 관리계획서 — 표 인입 한 걸음씩", "doc": RAW + "CP01.xlsx",
      "steps": _ask(_ing(RAW + "CP01.xlsx", "--step")),
@@ -126,4 +141,5 @@ BY_ID = {f["id"]: f for f in FLOWS}
 def public():
     """화면에 내는 목록 — 명령은 글로(사람이 무엇이 도는지 본다)."""
     return [{"id": f["id"], "func": f["func"], "label": f["label"], "doc": f["doc"], "hint": f.get("hint"), "sites": f.get("sites", []),
+             "stage": f.get("stage"), "reg_type": f.get("reg_type"),
              "steps": [{"cmd": " ".join(s["cmd"]), "ask": s["ask"]} for s in f["steps"]], "pre": f.get("pre", [])} for f in FLOWS]
