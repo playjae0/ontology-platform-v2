@@ -1,0 +1,41 @@
+{
+ "what": "등록 생성 — IPQC01 이전 문답이 있을 때 넣을까",
+ "setup": [
+  [
+   "register",
+   "generate",
+   "ipqc",
+   "quality",
+   "tests/fixtures/raw/IPQC01.xlsx",
+   "--allow-mock",
+   "--interview"
+  ]
+ ],
+ "run": [
+  "register",
+  "generate",
+  "ipqc",
+  "quality",
+  "tests/fixtures/raw/IPQC01.xlsx",
+  "--allow-mock",
+  "--interview"
+ ],
+ "say": [
+  "n",
+  "",
+  "",
+  "",
+  "",
+  ""
+ ],
+ "pick": [
+  {
+   "verb": "no"
+  },
+  null,
+  null,
+  null,
+  null,
+  null
+ ]
+}

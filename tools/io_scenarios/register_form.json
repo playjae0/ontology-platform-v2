@@ -1,0 +1,20 @@
+{
+ "what": "등록 생성 — FONT01 형태 판정이 서지 않음 → 사람이 산문(prose)으로",
+ "setup": [],
+ "run": [
+  "register",
+  "generate",
+  "bfont",
+  "process",
+  "tests/fixtures/raw/FONT01.xlsx",
+  "--allow-mock"
+ ],
+ "say": [
+  "prose"
+ ],
+ "pick": [
+  {
+   "verb": "prose"
+  }
+ ]
+}

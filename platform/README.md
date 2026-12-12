@@ -16,7 +16,7 @@ Windows (PowerShell, VS Code 터미널):
 ```
 git clone https://github.com/playjae0/ontology-platform-v2.git
 cd ontology-platform-v2
-git checkout claude/v2-ingest-sites
+git checkout claude/v2-register-sites
 py -3.11 -m venv .venv            # py가 없으면: python -m venv .venv
 .venv\Scripts\Activate.ps1        # 막히면: Set-ExecutionPolicy -Scope Process Bypass
 python -m pip install openpyxl
@@ -30,7 +30,7 @@ macOS · Linux: 같은 순서에서 `python3 -m venv .venv` · `source .venv/bin
 
 ### 화면
 
-- **문서함**(첫 화면): 흐름 목록 — 기능(인입) · 문서 · 그 흐름이 지나는 판단 자리. 흐름 옆 「고르기」 → 위 상자의 「시작」. 위 상자는 그 흐름이 돌릴 명령을 글로 보인다.
+- **문서함**(첫 화면): 흐름 목록 — 기능(인입 · 등록) · 문서 · 그 흐름이 지나는 판단 자리. 흐름 옆 「고르기」 → 위 상자의 「시작」. 위 상자는 그 흐름이 돌릴 명령을 글로 보인다.
 - **왼쪽 원본 보기**: 형식마다 다르다 — 엑셀은 격자(병합 · 굵게 · 채움 색), docx는 문단 · 표, pptx는 슬라이드 · 도형 글, pdf는 쪽 글.
   판단 재료가 가리키는 행 · 문단 · 슬라이드에 빨강 테두리가 켜진다.
 - **오른쪽 판단 카드**: 자리마다 재료(단계 예고 · 처분 표 · 사람 후보 · 문서 좌표 제안 · 시트 역할 · 덱 구조 · 쓰기 전 판정 · 상한 · 그룹 · 판정 중간)와
@@ -54,6 +54,21 @@ macOS · Linux: 같은 순서에서 `python3 -m venv .venv` · `source .venv/bin
 
 mock으로 닿지 않는 인입 자리 넷(구조 시트 · 구조 펼침 · 읽기 확인 · 개요 노드)은 카드만 있고 흐름이 없다.
 
+### 흐름 — 등록
+
+| 흐름 | 문서 | 지나는 판단 자리 |
+|---|---|---|
+| reg_form | FONT01.xlsx | 표인가 산문인가 |
+| reg_basic | DOC01.docx | 고정 어댑터로 갈까 |
+| reg_roles | RFQ01.xlsx | 시트 역할 · 고정 어댑터 |
+| reg_rehearsal | DOC01.docx(검수) | 추출 리허설 켤까 |
+| reg_interview | IPQC01.xlsx | 문답 — 질문 · 라운드 끝 교정 · 확정 요약 |
+| reg_prior | IPQC01.xlsx | 이전 문답을 넣을까 · 문답 |
+| reg_gate_more | CP01.xlsx(IPQC 양식) | 문답 · 관문 FAIL 뒤 더 돌릴까 |
+
+문답이 있는 흐름 셋은 mock에 생성 답이 없어 관문에서 멈춘다(rc 1 · 화면 「흐름이 멈췄다」) — 문답 화면까지가 흐름이다.
+mock으로 닿지 않는 등록 자리 넷(변형 이름 · 헤더 범위 · 안 읽은 열 · 좌표 LLM)은 카드만 있고 흐름이 없다.
+
 ### 클릭 확인 차례(PC)
 
 1. 문서함 → **cp01** 고르기 → 시작: 단계 카드에서 계속 → 골격 칸 처분 카드에서 R14가 켜지는지 → 「그대로 연결」 → 끝까지 → 「흐름이 끝났다」.
@@ -62,7 +77,10 @@ mock으로 닿지 않는 인입 자리 넷(구조 시트 · 구조 펼침 · 읽
 4. **doc02** · **ppt**: 왼쪽이 문단 · 슬라이드로 바뀌는지, 사람 후보 카드에서 고르기.
 5. **deck**: 덱 구조 카드에서 말 칸에 `2 공정 노칭,스태킹` → 확정.
 6. **toc_cap**: 렌즈 호출 상한 카드에서 예.
-7. 끝 화면의 「새 세계에서 다시」 · 「문서함」, 위쪽 「문서함」 단추가 도는지.
+7. **reg_form**: 형태 카드에서 「산문」(「표」는 LLM 생성으로 가 mock에서 멈춘다).
+8. **reg_interview**: 질문 카드에서 선택지 1 → 교정 칸에 `검사자는 I열` → 「진행」 → 확정 요약 카드에서 「맞다」, 결정 행의 「수정」 단추도 눌러 본다.
+9. **reg_gate_more**: 흐름 상자의 안내대로 답하면 「더 돌릴까」 카드가 뜬다 → 「여기서 끝」.
+10. 끝 화면의 「새 세계에서 다시」 · 「문서함」, 위쪽 「문서함」 단추가 도는지.
 
 API(화면이 쓰는 것): `GET /api/flows` · `POST /api/flow {"id"}` · `GET /api/grid` ·
 `GET /api/state?since=<판>&wait=<초>`(오래 기다리는 GET) · `POST /api/start` ·

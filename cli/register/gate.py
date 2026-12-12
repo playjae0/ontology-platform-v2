@@ -11,7 +11,7 @@ from cli.prompt import (  # noqa: F401
     KIT_NOTE, VOCAB_SECTIONS, _dir, _strip_kit_notes, _dump_prompt, _strip_module_doc,
     _reference_adapter, generate_template, _render_template, _vocab_excerpt, _sent_size)
 from core import paths
-from cli import _screen
+from cli import _screen, need_material
 from core.state import fixtures, log, registry, store
 from parser import pipeline, preflight, profile, reader, tagger
 from pathlib import Path
@@ -406,7 +406,8 @@ def _ask_more(doc_type, codes):
           f"[n] 여기서 끝 — 관문 FAIL이라 confirm은 막힌다.")
     print(f"       n 뒤에도 이어갈 수 있다:  "
           f"python -m cli.register review {doc_type} --instruct \"…\"")
-    go = _screen.answer("   더 돌릴까? [Y/n] ", "Yes", eof=None, need=_screen.need("register.gate_more", "기계 관문", doc_type=doc_type))
+    go = _screen.answer("   더 돌릴까? [Y/n] ", "Yes", eof=None, need=_screen.need("register.gate_more", "기계 관문", doc_type=doc_type, **need_material.yn(
+        f"자동 수정 1회 뒤에도 FAIL {len(codes)}건", list(codes), "문답 열고 재생성(LLM)", "여기서 끝 — confirm 막힘")))
     if go is None:
         print("   (비대화형 — 기본 Y로 이어간다)")
         return True

@@ -77,3 +77,35 @@ def deck(table):
                                                   for r in table or []]},
             "options": [{"verb": "continue", "say": "c", "label": "계속"}, {"verb": "stop", "say": "q", "label": "멈춤"},
                         {"verb": "fix", "say": "{text}", "text": "text", "label": "고침(<슬라이드> 제목|이어짐|공정 …)"}]}
+
+
+def yn(title, facts, yes, no):
+    """예/아니오 한 자리(등록 · 준비) — 제목 + 화면 줄 + 두 답에 그 자리의 뜻(라벨) · need 키워드."""
+    return {"material": lines(title, facts), "options": [{"verb": "yes", "say": "y", "label": yes}, {"verb": "no", "say": "n", "label": no}]}
+
+
+def question(i, q, imp, opts, understanding=None):
+    """문답 질문 하나 — 질문 · 중요도 · 번호 선택지 · 이해 요약 · 글쇠(번호 · 빈 줄=건너뜀 · 진행 · 문장) · need 키워드."""
+    return {"material": {"kind": "question", "no": i, "q": q, "importance": imp, "choices": list(opts or []),
+                         "understanding": understanding},
+            "options": [*({"verb": f"o{k}", "say": str(k), "label": f"{k}) {o}"} for k, o in enumerate(opts or [], 1)),
+                        {"verb": "skip", "say": "", "label": "건너뜀"}, {"verb": "go", "say": "진행", "label": "진행(문답 끝)"},
+                        {"verb": "text", "say": "{text}", "text": "text", "label": "문장으로 답"}]}
+
+
+def extra():
+    """문답 라운드 끝 — 교정/추가 한 줄(빈 줄 · 진행 · 문장) · need 키워드."""
+    return {"material": lines("라운드 끝 — 교정 · 추가 한 줄", ["매칭은 표를 보고 문장으로 — 예: 공정구분은 F열 · 측정방법은 이 양식에 없음",
+                                                       "빈 줄 = 없음(다음 라운드) · 진행 = 문답 끝"]),
+            "options": [{"verb": "none", "say": "", "label": "없음"}, {"verb": "go", "say": "진행", "label": "진행(문답 끝)"},
+                        {"verb": "text", "say": "{text}", "text": "text", "label": "교정·추가 문장"}]}
+
+
+def decisions(ds, retry=False):
+    """확정 요약 — 항목(주제 · 결정 · 까닭 · 라운드) · 글쇠(Y · 수정 <번호> · 추가 <문장> · 문답 길이면 n=다시 1회) · need 키워드."""
+    return {"material": {"kind": "decisions", "items": [{"topic": d.get("topic", ""), "decision": d.get("decision", ""),
+                                                         "reason": d.get("reason", ""), "round": d.get("round")} for d in ds]},
+            "options": [{"verb": "yes", "say": "", "label": "맞다 — 생성으로"},
+                        {"verb": "fix", "say": "수정 {n}", "n": "int", "label": "수정(번호)"},
+                        {"verb": "add", "say": "추가 {text}", "text": "text", "label": "추가(문장)"},
+                        *([{"verb": "retry", "say": "n", "label": "요약 다시(1회)"}] if retry else [])]}

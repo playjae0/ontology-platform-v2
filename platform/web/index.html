@@ -247,7 +247,7 @@ const BTN=(verb,label,cls='',args={})=>`<button type="button" class="${cls}" dat
 function head(n,title,sub){return `<div class="k">${esc(n.stage?.['구간']||'')} · ${esc(n.site)} · ${esc(n.stage?.['단계']||'')} · 물음 ${n.id}</div><h3>${esc(title)}</h3>${sub?`<p class="small">${esc(sub)}</p>`:''}`}
 function told(n,open){const b=(n.block||[]).join('\n');return b?`<details ${open?'open':''}><summary class="small">시스템 화면 줄 ${(n.block||[]).length}줄</summary><div class="told">${esc(b)}</div></details>`:''}
 function goActs(n,extra=''){return `<div class="acts">${has(n,'continue')?BTN('continue',opt(n,'continue').label||'계속','go'):''}${extra}${has(n,'stop')?BTN('stop',opt(n,'stop').label||'멈춤'):''}</div>`}
-function say(n,ph){const t=opt(n,'text')||opt(n,'fix')||opt(n,'set')||opt(n,'node');return t?`<p class="small" style="margin-top:10px">${esc(t.label||'글로 답')} — 시스템이 그 자리의 지금 해석으로 읽는다:</p><div class="row"><input id="say" placeholder="${esc(ph||'')}"><button type="button" id="sayb" data-v="${esc(t.verb)}" data-k="${esc(Object.keys(t).find(k=>t[k]==='text')||'')}">보내기</button></div>`:''}
+function say(n,ph){const t=(n.options||[]).find(o=>Object.values(o).includes('text'));return t?`<p class="small" style="margin-top:10px">${esc(t.label||'글로 답')} — 시스템이 그 자리의 지금 해석으로 읽는다:</p><div class="row"><input id="say" placeholder="${esc(ph||'')}"><button type="button" id="sayb" data-v="${esc(t.verb)}" data-k="${esc(Object.keys(t).find(k=>t[k]==='text')||'')}">보내기</button></div>`:''}
 function tail(n){return `${rejectNote(n)}${err?`<p class="err">${esc(err)}</p>`:''}`}
 function rest(n,used){const r=(n.options||[]).filter(o=>!used.includes(o.verb)&&!Object.values(o).includes('int')&&!Object.values(o).includes('text'));return r.length?`<div class="acts">${r.map(o=>BTN(o.verb,o.label||o.verb)).join('')}</div>`:''}
 
@@ -278,6 +278,12 @@ const CARD={
   `<dl class="facts"><dt>행</dt><dd>${m.rows}</dd><dt>값</dt><dd>${s['값']??''}</dd><dt>붙음 / 새로</dt><dd>${o['붙음']??''} / ${o['새로']??''}</dd><dt>보류</dt><dd>${o['보류']??''}</dd><dt>LLM 호출</dt><dd>${s['호출']??''} · 누계 ${(m.total||{})['호출']??''}</dd></dl>${told(n)}${goActs(n)}`},
  progress(n,m){const p=m.total?Math.round(100*m.values/m.total):0;return head(n,`판정 중간 — 값 ${m.values}/${m.total}`,`판정 호출 ${m.calls} · 남은 값 ${m.left}`)+
   `<div class="pbar"><i style="width:${p}%"></i></div>${told(n)}${goActs(n)}`},
+ question(n,m){return head(n,`문답 Q${m.no}. ${m.q}`,m.importance||'')+(m.understanding?`<p class="small">이해 요약 — ${esc(m.understanding)}</p>`:'')+
+  `<ul class="queue">${(m.choices||[]).map((c,i)=>`<li><span>${i+1}) ${esc(c)}</span>${BTN('o'+(i+1),'고르기','',{})}</li>`).join('')}</ul>`+
+  `<div class="acts">${BTN('skip','건너뜀')}${BTN('go','진행(문답 끝)')}</div>${say(n,'문장으로 답')}${told(n)}`},
+ decisions(n,m){return head(n,`확정 요약 — ${m.items.length}항목`,'이것이 생성의 입력이다. 맞으면 생성으로 · 고칠 항목은 「수정」 · 더할 것은 문장으로')+
+  `<ol class="queue">${m.items.map((d,i)=>`<li><span><b>[${esc(d.topic)}]</b> ${esc(d.decision)} <small>— ${esc(d.reason)}${d.round!=null?` (r${d.round})`:''}</small></span>${BTN('fix','수정','',{n:i+1})}</li>`).join('')}</ol>`+
+  `<div class="acts">${BTN('yes','맞다 — 생성으로','go')}${has(n,'retry')?BTN('retry','요약 다시(1회)'):''}</div>${say(n,'추가할 문장')}${told(n)}`},
  lines(n,m){return head(n,m.title)+`<ul class="queue">${(m.lines||[]).map(l=>`<li>${esc(l)}</li>`).join('')}</ul>${told(n)}<div class="acts">${(n.options||[]).filter(o=>!Object.values(o).includes('text')).map((o,i)=>BTN(o.verb,o.label||o.verb,i===0?'go':'')).join('')}</div>${say(n)}`},
 };
 function judgeFallback(n){

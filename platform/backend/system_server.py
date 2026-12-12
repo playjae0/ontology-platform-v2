@@ -77,7 +77,7 @@ class World:
         self.needs, self.events, self.screen, self.answers, self.rejected = [], [], [], {}, {}
         self.rc, self.cmd = None, None
         self.gen += 1
-        self.steps = [{"cmd": self._argv(s["cmd"]), "ask": s["ask"], "rc": None} for s in self.flow["steps"]]
+        self.steps = [{"cmd": self._argv(s["cmd"]), "ask": s["ask"], "keep": s.get("keep", False), "rc": None} for s in self.flow["steps"]]
         self.at = -1
         self._grid = None
         self._bump()
@@ -151,10 +151,10 @@ class World:
                 st["rc"] = rc
             self.log(step=i, end=rc)
             self._bump()
-            if rc != 0:
+            if rc != 0 and not st.get("keep"):          # keep = 준비 단계가 멈춰도(rc≠0) 남긴 기록으로 다음 줄을 돈다
                 break
         with self.lock:
-            self.rc = next((s["rc"] for s in self.steps if s["rc"] not in (None, 0)), 0)
+            self.rc = next((s["rc"] for s in self.steps if s["rc"] not in (None, 0) and not s.get("keep")), 0)
             self.at = len(self.steps) if self.rc == 0 else self.at
         self._bump()
 

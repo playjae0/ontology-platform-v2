@@ -7,7 +7,7 @@ from cli.prompt import (  # noqa: F401
     KIT_NOTE, VOCAB_SECTIONS, _dir, _strip_kit_notes, _dump_prompt, _strip_module_doc,
     _reference_adapter, generate_template, _render_template, _vocab_excerpt, _sent_size)
 from core import paths
-from cli import _screen
+from cli import _screen, need_material
 from core.llm import check, gateway, points
 from core.state import fixtures, log, registry, store
 from parser import form
@@ -535,7 +535,9 @@ def ask_form(doc_type, layer, samples, judged):
     """
     print("  이 문서는 표(table)인가 산문(prose)인가?  "
           "table = LLM 생성 · prose = 고정 어댑터(LLM 0)")
-    ans = (_screen.answer("  [table/prose] ", "text", eof="", need=_screen.need("register.form", "형태")) or "").lower()
+    ans = (_screen.answer("  [table/prose] ", "text", eof="", need=_screen.need("register.form", "형태", material=need_material.lines(
+        "표(table)인가 산문(prose)인가 — 자동 판정이 서지 않았다", ["table = LLM 생성", "prose = 고정 어댑터(LLM 0)"]), options=[
+        {"verb": "table", "say": "table", "label": "표 — LLM 생성"}, {"verb": "prose", "say": "prose", "label": "산문 — 고정 어댑터"}])) or "").lower()
     if ans.startswith("p"):
         return "prose"
     if ans.startswith("t"):

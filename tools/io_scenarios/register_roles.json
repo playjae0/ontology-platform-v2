@@ -1,0 +1,25 @@
+{
+ "what": "등록 생성 — RFQ01 시트 역할을 번호:역할로 · 고정 어댑터",
+ "setup": [],
+ "run": [
+  "register",
+  "generate",
+  "brfq",
+  "process",
+  "tests/fixtures/raw/RFQ01.xlsx",
+  "--allow-mock"
+ ],
+ "say": [
+  "1:skip 2-4:read 5-7:ref",
+  "y"
+ ],
+ "pick": [
+  {
+   "verb": "set",
+   "text": "1:skip 2-4:read 5-7:ref"
+  },
+  {
+   "verb": "yes"
+  }
+ ]
+}

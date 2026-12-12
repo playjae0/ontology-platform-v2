@@ -11,17 +11,33 @@ import json
 import re
 
 from core.llm import gateway
-from cli import _screen
+from cli import _screen, need_material
 from cli.prompt import _sent_size, _vocab_excerpt
 from parser.normalizer import _col
+
+#: 다음 `_ask` 한 번의 need 재료(S2 — 질문 · 확정 요약) — 시험이 `_ask`를 `lambda prompt=""`로 갈아끼우므로 인자가 아닌 곁 자리로 넘긴다
+NEXT = {}
+
 
 def _ask(prompt=""):
     """문답 입력 한 줄 — 묻는 한 자리(`_screen.answer`)를 지난다(B118 ④) · 테스트가 이 이름을 갈아끼운다(대화형이라
     파이프로는 못 잰다). 답이 없으면(EOF · Ctrl-C) `EOFError` — 묻는 자리마다의 처분(「진행」)으로 간다."""
-    got = _screen.answer(prompt, "text", eof=None, need=_screen.need("register.interview", "문답"))
+    kw = dict(NEXT)
+    NEXT.clear()
+    got = _screen.answer(prompt, "text", eof=None, need=_screen.need("register.interview", "문답", **kw))
     if got is None:
         raise EOFError
     return got
+def _ask_with(prompt, kw):
+    """재료를 실은 `_ask` — 곁 자리(`NEXT`)에 놓고 부른다(갈아끼운 `_ask`면 재료는 버려진다)."""
+    NEXT.clear()
+    NEXT.update(kw)
+    try:
+        return _ask(prompt)
+    finally:
+        NEXT.clear()
+
+
 _RULE = "   " + "─" * 56
 
 
@@ -338,7 +354,7 @@ def confirm(decisions, columns=None, retry=None):
             print(ln)
         _show_decisions(decisions)
         try:
-            raw = _ask("   확정 요약이 맞나? [Y / 수정(번호) / 추가(문장)] > ").strip()
+            raw = _ask_with("   확정 요약이 맞나? [Y / 수정(번호) / 추가(문장)] > ", need_material.decisions(decisions, bool(retry))).strip()
         except (EOFError, KeyboardInterrupt, StopIteration):
             print("   (비대화형 — 확인 없이 요약 그대로 생성으로 간다)")
             return decisions
@@ -608,7 +624,8 @@ def _interview(pkg, on_round=None, context=None, memory=None):
             if opts:
                 print("       " + "  ".join(f"{k}) {o}" for k, o in enumerate(opts, 1)))
             try:
-                raw = _ask(f"   Q{i} 답 (번호 또는 문장 · 빈 줄=건너뜀 · «진행»=종료) > ").strip()
+                raw = _ask_with(f"   Q{i} 답 (번호 또는 문장 · 빈 줄=건너뜀 · «진행»=종료) > ",
+                                need_material.question(i, q["q"], imp, opts, out.get("understanding"))).strip()
             except (EOFError, KeyboardInterrupt):
                 raw = INTERVIEW_STOP[0]
                 print(f"   (입력 없음 — {raw})")
@@ -624,7 +641,7 @@ def _interview(pkg, on_round=None, context=None, memory=None):
             if rows is not None:
                 print("   매칭은 표를 보고 문장으로 — 예: 공정구분은 F열 · 측정방법은 이 양식에 없음 (엔터 = ✔ 줄 확정)")
             try:
-                extra = _ask("   교정/추가 (없으면 빈 줄 · «진행»=종료) > ").strip()
+                extra = _ask_with("   교정/추가 (없으면 빈 줄 · «진행»=종료) > ", need_material.extra()).strip()
             except (EOFError, KeyboardInterrupt):
                 extra = INTERVIEW_STOP[0]
                 print(f"   (입력 없음 — {extra})")

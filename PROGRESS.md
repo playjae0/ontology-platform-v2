@@ -567,3 +567,10 @@
 - 회귀 — doctor 전체: 새 붉음 3(show grid 머리말 칸 번호 · 봉투 format 읽기 · io_compare 낱말 「집」) + 코드 지도 낡음 → 고침 · 남은 붉음은 환경(PyMuPDF · soffice · 한글 글꼴 — test_intake · ingest_view · structure · g6_capture · p1_csv · p1_media · p3_recover)
 - 가결정 D-333 · 명세 바꿈 0 · core · parser 바꿈 0
 - 다음 — 등록 11 · 준비 1(쌓인 초안 PR)
+
+## S2 등록 — 등록 판단 자리를 화면에서: 문답 카드 · 예 · 아니오 자리 · 흐름 7 (2026-12-12 · 칸 0.3)
+
+- 자리 — 등록 11곳 중 7곳이 화면 흐름으로(형태 · 고정 어댑터 · 시트 역할 · 리허설 · 문답 · 이전 문답 · 관문 더) · 4곳(변형 · 헤더 범위 · 안 읽은 열 · 좌표 LLM)은 재료만 — D-334 ⑤
+- 비교 — `io_compare --base 705739f` 시나리오 20(인입 13 + 등록 7) 모두 같음 · `--static` 빠진 need 0 · system_guard 통과
+- 문답 셋은 mock 관문에서 rc 1(생성 답 없음) — 원본과 같은 끝
+- 가결정 D-334 · 명세 · core · parser 바꿈 0

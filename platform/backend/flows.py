@@ -90,6 +90,33 @@ FLOWS = [
      "sites": ["ingest.go.step", "ingest.go.lens_preview", "ingest.go.lens_cap"]},
 ]
 
+IV = ("ipqc", "quality")
+FLOWS += [
+    # ---------------------------------------------------------------- 등록
+    {"id": "reg_form", "func": "등록", "label": "FONT01 — 표인가 산문인가(형태 판정이 서지 않음)", "doc": RAW + "FONT01.xlsx",
+     "steps": _ask(_gen("bfont", "process", RAW + "FONT01.xlsx")), "sites": ["register.form"]},
+    {"id": "reg_basic", "func": "등록", "label": "DOC01 사양서(docx) — 고정 어댑터로 갈까", "doc": RAW + "DOC01.docx",
+     "steps": _ask(_gen("bdoc", "process", RAW + "DOC01.docx")), "sites": ["register.basic"]},
+    {"id": "reg_roles", "func": "등록", "label": "RFQ01 — 시트 역할 · 고정 어댑터", "doc": RAW + "RFQ01.xlsx",
+     "steps": _ask(_gen("brfq", "process", RAW + "RFQ01.xlsx")), "sites": ["register.sheet_roles", "register.basic"]},
+    {"id": "reg_rehearsal", "func": "등록", "label": "DOC01 검수 — 추출 리허설 켤까", "doc": RAW + "DOC01.docx",
+     "steps": _auto(_gen("bdoc", "process", RAW + "DOC01.docx")) + _ask(_review("bdoc")), "sites": ["register.rehearsal"]},
+    {"id": "reg_interview", "func": "등록", "label": "IPQC01 — 문답(질문 · 교정 · 확정 요약)", "doc": RAW + "IPQC01.xlsx",
+     "steps": _ask(_gen(*IV, RAW + "IPQC01.xlsx", "--interview")), "sites": ["register.interview"],
+     "hint": "mock 답이 없어 문답 뒤 생성은 관문에서 멈춘다(rc 1) — 문답 화면까지가 이 흐름이다."},
+    {"id": "reg_prior", "func": "등록", "label": "IPQC01 — 이전 문답이 남아 있을 때", "doc": RAW + "IPQC01.xlsx",
+     "steps": [{"cmd": _gen(*IV, RAW + "IPQC01.xlsx", "--interview"), "ask": False, "keep": True}]
+     + _ask(_gen(*IV, RAW + "IPQC01.xlsx", "--interview")), "sites": ["register.interview_prior", "register.interview"],
+     "hint": "준비 단계(첫 문답)는 mock 관문에서 멈추지만(rc 1) 문답 기록이 남아 다음 명령이 「이전 문답」을 묻는다."},
+    {"id": "reg_gate_more", "func": "등록", "label": "CP01을 IPQC 양식으로 — 관문 FAIL 뒤 더 돌릴까", "doc": RAW + "CP01.xlsx",
+     "steps": _ask(_gen(*IV, RAW + "CP01.xlsx")), "sites": ["register.interview", "register.gate_more"],
+     "hint": "첫 질문에 「검사자는 E열 · 검사일시는 F열」, 다음 교정 칸에 「진행」, 확정 요약은 맞다 → 「더 돌릴까」가 뜬다."},
+]
+
+FLOWS += [
+    # ---------------------------------------------------------------- 준비(bootstrap 뒤 골격 확정)
+]
+
 BY_ID = {f["id"]: f for f in FLOWS}
 
 

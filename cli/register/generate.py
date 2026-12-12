@@ -10,7 +10,7 @@ from cli.prompt import (  # noqa: F401
     KIT_NOTE, VOCAB_SECTIONS, _dir, _strip_kit_notes, _dump_prompt, _strip_module_doc,
     _reference_adapter, generate_template, _render_template, _vocab_excerpt, _sent_size)
 from core import paths
-from cli import _screen
+from cli import _screen, need_material
 from core.llm import check, gateway, points
 from core.state import fixtures, log, registry, store
 from core.state import catalog as _catalog
@@ -273,7 +273,11 @@ def _by_headers(doc_type, layer, samples):
         said, opt = (f"새 양식이다 — 가장 가까운 '{j['name']}'과 다른 헤더 {len(j['diff'])}({' · '.join(j['diff'][:5])}) · "
                      f"변형으로 만든다", f"--variant {name0}")
         ask = (f"   {said} · 이름 [엔터={name0}] ", "text")
-    go = _screen.answer(*ask, eof=None, need=_screen.need("register.variant", "양식 판단", doc_type=doc_type)) if _screen.interactive() else None
+    vm = need_material.yn(said, j.get("diff") or [], "그렇게", "아니오 — 지금 그대로") if ask[1] == "Yes" else {
+        "material": need_material.lines(said, j.get("diff") or []), "options": [{"verb": "enter", "say": "", "label": f"이름 {name0}"},
+                                                                               {"verb": "name", "say": "{text}", "text": "text", "label": "다른 이름"},
+                                                                               {"verb": "no", "say": "n", "label": "아니오"}]}
+    go = _screen.answer(*ask, eof=None, need=_screen.need("register.variant", "양식 판단", doc_type=doc_type, **vm)) if _screen.interactive() else None
     if go is None:
         raise SystemExit(f"[생성] {said} (비대화형 — 묻지 않고 멈춘다)\n  ▶ 다음 줄: {cmd} {opt}")   # [사용법]
     if go is False or str(go).lower() in ("n", "no", "ㅜ"):
@@ -384,7 +388,8 @@ def _cmd_generate_form(doc_type, layer, samples, hint, use_basic, no_basic, revi
                   f"{' '.join(str(x) for x in samples)} --use-basic")
             print(f"       └ {_prop['reason']}")
             print(f"  그래도 LLM 생성으로 가려면 --no-basic 을 붙여라.")
-            _go = _screen.answer("  고정 어댑터로 갈까? [Y/n] ", "Yes", eof=None, need=_screen.need("register.basic", "고정 어댑터", doc_type=doc_type))
+            _go = _screen.answer("  고정 어댑터로 갈까? [Y/n] ", "Yes", eof=None, need=_screen.need("register.basic", "고정 어댑터", doc_type=doc_type, **need_material.yn(
+                "표본이 전부 산문 포맷이다 — 고정 어댑터가 기본", [_prop["reason"]], "고정 어댑터(LLM 0)", "LLM 생성")))
             if _go is None:
                 # **비대화형이면 고정 어댑터로 간다** — 기본값이 「안전한 쪽」이다.
                 _go = True
