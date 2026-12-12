@@ -273,7 +273,7 @@ def _env(tree, run):
 
 def pre(x, tree, gen, env):
     """시나리오 `pre` 한 가지(화면 흐름 `platform/backend/flows.py`와 같은 꼴) — 레포 파일 사본 `{"copy", "to"}` · 레포 시험 덱
-    `{"ppt"}`(`tests/fixtures/make_ppt.build_interpret`) · 손잡이 `{"knobs"}`(mock 집의 `knobs.json`) — 0/1."""
+    `{"ppt"}`(`tests/fixtures/make_ppt.build_interpret`) · 손잡이 `{"knobs"}`(mock 루트 `ONTO_MOCK_HOME`의 `knobs.json`) — 0/1."""
     gen.mkdir(parents=True, exist_ok=True)
     try:
         if "copy" in x:

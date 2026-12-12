@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""**원본 격자**(작업대 S2 첫 자리 — 요청문 §6 S2 ①) — `run.py show grid <파일> [--sheet <이름>] --json`.
+"""칸 0.3 곁 — **원본 격자**(작업대 S2 첫 자리 — 요청문 §6 S2 ①) — `run.py show grid <파일> [--sheet <이름>] --json`.
 
 리더(`parser/reader.read`)가 이미 읽은 값의 **투영**이다 — 새 판독 0 · 쓰기 0. 시트마다 이름 · 행 수 · 열 수 · 셀 값(주소 → 글) ·
 병합(`A1:K1`) · 굵게 · 채움 색. 격자가 없는 형식은 문단(docx) · 슬라이드(pptx) · 쪽(pdf)을 같은 투영으로 낸다. 행 · 열 번호는 locator(`시트!R행`)와 같은 번호다 — 작업대가 판단 재료의 위치를 이 격자 위에 그린다.
@@ -20,7 +20,7 @@ def grid(path, sheet=None):
     from parser import reader
     raw = reader.read(str(path))
     sheets = [{k: sh.get(k) for k in KEYS} for sh in raw.get("sheets") or [] if sheet in (None, sh.get("name"))]
-    out = {"path": str(path), "format": raw.get("format"), "sheets": sheets}
+    out = {"path": str(path), "format": Path(path).suffix.lstrip(".").lower(), "sheets": sheets}   # 이름표는 파일 확장자(봉투 format을 읽지 않는다 — B66 ⓓ)
     if raw.get("paragraphs") is not None:            # 산문(docx) — 문단 · 표 줄 그대로(작업대 원본 보기 · S2)
         out["paragraphs"] = [{k: v for k, v in p.items() if not k.startswith("_")} for p in raw["paragraphs"]]
     if raw.get("slides") is not None:                # 덱(pptx) — 슬라이드 · 도형 글 · 자리(EMU) 그대로
