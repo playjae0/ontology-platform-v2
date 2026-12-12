@@ -1,10 +1,10 @@
 # -*- coding: utf-8 -*-
-"""작업대 보기 재료 — 시스템이 상태 자리에 **이미 쓴 산출물**을 읽기만 해서 화면 재료로 바꾼다(쓰기 0 · 시스템 import 0).
+"""작업대 보기 재료 — 시스템이 상태 자리에 **이미 쓴 산출물**을 읽기만 해서 화면 재료로 바꾼다(쓰기 0 · 시스템 import는 그래프 읽기의 GraphStore 하나).
 
 - `ledger_view` — 등록 검수 자리(`registry/review/<doc_type>/`)의 열 판정 대장 · 헤더/데이터 행 · 관문 결과.
   등록 격자(행 번호 클릭 → 헤더 끝 · 데이터 시작, 열 머리 클릭 → 역할)가 이 재료로 그려진다.
 - `cells_view` — 인입 판정 대장(`work/ingest_log/<doc>.json`) + 파싱 계약(`work/parsed/<doc>.json`의 `field_labels`)
-  + 그래프(`data/<layer>/graph.json`) → 원본 셀 하나마다 판정 · 노드 · 엣지. 셀 판정 색 · 셀↔노드 · 작은 그래프가 이 재료다.
+  + 층 그래프(시스템 `core.graph.GraphStore`로 읽는다 — 저장 파일을 아는 코드는 core/graph.py 하나) → 원본 셀 하나마다 판정 · 노드 · 엣지. 셀 판정 색 · 셀↔노드 · 작은 그래프가 이 재료다.
   쓰기 전(`ingest.go.write_result` 물음 중)에도 대장은 이미 있다 — 그때 노드는 아직 그래프에 없을 수 있다(`written` 거짓).
 
 읽는 파일의 꼴은 시스템 `core/build/ledger.py` · `cli/register/ledger.py`가 쓰는 그대로다. 꼴이 바뀌면 여기만 고친다.
@@ -13,7 +13,18 @@ from __future__ import annotations
 
 import json
 import re
+import sys
 from pathlib import Path
+
+_ROOT = Path(__file__).resolve().parents[2]          # 레포 루트 = 시스템 사본
+
+
+def _graph(home, layer):
+    """층 그래프 읽기 — 시스템의 유일한 입구 `GraphStore.for_layer`를 쓴다(B6 경계 · 읽기만)."""
+    if str(_ROOT) not in sys.path:
+        sys.path.insert(0, str(_ROOT))
+    from core.graph import GraphStore
+    return GraphStore.for_layer(layer, data_dir=Path(home) / "data").load()
 
 
 def _read(p, default=None):
@@ -89,9 +100,9 @@ def cells_view(home, doc_id, grid):
     colmap = {name: _header_cols(s, labels) for name, s in sheets.items()}
     graph, layers = {"nodes": {}, "edges": []}, sorted({r.get("layer") for r in led["rows"] if r.get("layer")})
     for lay in layers:
-        g = _read(home / "data" / lay / "graph.json") or {}
-        graph["nodes"].update(g.get("nodes") or {})
-        graph["edges"] += g.get("edges") or []
+        g = _graph(home, lay)
+        graph["nodes"].update(g.nodes)
+        graph["edges"] += g.edges
     cells, used = {}, set()
     for r in led["rows"]:
         sheet, _, rr = str(r.get("locator") or "").partition("!")
