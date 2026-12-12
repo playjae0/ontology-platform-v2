@@ -30,7 +30,7 @@ header button{min-height:34px;padding:4px 12px;background:transparent;color:#fff
 .chip{font-size:12.5px;padding:3px 9px;border-radius:999px;border:1px solid var(--line);background:var(--bg);white-space:nowrap}
 .chip.pass{border-color:var(--acc);color:var(--acc)}
 .chip.fail{border-color:var(--undec);color:var(--undec)}
-main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.82fr);height:calc(100vh - 106px);min-height:560px}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.82fr);height:calc(100vh - 142px);min-height:560px}
 #left{border-right:1px solid var(--line);display:flex;flex-direction:column;overflow:hidden}
 #right{display:grid;grid-template-rows:minmax(0,1.25fr) minmax(0,1fr);overflow:hidden}
 @media(max-width:900px){main{grid-template-columns:1fr;height:auto}#left{height:62vh;border-right:0;border-bottom:1px solid var(--line)}#right{grid-template-rows:auto auto}}
@@ -136,6 +136,41 @@ ol.cmds code{font-size:12px;word-break:break-all}
 .rolemenu button:hover:not(:disabled){background:var(--soft)}
 .rolemenu small{color:var(--sub);font-size:11.5px}
 .dot{width:10px;height:10px;border-radius:3px;display:inline-block;flex:none}
+/* ---- 열 ↔ 스키마 필드 · 단계 안내 · 진행 목록 */
+.g thead th .fld{display:block;font-size:11.5px;color:var(--ink);font-weight:700;max-width:110px;overflow:hidden;text-overflow:ellipsis;margin:2px auto 0}
+.g thead th .fld.none{color:var(--undec);font-weight:500}
+.g thead th .fld.pend{outline:2px dashed var(--ink);outline-offset:1px;border-radius:4px}
+.g thead th .cat{display:block;font-size:10.5px;color:var(--sub);font-weight:400}
+.g thead th.hlc{background:var(--mist);box-shadow:inset 0 -3px 0 var(--acc)}
+.g td.hlc{background:light-dark(#f0fbf5,#102419)}
+#guide{display:flex;flex-wrap:wrap;gap:2px 14px;padding:7px 16px;border-bottom:1px solid var(--line);font-size:13px;align-items:baseline}
+#guide b.now{font-size:14px}
+#guide span i{font-style:normal;color:var(--sub);margin-right:4px}
+#guide:empty{display:none}
+.prog{display:flex;gap:4px;flex-wrap:wrap;flex:1;list-style:none;margin:0;padding:0;counter-reset:p}
+.prog li{padding:5px 11px;border-radius:999px;background:rgba(255,255,255,.18);font-size:13px;white-space:nowrap}
+.prog li.done{background:rgba(255,255,255,.35)}.prog li.done::before{content:"✔ "}
+.prog li.on{background:#fff;color:#0b3d26;font-weight:700}.prog li.on::before{content:"● "}
+.prog li.skip{opacity:.6;text-decoration:line-through}
+.prog li.stop{background:var(--undec);color:#fff;font-weight:700}
+.prog li.click{cursor:pointer}
+.sch h3{font-size:13px;margin:10px 0 4px}
+.sch .cats{display:flex;flex-wrap:wrap;gap:6px}
+.sch .cats span{font-size:12.5px;padding:2px 9px;border-radius:999px;border:1px solid var(--line);background:var(--bg)}
+.sch ul.rels{list-style:none;padding:0;margin:0;font-size:12.5px}.sch ul.rels li{padding:2px 0}
+.sch table{border-collapse:collapse;width:100%;font-size:12.5px}
+.sch td,.sch th{border-bottom:1px solid var(--line);padding:4px 6px;text-align:left;vertical-align:top}
+.sch th{color:var(--sub);font-weight:500}
+.sch tr.f{cursor:pointer}.sch tr.f:hover{background:var(--bg)}
+.sch tr.hl{background:var(--mist);box-shadow:inset 3px 0 0 var(--acc)}
+.sch tr.empty td.c{color:var(--undec);font-weight:700}
+.sch tr.auto{opacity:.6}
+.sch .col{display:inline-block;min-width:22px;text-align:center;font-weight:700;border:1px solid var(--line);border-radius:5px;padding:0 4px;margin-right:3px;background:var(--bg)}
+.sch .col.pend{outline:2px dashed var(--ink)}
+.rolemenu{max-height:70vh;overflow:auto;min-width:300px}
+.rolemenu .sec{font-size:11.5px;color:var(--sub);padding:6px 8px 2px;border-top:1px solid var(--line);margin-top:2px}
+.rolemenu button.cur{background:var(--mist);font-weight:700}
+.read li.chk{color:var(--sub)}
 .legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--sub)}
 .legend span{display:inline-flex;gap:5px;align-items:center}
 .filebar{flex-wrap:wrap}
@@ -163,6 +198,7 @@ svg#mg text{font-size:11px;fill:var(--ink)}svg#mg .nd{cursor:pointer}
   <button id="reset" type="button">처음부터</button>
 </header>
 <div id="bar"></div>
+<div id="guide" aria-live="polite"></div>
 <main>
   <section id="left"></section>
   <section id="right">
@@ -177,7 +213,8 @@ svg#mg text{font-size:11px;fill:var(--ink)}svg#mg .nd{cursor:pointer}
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let ST=null, GRID=null, FLOWS=[], sheet=0, err='', busy=false, home=false, gridFor=null;
-let LEDGER=null, PARSED=null, CELLS=null, SEL=null, LIT=null, OVER=true, viewSig='', PEND={hdr:null,data:null,roles:{}};
+const P0=()=>({hdr:null,data:null,roles:{},fields:{}});
+let LEDGER=null, SCHEMA=null, PARSED=null, CELLS=null, SEL=null, LIT=null, OVER=true, viewSig='', PEND=P0(), HL=null;
 
 // ---------- 서버
 async function api(path,body){
@@ -211,25 +248,56 @@ const opt=(n,v)=>(n.options||[]).find(o=>o.verb===v);
 
 // ---------- 머리 · 단계 막대 — ① 올리기 ② 등록 ③ 인입 ④ 결과 (시안 03) · 막대에는 시스템이 지금 하는 일
 function lastStep(){for(const n of [...(ST?.needs||[])].reverse())if(n.material?.kind==='step'&&!n.auto)return n.material;return null}
+// 흐름이 지금 어느 명령에 있나 — 첫 줄(generate · ingest-file …) 뒤로 이어 친 줄(instruct · confirm · ingest)의 종류
+function phase(){const s=ST?.steps||[];for(let i=s.length-1;i>=0;i--)if(s[i].kind&&(s[i].rc!=null||ST.running&&i===ST.at))return s[i].kind;return ST?.cmd?'start':null}
 function stageNow(){
  const f=flow();
  if(!ST?.cmd||home)return 'up';
- if(f.stage==='reg'||f.func==='등록')return 'reg';
+ if(f.stage==='reg'){if(phase()==='ingest')return (ST.rc===0&&!ST.running&&CELLS&&!CELLS.none)?'res':'ing';return 'reg'}
  if(f.stage==='ing'||f.func==='인입')return (ST.rc===0&&!ST.running&&CELLS&&!CELLS.none)?'res':'ing';
  return 'up';
 }
-const WB={reg:'wb_reg',ing:'wb_ing'};
+// ---------- 단계 안내 — 단계마다 한 줄(하는 일 · 지금 정할 것 · 정하면 바뀌는 것 · 다음) + 전체 진행 목록(지난 ✔ · 지금 ● · 남은 것)
+const GUIDE={
+ up:{t:'문서 고르기',what:'등록할 문서를 고른다(오른쪽 문서함)',decide:'이 문서로 시작할지 — 「시작」',after:'임시 mock 세계에서 시스템이 이 문서를 읽기 시작한다',next:'초안 만들기'},
+ gen:{t:'초안 만들기',what:'시스템이 문서를 읽어 헤더 행 · 열마다 필드와 역할을 판정하고 어댑터 초안을 만든 뒤 기계 관문을 돌린다',decide:'없음 — 기다린다(관문 FAIL이면 시스템이 스스로 다시 만든다)',after:'열 판정 대장 · 관문 결과가 생긴다',next:'검토'},
+ rev:{t:'검토 — 행 · 열 ↔ 필드',what:'시스템이 정한 헤더 · 데이터 행과, 열마다 연결한 스키마 필드를 확인한다',decide:'틀린 열은 열 머리를 눌러 맞는 필드로, 틀린 행은 행 번호로 고친 뒤 「이 지시로 다시 돌리기」 · 맞으면 바로 확정',after:'지시 글이 register review --instruct로 가고, 시스템이 받아 적은 것만 ✔로 남는다',next:'등록 확정'},
+ conf:{t:'등록 확정',what:'검토한 어댑터 · 스키마를 등록부에 올린다(register confirm)',decide:'「등록 확정」을 누를지 — 관문을 모두 넘어야 눌린다',after:'이 형식 문서를 인입할 수 있게 된다(그래프는 아직 그대로)',next:'인입'},
+ ing:{t:'인입',what:'같은 문서를 방금 확정한 형식으로 읽어 그래프에 넣는다(ingest-file --step — 한 걸음씩 멈춘다)',decide:'걸음마다 계속할지, 쓰기 전 판정을 보고 쓸지',after:'노드 · 엣지가 층 그래프에 쓰인다',next:'결과'},
+ res:{t:'결과',what:'인입 결과를 원본 셀 위에서 본다',decide:'없음 — 셀을 누르면 그 값의 노드 · 근거 · 엣지, 노드를 누르면 원본 칸',after:'—',next:'끝(다시 하려면 「처음부터」)'},
+ skip:{t:'등록',what:'이 문서의 형식 cp는 bootstrap이 이미 등록해 두었다',decide:'',after:'',next:''},
+};
+function progress(){
+ const f=flow(), st=stageNow();
+ if(f.id==='wb_reg'){
+  const order=['up','gen','rev','conf','ing','res'];
+  let cur='up';
+  if(st==='res')cur='res'; else if(st==='ing')cur='ing';
+  else if(st==='reg'){const ph=phase();
+   if(ph==='start'&&(ST.running||!LEDGER||LEDGER.none))cur='gen';
+   else if(ph==='confirm'&&ST.running)cur='conf';
+   else if(LEDGER?.approved)cur='ing';
+   else cur='rev'}
+  const stop=ST?.rc!=null&&ST.rc!==0&&!ST.running;
+  return{order,cur,stop,skip:[]};
+ }
+ if(f.id==='wb_ing'){const order=['up','skip','ing','res'];return{order,cur:st==='res'?'res':st==='ing'?'ing':'up',stop:ST?.rc!=null&&ST.rc!==0&&!ST.running,skip:['skip']}}
+ return null;
+}
+function renderGuide(){
+ const P=progress(), G=$('guide');
+ if(!P){G.innerHTML='';return}
+ const g=flow().id==='wb_ing'&&P.cur==='ing'?{...GUIDE.ing,what:'CP01을 이미 등록된 형식 cp로 읽어 그래프에 넣는다(ingest-file --step) — 골격에 없는 공정은 처분 카드가 뜬다',decide:'걸음마다 계속할지 · 골격 칸 처분(같은 것 / 아래에 새로 / 버림) · 쓰기 전 판정을 보고 쓸지'}:GUIDE[P.cur];
+ G.innerHTML=`<b class="now">지금: ${esc(g.t)}${P.stop?' — 멈춤(아래 시스템 화면)':''}</b>`+
+  `<span><i>하는 일</i>${esc(g.what)}</span><span><i>지금 정할 것</i>${esc(g.decide)}</span><span><i>정하면</i>${esc(g.after)}</span><span><i>다음</i>${esc(g.next)}</span>`;
+}
 function renderHead(){
- const f=flow(), now=stageNow(), order=['up','reg','ing','res'];
+ const f=flow(), P=progress();
  $('flowname').textContent=f.label||'';
- const lab={up:'① 올리기',reg:'② 등록',ing:'③ 인입',res:'④ 결과'};
- const can={up:true,reg:true,ing:true,res:now==='res'||(f.stage==='ing'&&ST?.rc===0)};
- $('steps').innerHTML=order.map(k=>`<span class="${k===now?'on':k==='reg'&&f.stage==='ing'?'':order.indexOf(k)<order.indexOf(now)?'done':''} ${can[k]?'click':'off'}" data-st="${k}" ${can[k]?'role="button" tabindex="0"':''} title="${k==='reg'?(f.stage==='ing'?'CP01은 이미 등록된 형식 cp라 등록을 거치지 않는다 — 눌러서 IPQC01 등록':'IPQC01을 새 형식으로 등록'):k==='ing'?'CP01(등록된 형식 cp)을 인입':k==='res'?'인입이 끝나면 셀 ↔ 노드':'문서함'}">${lab[k]}</span>`).join('');
- $('steps').querySelectorAll('[data-st]').forEach(e=>{const go=async()=>{const k=e.dataset.st;if(!can[k])return;
-  if(k==='up'){home=true;render();return}
-  if(k==='res'){home=false;render();return}
-  if(flow().id!==WB[k]){SEL=null;LIT=null;PEND={hdr:null,data:null,roles:{}};home=true;await api('/api/flow',{flow:WB[k]})}else{home=false;render()}};
-  e.onclick=go;e.onkeydown=ev=>{if(ev.key==='Enter')go()}});
+ if(P){const i=P.order.indexOf(P.cur);
+  $('steps').innerHTML=`<ol class="prog" aria-label="전체 진행">${P.order.map((k,j)=>`<li class="${P.skip.includes(k)?'skip':j<i?'done':j===i?(P.stop?'stop':'on'):''} ${k==='up'?'click':''}" ${k==='up'?'data-st="up" role="button" tabindex="0"':''} title="${esc(GUIDE[k].what)}">${j+1} ${esc(GUIDE[k].t)}${P.skip.includes(k)?' (이미 등록)':''}</li>`).join('')}</ol>`;
+  $('steps').querySelectorAll('[data-st]').forEach(e=>{const go=()=>{home=true;render()};e.onclick=go;e.onkeydown=ev=>{if(ev.key==='Enter')go()}});
+ } else $('steps').innerHTML='';
  // 막대 — 인입은 시스템의 7걸음, 등록은 관문 회차 · 열 대장
  const m=lastStep(); let chips='';
  if(m)chips=m.steps.map((s,i)=>`<span class="chip ${i+1===m.order&&ST.running?'pass':i+1<m.order||ST.rc===0?'':''}" style="${i+1<m.order||ST.rc===0?'opacity:.6':''}">${i+1} ${esc(s)}</span>`).join('');
@@ -271,7 +339,7 @@ const ROLE={anchor:['anchor','var(--anchor)','공정 좌표'],entity:['entity','
 const VCLS={match:'vm',new:'vn',uncertain:'vu',orphan:'vh',pending:'vh',anchor:'va',attached:'vt'};
 const VWORD={match:'기존 노드와 같음',new:'새 노드',uncertain:'불확실',orphan:'보류',pending:'보류',anchor:'골격 공정',attached:'값으로 붙음'};
 const BANDS=['#2f6fe4','#00a862','#e07a1f','#7c4ddb','#0e93b0','#c2389b','#8a8f00','#d94848'];
-function regOn(){return flow().stage==='reg'&&LEDGER&&!LEDGER.none&&!ST?.running}
+function regOn(){return flow().stage==='reg'&&LEDGER&&!LEDGER.none&&!ST?.running&&phase()!=='ingest'}
 function span(v){return Array.isArray(v)?[+v[0],+v[v.length-1]]:v!=null?[+v,+v]:null}
 function bandOf(){const by={};let i=0;for(const r of Object.values(PARSED?.rows||{})){const p=r.process||r.group;if(p&&!(p in by))by[p]=BANDS[i++%BANDS.length]}return by}
 function renderSheet(){
@@ -291,8 +359,11 @@ function renderSheet(){
  const cnt={};if(cellsOn)for(const x of Object.values(CELLS.cells))if(x.node_id&&x.role==='entity')cnt[x.node_id]=(cnt[x.node_id]||0)+1;
  let h='<table class="g"><thead><tr><th class="rn"></th>';
  for(let c=0;c<sh.max_col;c++){const col=colName(c), x=led[col], pr=PEND.roles[col], role=pr||x?.role, orph=reg&&x&&String(x.status).startsWith('open')&&!pr;
-  const tag=reg&&x?`<span class="lab" title="${esc(x.label||'')}">${esc(x.label||'(헤더 없음)')}</span>${role?`<span class="tag ${pr?'pend':''}" style="background:${ROLE[role]?.[1]||'var(--sub)'}">${esc(ROLE[role]?.[0]||role)}</span>`:`<span class="tag" style="background:var(--undec)">${orph?'미정':'역할 없음'}</span>`}`:'';
-  h+=`<th class="${reg&&x?'click':''} ${orph?'orph':''}" data-col="${col}" ${reg&&x?'tabindex="0" role="button" title="눌러서 역할 고르기"':''}>${col}${tag}</th>`}
+  // 꼬리표 「필드 · 역할 · 카테고리」 — 필드는 열 판정 대장(시스템이 받아 적은 것), 점선은 아직 보내지 않은 고름
+  const fx=reg&&x?fieldAt(col):null, fpend=fx&&PEND.fields[fx]===col, fi=fieldInfo(fx), frole=pr||(fpend?fi?.role:x?.role)||null, cat=fi?.category||'';
+  const tag=reg&&x?`<span class="lab" title="원본 헤더 ${esc(x.label||'')}">${esc(x.label||'(헤더 없음)')}</span><span class="fld ${fx?'':'none'} ${fpend?'pend':''}" title="연결된 스키마 필드">${esc(fx||'필드 없음')}</span>${frole?`<span class="tag ${pr||fpend?'pend':''}" style="background:${ROLE[frole]?.[1]||'var(--sub)'}">${esc(ROLE[frole]?.[0]||frole)}</span>`:`<span class="tag" style="background:${orph?'var(--undec)':'var(--sub)'}">${orph?'미정':fx?'구조':'역할 없음'}</span>`}<span class="cat">${esc(cat||(frole==='meta'?'그래프 밖':fx&&!frole?'코드가 씀':'—'))}</span>`:'';
+  const hl=reg&&HL?.cols?.includes(col);
+  h+=`<th class="${reg&&x?'click':''} ${orph?'orph':''} ${hl?'hlc':''}" data-col="${col}" ${reg&&x?'tabindex="0" role="button" title="눌러서 이 열에 연결할 스키마 필드 고르기"':''}>${col}${tag}</th>`}
  h+='</tr></thead><tbody>';
  for(let r=1;r<=sh.max_row;r++){
   const k=sh.name+'!'+r, f=focus.has(k), d=done.get(k), cls=[f?'focus':'',d&&!f?'done':''];
@@ -312,7 +383,8 @@ function renderSheet(){
    let extra=(c===sh.max_col-1&&d)?`<span class="rtag">${esc(d)}</span>`:'';
    if(reg){const x=led[col], role=PEND.roles[col]||x?.role, de=pd??ds;
     if(x&&String(x.status).startsWith('open')&&!PEND.roles[col]&&r>=(ph??hs?.[1]??0))td.push('colOrph');
-    if(role==='unmappable'&&de&&r>=de)td.push('colOff')}
+    if(role==='unmappable'&&de&&r>=de)td.push('colOff');
+    if(HL?.cols?.includes(col)&&r>=(ph??hs?.[1]??0))td.push('hlc')}
    const dt=ditto.get(key); if(dt)extra+=`<span class="ditto" title="상동 — 위 값을 이어 받음">→ ${esc(dt.value)}</span>`;
    const v=cellsOn?CELLS.cells[key]:null;
    if(v){td.push(VCLS[v.verdict]||'','cellclick');
@@ -336,7 +408,7 @@ function renderSheet(){
  const ov=$('over'); if(ov)ov.onchange=()=>{OVER=ov.checked;renderLeft()};
  const gw=$('gw');
  if(reg){gw.querySelectorAll('td.rn.click').forEach(e=>{const f=()=>pickRow(+e.dataset.row);e.onclick=f;e.onkeydown=ev=>{if(ev.key==='Enter')f()}});
-  gw.querySelectorAll('th.click').forEach(e=>{const f=()=>openMenu(e.dataset.col,e);e.onclick=f;e.onkeydown=ev=>{if(ev.key==='Enter')f()}})}
+  gw.querySelectorAll('th.click').forEach(e=>{const f=()=>{const c=e.dataset.col;HL={col:c,field:fieldAt(c),cols:[c]};renderSkel();renderLeft();openMenu(c,gw.querySelector(`th[data-col="${c}"]`)||e)};e.onclick=f;e.onkeydown=ev=>{if(ev.key==='Enter')f()}})}
  gw.querySelectorAll('td.cellclick').forEach(td=>td.onclick=()=>{SEL=td.dataset.cell;LIT=CELLS.cells[SEL]?.node_id||null;render()});
  const fr=[...focus.keys()][0]; if(fr){const el=$('r'+fr.split('!').pop()); el&&el.scrollIntoView({block:'center'})}
 }
@@ -346,18 +418,42 @@ function pickRow(r){
  else PEND={...PEND,data:r};
  render();
 }
+// ---------- 열 ↔ 스키마 필드 — 대장(받아 적은 연결)에 아직 보내지 않은 고름을 얹은 지금 그림
+const fieldInfo=n=>n?SCHEMA?.fields?.find(f=>f.name===n):null;
+const ledCol=f=>LEDGER?.columns?.find(c=>c.field===f)?.col||null;
+function effMap(){const m={};for(const c of LEDGER?.columns||[])if(c.field)m[c.field]=c.col;return{...m,...PEND.fields}}
+function fieldAt(col){const m=effMap();return Object.keys(m).find(f=>m[f]===col)||null}
+// mock 지시 해석(cli/register/variant.mock_told)이 읽는 꼴 「<필드>는 <열>열」 — 필드 이름은 글자 · 밑줄만(빈칸이 있으면 못 읽는다)
+const SAYABLE=n=>/^[A-Za-z_가-힣]+$/.test(n||'');
+function josa(w){const c=w.charCodeAt(w.length-1);if(c>=0xAC00&&c<=0xD7A3)return (c-0xAC00)%28?'은':'는';return /[bcdfgjklmnpqrstvxz]$/i.test(w)?'은':'는'}
 function openMenu(col,el){
- const m=$('menu'), x=LEDGER.columns.find(c=>c.col===col), rc=el.getBoundingClientRect();
- m.innerHTML=`<div class="k">${esc(col)}열 「${esc(x?.label||'')}」 — 지금 ${esc(ROLE[x?.role]?.[0]||'역할 없음')}${String(x?.status).startsWith('open')?' · 미정':''}</div>`+
-  Object.entries(ROLE).map(([k,v])=>`<button type="button" data-r="${k}" ${k==='unmappable'?'disabled title="mock 지시 해석(mock_told)의 역할 목록에 「안 읽음」이 없다 — 글로는 시스템이 받지 않는다"':''}><i class="dot" style="background:${v[1]}"></i>${esc(v[0])} <small>${esc(v[2])}${k==='unmappable'?' · 글 지시로는 못 보냄':''}</small></button>`).join('')+
-  (PEND.roles[col]?`<button type="button" data-r="">고른 것 지우기</button>`:'');
- m.style.left=Math.min(rc.left,innerWidth-250)+'px'; m.style.top=(rc.bottom+4)+'px'; m.hidden=false;
+ const m=$('menu'), x=LEDGER.columns.find(c=>c.col===col), rc=el.getBoundingClientRect(), cur=fieldAt(col), M=effMap(), ci=fieldInfo(cur);
+ const fs=(SCHEMA?.fields||[]).filter(f=>!f.auto), own=fs.filter(f=>!['구조 필드','대장에만'].includes(f.src)), str=fs.filter(f=>['구조 필드','대장에만'].includes(f.src));
+ const item=f=>{const at=M[f.name], why=!SAYABLE(f.name)?'이름에 빈칸이 있어 mock 지시 해석(mock_told)이 「<필드>는 <열>열」로 읽지 못한다(실호출 LLM 몫)':'';
+  return `<button type="button" data-f="${esc(f.name)}" class="${f.name===cur?'cur':''}" ${why||f.name===cur?'disabled':''} title="${esc(why||(f.name===cur?'지금 이 열의 필드':`${f.name}${josa(f.name)} ${col}열`))}"><i class="dot" style="background:${ROLE[f.role]?.[1]||'var(--sub)'}"></i><span><b>${esc(f.name)}</b> <small>${esc(f.role||'구조')}${f.category?' · '+esc(f.category):''} · ${at?(at===col?'이 열':'지금 '+at+'열'):'빈 필드'}${why?' · 글 지시 불가':''}</small></span></button>`};
+ const others=(SCHEMA?.other||[]).flatMap(o=>o.fields.map(f=>`<button type="button" disabled title="이 형식(${esc(SCHEMA.doc_type)}) 어댑터의 expects에 없는 필드 — 지시 글로는 시스템이 받지 않는다(재생성 = LLM 몫, mock 불가)"><i class="dot" style="background:${ROLE[f.role]?.[1]||'var(--sub)'}"></i><span>${esc(f.name)} <small>${esc(o.doc_type)} 형식 · ${esc(f.role||'')}${f.category?' · '+esc(f.category):''}</small></span></button>`)).join('');
+ m.innerHTML=`<div class="k">${esc(col)}열 「${esc(x?.label||'')}」 — 지금 필드 <b>${esc(cur||'없음')}</b>${ci?.role?' · '+esc(ci.role):''}${ci?.category?' · '+esc(ci.category):''}${String(x?.status).startsWith('open')?' · 미정':''}</div>`+
+  `<div class="sec">이 형식(${esc(SCHEMA?.doc_type||'')}) 스키마의 필드 — 고르면 지시 「필드는 ${esc(col)}열」 · 자리를 비우는 필드는 맞바꿈</div>`+own.map(item).join('')+
+  (str.length?`<div class="sec">구조 필드 — 역할 배정 대상이 아니다(시스템 코드가 쓴다)</div>`+str.map(item).join(''):'')+
+  `<div class="sec">다른 등록 형식의 필드 · 새 필드 — 이 형식 어댑터에 없어 글 지시로 못 넣는다</div>`+others+
+  `<button type="button" disabled title="새 필드는 어댑터 · 스키마를 다시 만드는(재생성 = LLM) 일이라 mock에서는 못 한다"><span>+ 새 필드 만들기 <small>재생성(LLM) 필요 · mock 불가</small></span></button>`+
+  `<div class="sec">필드 없이 역할만 — 「${esc(col)}열은 역할」</div>`+
+  Object.entries(ROLE).map(([k,v])=>`<button type="button" data-r="${k}" ${k==='unmappable'?'disabled title="mock 지시 해석(mock_told)의 역할 목록에 「안 읽음」이 없다 — 글로는 시스템이 받지 않는다(변형 등록의 열 처리 자리 몫)"':''}><i class="dot" style="background:${v[1]}"></i>${esc(v[0])} <small>${esc(v[2])}${k==='unmappable'?' · 글 지시로는 못 보냄':''}</small></button>`).join('')+
+  (PEND.roles[col]||Object.values(PEND.fields).includes(col)?`<button type="button" data-clear="1">이 열에서 고른 것 지우기</button>`:'');
+ m.style.left=Math.max(4,Math.min(rc.left,innerWidth-320))+'px'; m.style.top=Math.min(rc.bottom+4,innerHeight-200)+'px'; m.hidden=false;
+ m.querySelectorAll('button[data-f]').forEach(b=>b.onclick=()=>{const f=b.dataset.f, prev=M[f], fields={...PEND.fields,[f]:col};
+  if(cur&&cur!==f&&prev&&prev!==col&&SAYABLE(cur))fields[cur]=prev;          // 자리를 내준 필드는 비는 열로(맞바꿈)
+  for(const [k,v] of Object.entries(fields))if(ledCol(k)===v)delete fields[k]; // 대장과 같으면 보낼 것 없음
+  PEND={...PEND,fields};HL={col,field:f,cols:[col]};m.hidden=true;render()});
  m.querySelectorAll('button[data-r]').forEach(b=>b.onclick=()=>{const r=b.dataset.r;const roles={...PEND.roles};if(r&&r!==x?.role)roles[col]=r;else delete roles[col];PEND={...PEND,roles};m.hidden=true;render()});
+ m.querySelectorAll('button[data-clear]').forEach(b=>b.onclick=()=>{const roles={...PEND.roles},fields={...PEND.fields};delete roles[col];for(const [k,v] of Object.entries(fields))if(v===col)delete fields[k];PEND={...PEND,roles,fields};m.hidden=true;render()});
 }
 document.addEventListener('click',e=>{const m=$('menu');if(m&&!m.hidden&&!m.contains(e.target)&&!e.target.closest('th.click'))m.hidden=true});
+document.addEventListener('keydown',e=>{const m=$('menu');if(e.key==='Escape'&&m&&!m.hidden)m.hidden=true});
 function instructText(){
  const p=[];if(PEND.hdr!=null)p.push(`헤더는 ${PEND.hdr}행`);if(PEND.data!=null)p.push(`데이터는 ${PEND.data}행부터`);
- for(const [c,r] of Object.entries(PEND.roles).sort())p.push(`${c}열 ${r}`);
+ for(const [f,c] of Object.entries(PEND.fields).sort((a,b)=>a[1].localeCompare(b[1])))p.push(`${f}${josa(f)} ${c}열`);
+ for(const [c,r] of Object.entries(PEND.roles).sort())p.push(`${c}열은 ${r}`);
  return p.join(' · ');
 }
 
@@ -517,32 +613,41 @@ function lastMoreLines(){
 }
 function readPlain(x){
  const ok=/사실 ✔/.test(x.rest), v=x.val.replace(/^'|'$/g,'');
- let what=x.key==='header_row'?`헤더 ${v}행`:x.key==='data_start_row'?`데이터 시작 ${v}행`:x.key.startsWith('role.')?`${x.key.slice(5)}열 → ${ROLE[v]?.[0]||v}`:x.key;
+ const what=x.key==='header_row'?`헤더 ${v}행`:x.key==='data_start_row'?`데이터 시작 ${v}행`:x.key.startsWith('role.')?`${x.key.slice(5)}열 → 역할 ${ROLE[v]?.[0]||v}`:x.key.startsWith('columns.')?`필드 ${x.key.slice(8)} → ${v}열`:x.key;
  if(!ok){const why=(/사실 ✗ ([^·→]+)/.exec(x.rest)||/— (.+?) → 적용 0/.exec(x.rest)||[])[1]||x.rest;const cand=/코드가 본 후보: header_row \[(\d+), (\d+)\]/.exec(x.rest);
   return `<li class="no">✗ ${esc(what)} — 받지 않았습니다: ${esc(why.trim())}${cand?` (시스템이 본 헤더: ${cand[1]===cand[2]?cand[1]:cand[1]+'~'+cand[2]}행)`:''}</li>`}
  let back='';
- if(x.key.startsWith('role.')){const c=LEDGER?.columns?.find(y=>y.col===x.key.slice(5));if(c&&c.role!==v)back=` <span class="back">· 하지만 같은 명령 안의 자동 재생성(mock 초안 다시 받기)이 대장을 다시 써서 지금은 「${esc(ROLE[c.role]?.[0]||'역할 없음')}」입니다</span>`;else if(c&&String(c.status).startsWith('open'))back=` <span class="back">· 역할은 적혔지만 대장 상태는 아직 「미정」이라 빨간 테두리가 남습니다(이 열에 연결된 필드가 없어 시스템이 결정으로 치지 않음)</span>`}
+ if(x.key.startsWith('role.')){const c=LEDGER?.columns?.find(y=>y.col===x.key.slice(5));if(c&&c.role!==v)back=` <span class="back">· 하지만 지금 대장에는 「${esc(ROLE[c.role]?.[0]||'역할 없음')}」입니다(같은 명령 안의 재생성이 다시 씀)</span>`;else if(c&&String(c.status).startsWith('open'))back=` <span class="back">· 역할은 대장에 적혔지만 이 열에 연결된 필드가 없어 상태는 「미정」으로 남습니다(확정은 막지 않음 · 그래프에는 들어가지 않음)</span>`}
+ if(x.key.startsWith('columns.')){const f=x.key.slice(8), c=LEDGER?.columns?.find(y=>y.field===f);back=c?(c.col===v?` <span class="small">· 열 판정 대장 ${esc(v)}열 = ${esc(f)} ✔</span>`:` <span class="back">· 하지만 지금 대장에는 ${esc(c.col)}열입니다</span>`):` <span class="back">· 대장에 이 필드가 없습니다</span>`}
  return `<li class="yes">✔ ${esc(what)} — ${/적용\(/.test(x.rest)?'받아 적용했습니다':'이미 그 값입니다'}${back}</li>`;
 }
 function regPane(){
- const L=LEDGER, f=flow(), name=(GRID?.path||ST?.doc||'').split('/').pop();
- const open=L.columns.filter(c=>String(c.status).startsWith('open')), dec=L.columns.length-open.length;
- const hs=span(L.header_row), txt=instructText(), read=lastMoreLines();
+ const L=LEDGER, name=(GRID?.path||ST?.doc||'').split('/').pop(), S=SCHEMA&&!SCHEMA.none?SCHEMA:null;
+ const open=L.columns.filter(c=>String(c.status).startsWith('open')), linked=L.columns.filter(c=>c.field);
+ const empty=S?S.fields.filter(f=>!f.auto&&!f.cols.length&&!['구조 필드','대장에만'].includes(f.src)):[];
+ const hs=span(L.header_row), txt=instructText(), read=lastMoreLines(), ok=!L.fail.length, ap=L.approved;
  const lines=[{no:1,k:'hdr',t:`헤더는 ${hs?(hs[0]===hs[1]?hs[0]:hs[0]+'~'+hs[1]):'?'}행, 데이터는 ${L.data_start_row??'?'}행부터 읽습니다 — 격자의 파랑 · 초록 선.`},
-  {no:2,k:'cols',t:`열 ${L.columns.length}개 중 ${dec}개는 역할이 정해졌고${open.length?`, ${open.length}개(${open.map(c=>c.col+' '+(c.label||'')).join(', ')})는 아직입니다 — 빨간 테두리`:''}.`},
-  L.fail.length?{no:3,k:'gate',t:`기계 관문에서 검사 ${L.fail.length}개(${L.fail.map(g=>g.code).join(' · ')})를 넘지 못해 아직 확정할 수 없습니다.`}:{no:3,k:'gate',t:'기계 관문을 모두 넘었습니다.'}];
- const body=`<p class="hint">행 번호를 누르면 <b>헤더 끝</b>, 한 번 더 누르면 <b>데이터 시작</b>. 열 머리(A, B…)를 누르면 역할 메뉴.</p>
+  {no:2,k:'cols',t:`열 ${L.columns.length}개 중 ${linked.length}개가 스키마 필드에 연결됐습니다${open.length?` · 필드 없는 열 ${open.map(c=>c.col+' '+(c.label||'')).join(', ')}(빨간 테두리 — 그래프에 안 들어감)`:''}${empty.length?` · 열이 없는 필드 ${empty.map(f=>f.name).join(', ')}`:''}.`},
+  ok?{no:3,k:'gate',t:`기계 관문 ${L.gate.length}개를 모두 넘었습니다${ap?' — 등록 확정됨':' — 확정할 수 있습니다'}.`}:{no:3,k:'gate',t:`기계 관문에서 ${L.fail.length}개(${L.fail.map(g=>g.code).join(' · ')})를 넘지 못해 아직 확정할 수 없습니다.`}];
+ const sys=`<h2 style="margin-top:12px">시스템이 받은 상태</h2><ul class="queue read">
+   <li class="${ok?'yes':'no'}">${ok?'✔':'✗'} 기계 관문 — 통과 ${L.gate.filter(g=>g.v==='PASS').length} · 못 넘음 ${L.fail.length}${L.fail.length?' ('+esc(L.fail.map(g=>g.code).join(' · '))+')':''} · 초안 ${esc(L.revision)}판</li>
+   <li class="yes">✔ 열 판정 대장 — 연결 ${linked.length}열 · 미정 ${open.length}열 <span class="small">(registry/review/${esc(L.doc_type)}/columns.json)</span></li>
+   ${S?`<li class="yes">✔ 스키마 — ${esc(S.schema_file)} · 층 ${esc(S.layer)} · 블록 ${esc(S.use_blocks.join(', '))}</li>`:''}
+   <li class="${ap?'yes':'chk'}">${ap?`✔ 등록 확정 — 승인 ${esc(ap.by)} · adapters/${esc(L.doc_type)}.py · schemas/${esc(L.doc_type)}.json 활성`:'○ 등록 확정 — 아직'}</li></ul>`;
+ const body=`<p class="hint">행 번호를 누르면 <b>헤더 끝</b>, 한 번 더 누르면 <b>데이터 시작</b>. 열 머리(A, B…)를 누르면 그 열에 연결할 <b>스키마 필드</b> 메뉴 — 오른쪽 아래 스키마 패널과 서로 강조됩니다.</p>
   ${txt?`<div class="small">보낼 지시 (시스템이 이 글을 읽는다):</div><div class="instr" id="instr">${esc(txt)}</div>
    <div class="acts"><button class="go" id="send" type="button">이 지시로 다시 돌리기</button><button id="clear" type="button">고른 것 지우기</button></div>`:''}
   ${read?.length?`<h2 style="margin-top:12px">방금 보낸 지시를 시스템이 이렇게 읽었습니다</h2><ul class="queue read">${read.map(readPlain).join('')}</ul>`:''}
-  <div class="acts" style="margin-top:12px"><button type="button" id="confirm" ${L.fail.length?'disabled':''} title="${L.fail.length?'관문을 넘어야 확정할 수 있다':''}">등록 확정 → 인입</button><button type="button" id="toing">③ 인입으로 — CP01</button></div>
-  ${L.fail.length?`<p class="small">mock 초안(미리 받아 둔 LLM 산출)은 G13 · G14에서 늘 멈춰 확정까지는 못 갑니다. 인입은 이미 등록된 형식 cp인 CP01로 이어 봅니다.</p>`:''}`;
- const tbl=L.columns.map(c=>`${c.col}  ${(c.label||'(헤더 없음)').padEnd(10,' ')}  ${c.role||'—'}  필드 ${c.field||'—'}  ${c.status}  ← ${c.by}`).join('\n');
- return card(null,{kicker:`등록 · ${name} → 새 형식 「${L.doc_type}」 · 초안 ${L.revision}판`,title:`${name}을 새 형식 「${L.doc_type}」로 등록하는 중입니다`,lines,body,
+  ${sys}
+  <div class="acts" style="margin-top:12px">${ap?`<button class="go" type="button" id="ingest">같은 문서 인입 시작 → ${esc(name)}</button>`:`<button type="button" class="${ok&&!txt?'go':''}" id="confirm" ${ok?'':'disabled'} title="${ok?(txt?'보내지 않은 고름이 있다 — 먼저 보내거나 지운다':'register confirm'):'관문을 넘어야 확정할 수 있다'}">등록 확정</button>`}</div>
+  ${txt&&!ap?'<p class="small">보내지 않은 고름은 확정에 들어가지 않습니다.</p>':''}`;
+ const tbl=L.columns.map(c=>`${c.col}  ${(c.label||'(헤더 없음)').padEnd(10,' ')}  필드 ${c.field||'—'}  ${c.role||'—'}  ${c.status}  ← ${c.by}`).join('\n');
+ return card(null,{kicker:`등록 · ${name} → 새 형식 「${L.doc_type}」 · 초안 ${L.revision}판${ap?' · 확정됨':''}`,title:ap?`「${L.doc_type}」 등록이 확정됐습니다 — 같은 문서를 인입합니다`:`${name}을 새 형식 「${L.doc_type}」로 등록하는 중입니다`,lines,body,
   details:[{no:1,k:'hdr',label:'어댑터가 기대하는 행 (expects)',html:esc(`header_row ${JSON.stringify(L.header_row)} · data_start_row ${L.data_start_row}`)},
    {no:2,k:'cols',label:'열 판정 대장 (registry/review/'+L.doc_type+'/columns.json)',html:esc(tbl)},
-   {no:3,k:'gate',label:`기계 관문 — 통과 ${L.gate.filter(g=>g.v==='PASS').length} · 못 넘음 ${L.fail.length}`,html:esc(L.fail.map(g=>`[FAIL] ${g.code} ${g.text}`).join('\n')||'—')},
+   {no:3,k:'gate',label:`기계 관문 — 통과 ${L.gate.filter(g=>g.v==='PASS').length} · 못 넘음 ${L.fail.length}`,html:esc(L.gate.map(g=>`[${g.v}] ${g.code} ${g.text}`).join('\n')||'—')},
    {k:'ins',label:'지금까지 보낸 지시 (사람 · 자동)',html:esc(L.instructions.map(i=>`#${i.n} ${i.by} — ${cleanPath(i.text).split('\n')[0].slice(0,160)}`).join('\n'))},
+   {k:'mock',label:'mock 재생성 답 (작업대 임시 세계만)',html:esc('mock은 재생성 판마다 fixtures/adapters/ipqc_rev<N>.py를 찾고, 없으면 첫 초안 ipqc.py(G13 · G14 FAIL)로 돌아간다.\n작업대는 임시 세계의 fixture 사본에만 레포 kit/참조어댑터/ipqc.py · ipqc.json(같은 초안의 규약 10 전환본 — 산출 바이트 동일)을 1~30판 답으로 둔다.\n레포 · core · 원본 사본은 그대로다.')},
    {k:'screen',label:'시스템 화면 끝 줄',html:esc(cleanPath((ST?.screen||[]).slice(-30).join('\n')))}]});
 }
 // ---------- 결과 칸 — 셀을 누르면 그 값의 노드 · 근거 · 엣지, 노드를 누르면 원본 셀이 초록 테두리
@@ -598,12 +703,33 @@ function graphPane(){
  svg.querySelectorAll('.nd').forEach(g=>{const f=()=>{LIT=g.dataset.n;SEL=null;render()};g.onclick=f;g.onkeydown=e=>{if(e.key==='Enter')f()}});
  return true;
 }
+// ---------- 오른쪽 아래: 정보층 스키마 — 층 카테고리 · 관계 · 이 형식의 필드 ↔ 열(대장) · 빈 필드 · 격자와 서로 강조
+function schemaPane(){
+ const K=$('skel'), S=SCHEMA, M=effMap(), pf=new Set(Object.keys(PEND.fields));
+ const rows=S.fields.map(f=>{const cols=Object.entries(M).filter(([k])=>k===f.name).map(([,c])=>c);const cur=cols[0]||null, pend=pf.has(f.name);
+  const att=f.attach_to?`→ ${f.attach_to}에 붙음`:'';const hl=HL&&(HL.field===f.name||cur&&HL.cols?.includes(cur));
+  return `<tr class="f ${hl?'hl':''} ${!cur&&!f.auto&&!['구조 필드','대장에만'].includes(f.src)?'empty':''} ${f.auto?'auto':''}" data-field="${esc(f.name)}" tabindex="0" role="button">
+   <td><b>${esc(f.name)}</b><div class="small">${esc(f.src)}${f.optional?' · 선택':''}</div></td>
+   <td>${f.role?`<i class="dot" style="background:${ROLE[f.role]?.[1]}"></i> ${esc(f.role)}`:'구조'}</td>
+   <td>${esc(f.category||(f.role==='meta'?'그래프 밖':''))}<div class="small">${esc(att)}</div></td>
+   <td class="c">${f.auto?'<span class="small">자동(열 아님)</span>':cur?`<span class="col ${pend?'pend':''}">${esc(cur)}</span>${pend?'<span class="small">보낼 것</span>':''}`:'빈 필드'}</td></tr>`}).join('');
+ const unl=(LEDGER?.columns||[]).filter(c=>!fieldAt(c.col));
+ K.innerHTML=`<div class="sch"><h2>정보층 스키마 — 층 <b>${esc(S.layer)}</b> · 형식 <b>${esc(S.doc_type)}</b> (${esc(S.schema_file)}) · 줄을 누르면 그 열이 격자에서 강조</h2>
+  <h3>카테고리</h3><div class="cats">${S.categories.map(c=>`<span title="${esc(c.def)}">${esc(c.name)}</span>`).join('')}</div>
+  <h3>관계</h3><ul class="rels">${S.relations.map(r=>`<li>${esc(r.lower)} —${esc(r.rel)}→ ${esc(r.upper)} <span class="small">${esc(r.def||'')}</span></li>`).join('')}
+   ${S.edges.map(e=>`<li>이 형식: ${esc(e.from)} —${esc(e.rel)}→ ${esc(e.to)}</li>`).join('')}</ul>
+  <h3>필드 ↔ 열</h3><table><thead><tr><th>필드</th><th>역할</th><th>카테고리</th><th>열</th></tr></thead><tbody>${rows}</tbody></table>
+  ${unl.length?`<p class="small" style="margin-top:8px">필드 없는 열: ${unl.map(c=>`<span class="col">${esc(c.col)}</span>${esc(c.label||'')}`).join(' · ')} — 열 머리를 눌러 필드를 고르거나 역할만 정한다</p>`:''}
+  ${(S.other||[]).length?`<details class="dev"><summary>다른 등록 형식의 필드 (참고 — 이 형식에 넣으려면 재생성 필요)</summary>${S.other.map(o=>`<div class="small">${esc(o.doc_type)}: ${o.fields.map(f=>esc(f.name+' '+(f.role||'')+(f.category?' '+f.category:''))).join(' · ')}</div>`).join('')}</details>`:''}</div>`;
+ K.querySelectorAll('tr[data-field]').forEach(tr=>{const f=()=>{const n=tr.dataset.field, c=effMap()[n];HL={field:n,cols:c?[c]:[]};renderLeft();schemaPane();
+   const th=document.querySelector(`#gw th[data-col="${c}"]`);th?.scrollIntoView?.({block:'nearest',inline:'center'})};tr.onclick=f;tr.onkeydown=e=>{if(e.key==='Enter')f()}});
+}
 async function syncViews(){
  if(!ST)return;
  const f=flow(), sig=`${ST.flow}|${ST.needs.length}|${ST.rc}|${ST.at}|${ST.steps.length}|${ST.running}`;
  if(sig===viewSig)return; viewSig=sig;
- const [l,p,c]=await Promise.all([f.reg_type?api('/api/ledger'):null,api('/api/parsed'),api('/api/cells')]);
- LEDGER=l; PARSED=p; CELLS=c;
+ const [l,sc,p,c]=await Promise.all([f.reg_type?api('/api/ledger'):null,f.reg_type?api('/api/schema'):null,api('/api/parsed'),api('/api/cells')]);
+ LEDGER=l; SCHEMA=sc; PARSED=p; CELLS=c;
  if(SEL&&!CELLS?.cells?.[SEL])SEL=null;
 }
 
@@ -663,10 +789,11 @@ function renderJudge(){
  J.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>pick(b.dataset.pick,JSON.parse(b.dataset.args||'{}')));
  J.querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>pick('set',{text:b.dataset.set}));
  J.querySelectorAll('[data-fill]').forEach(b=>b.onclick=()=>{const i=$('say');i.value=b.dataset.fill;i.focus()});
- J.querySelectorAll('[data-flow]').forEach(b=>b.onclick=async()=>{home=true;err='';SEL=null;LIT=null;PEND={hdr:null,data:null,roles:{}};await api('/api/flow',{flow:b.dataset.flow})});
- on('send',async()=>{const t=instructText();if(!t)return;err='';const r=await api('/api/more',{kind:'instruct',text:t});if(!r.ok){err=r.why;render()}else PEND={hdr:null,data:null,roles:{}}});
- on('clear',()=>{PEND={hdr:null,data:null,roles:{}};render()});
- on('toing',async()=>{SEL=null;LIT=null;home=true;await api('/api/flow',{flow:'wb_ing'})});
+ J.querySelectorAll('[data-flow]').forEach(b=>b.onclick=async()=>{home=true;err='';SEL=null;LIT=null;PEND=P0();await api('/api/flow',{flow:b.dataset.flow})});
+ on('send',async()=>{const t=instructText();if(!t)return;err='';const r=await api('/api/more',{kind:'instruct',text:t});if(!r.ok){err=r.why;render()}else PEND=P0()});
+ on('confirm',async()=>{err='';const r=await api('/api/more',{kind:'confirm'});if(!r.ok){err=r.why;render()}});
+ on('ingest',async()=>{err='';SEL=null;LIT=null;HL=null;const r=await api('/api/more',{kind:'ingest'});if(!r.ok){err=r.why;render()}});
+ on('clear',()=>{PEND=P0();render()});
  wireSums(J);
 }
 
@@ -697,12 +824,13 @@ function renderSkel(){
   return;
  }
  if(graphPane())return;
+ if(regOn()&&SCHEMA&&!SCHEMA.none)return schemaPane();
  const f=flow();
  K.innerHTML=`<h2>흐름 · 명령 ${ST?.steps?.length||0}</h2><ol class="cmds">${(ST?.steps||[]).map((s,i)=>`<li class="${i===ST.at&&ST.running?'cur':''} ${s.ask?'':'auto'}"><code>${esc(s.cmd.slice(0,4).join(' '))}</code> ${s.rc==null?(i===ST.at&&ST.running?'도는 중':''):'rc '+s.rc}${s.ask?'':' · 준비 자동'}</li>`).join('')}</ol>
   <p class="hint">골격 칸 처분 · 문서 좌표 물음이 뜨면 고를 수 있는 골격 노드가 여기 나무로 뜬다.</p>${f.sites?`<p class="small">이 흐름의 판단 자리 — ${esc(f.sites.join(' · '))}</p>`:''}`;
 }
 
-function render(){const mn=$('menu');if(mn)mn.hidden=true;renderHead();renderLeft();renderJudge();renderSkel()}
+function render(){const mn=$('menu');if(mn)mn.hidden=true;renderHead();renderGuide();renderLeft();renderJudge();renderSkel()}
 $('reset').onclick=async()=>{err='';await api('/api/reset',{})};
 $('home').onclick=()=>{home=!home;render()};
 (async()=>{FLOWS=(await api('/api/flows')).flows;render();poll()})();

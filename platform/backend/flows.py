@@ -40,20 +40,29 @@ def _ask(*cmds):
 
 DECK = {"ppt": "B233S.pptx"}
 
+#: mock 재생성 답 — mock은 `fixtures/adapters/<형식>_rev<N>.py`가 없으면 첫 초안(`ipqc.py` — LLM 3회차 스냅숏, 관문 G13 · G14 FAIL)으로
+#: 돌아간다(cli/register/draft.py D-10). 그러면 지시 한 번마다 같은 FAIL로 되돌아가 확정까지 못 간다. 그래서 **작업대의 임시 세계에만**
+#: 레포 `kit/참조어댑터/ipqc.py · ipqc.json`(같은 초안의 규약 10 전환본 — 산출 바이트 동일, 스키마 동일)을 재생성 1~N판의 답으로 둔다.
+#: 레포 · core · 원본 사본은 건드리지 않는다(사본은 매 세계 tests/fixtures에서 새로 뜬다). 첫 초안은 그대로라 관문 FAIL → 자동 재생성 → PASS가 화면에 보인다.
+MOCK_REGEN = {"regen": "ipqc", "src": "kit/참조어댑터/ipqc", "upto": 30}
+
 FLOWS = [
     # ---------------------------------------------------------------- 작업대(03 시안 흐름 — ① 올리기 ② 등록 ③ 인입 ④ 결과)
     # 등록은 새 형식이어야 보인다 — mock에서 생성 초안(fixture)이 있는 표 형식은 ipqc뿐이라 IPQC01이다. CP01의 형식 cp는
     # bootstrap이 이미 등록해 두므로 CP01은 등록을 건너뛰고 인입으로 간다(지문 스캔 → cp).
-    {"id": "wb_reg", "func": "작업대", "stage": "reg", "reg_type": "ipqc",
-     "label": "② 등록 — IPQC01 공정검사성적서(새 형식 ipqc)", "doc": RAW + "IPQC01.xlsx",
-     "steps": _ask(_gen("ipqc", "quality", RAW + "IPQC01.xlsx")),
-     "hint": "격자의 행 번호를 눌러 헤더 끝 · 데이터 시작을, 열 머리(A, B…)를 눌러 역할을 고르면 그 조작이 지시 글이 되어 "
-             "register review --instruct로 시스템에 간다. mock 초안은 관문 G13 · G14에서 늘 멈춘다(확정까지는 못 간다).",
-     "sites": []},
+    {"id": "wb_reg", "func": "작업대", "stage": "reg", "reg_type": "ipqc", "layer": "process",
+     "label": "IPQC01 공정검사성적서 — 등록(새 형식 ipqc) → 확정 → 인입 → 결과, 한 문서로", "doc": RAW + "IPQC01.xlsx",
+     "pre": [MOCK_REGEN],
+     "steps": _ask(_gen("ipqc", "process", RAW + "IPQC01.xlsx")),
+     "then": ["instruct", "confirm", "ingest"],
+     "hint": "① 시스템이 열 판정 · 어댑터 초안을 만들고 기계 관문을 돌린다 → ② 격자에서 헤더 · 데이터 행, 열 머리를 눌러 그 열에 "
+             "연결할 스키마 필드를 고친다(지시 글 → register review --instruct) → ③ 등록 확정(register confirm) → ④ 같은 문서를 "
+             "인입(ingest-file --doc-type ipqc --step) → ⑤ 셀을 눌러 노드 · 엣지. mock 재생성 답은 레포의 참조 어댑터다(아래 MOCK_REGEN).",
+     "sites": ["register.view(카드 없음 — 격자 · 지시 글)", "ingest.go.step", "ingest.go.judge_preview", "ingest.go.write_result"]},
     {"id": "wb_ing", "func": "작업대", "stage": "ing",
-     "label": "③ 인입 · ④ 결과 — CP01 관리계획서(등록된 형식 cp)", "doc": RAW + "CP01.xlsx",
+     "label": "골격 칸 처분 예시 — CP01 관리계획서(이미 등록된 형식 cp) 인입 · 결과", "doc": RAW + "CP01.xlsx",
      "steps": _ask(_ing(RAW + "CP01.xlsx", "--step")),
-     "hint": "파싱 뒤 원본에 공정 띠 · 상동(〃) 겹침, 골격 칸 처분은 빨간 행 + 오른쪽 나무 클릭, 쓰기 전에는 셀마다 판정 색, "
+     "hint": "골격 칸 처분 예시 — CP01의 형식 cp는 bootstrap이 이미 등록해 두어 등록을 건너뛴다. 파싱 뒤 원본에 공정 띠 · 상동(〃) 겹침, 골격 칸 처분은 빨간 행 + 오른쪽 나무 클릭, 쓰기 전에는 셀마다 판정 색, "
              "끝나면 셀을 눌러 노드 · 엣지를 본다.",
      "sites": ["ingest.go.step", "ingest.gate_table", "ingest.go.judge_preview", "ingest.go.process_group", "ingest.go.write_result"]},
     # ---------------------------------------------------------------- 인입
@@ -141,5 +150,5 @@ BY_ID = {f["id"]: f for f in FLOWS}
 def public():
     """화면에 내는 목록 — 명령은 글로(사람이 무엇이 도는지 본다)."""
     return [{"id": f["id"], "func": f["func"], "label": f["label"], "doc": f["doc"], "hint": f.get("hint"), "sites": f.get("sites", []),
-             "stage": f.get("stage"), "reg_type": f.get("reg_type"),
+             "stage": f.get("stage"), "reg_type": f.get("reg_type"), "layer": f.get("layer"), "then": f.get("then", []),
              "steps": [{"cmd": " ".join(s["cmd"]), "ask": s["ask"]} for s in f["steps"]], "pre": f.get("pre", [])} for f in FLOWS]
