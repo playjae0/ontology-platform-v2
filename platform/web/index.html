@@ -103,6 +103,55 @@ ol.cmds code{font-size:12px;word-break:break-all}
 .queue li.sel{background:var(--mist)}.queue li.auto{opacity:.65}
 .rl{font-size:10.5px;padding:0 5px;border-radius:5px;background:var(--mist);margin-left:4px}.rl.pend{background:var(--warn)}
 .told.q{background:var(--mist)}
+
+/* ---- 03 시안 작업대 겹침 (등록 격자 · 구조 · 판정 색 · 셀↔노드) */
+:root{--entity:#00a862;--attr:#7c4ddb;--content:#0e93b0;--meta:#7a808c;
+--v-match:light-dark(#d7f5e6,#123d28);--v-new:light-dark(#dde8ff,#1a2b4d);--v-unc:light-dark(#ffefc7,#4a3a10);--v-hold:light-dark(#ffdbe1,#4d1a24);--v-off:light-dark(#eceef0,#1d2320);--v-att:light-dark(#f4f7f5,#141c18)}
+.steps span.click{cursor:pointer}.steps span.off{opacity:.5;cursor:default}
+.g thead th .tag{display:block;margin-top:3px;font-size:11px;padding:1px 6px;border-radius:5px;color:#fff;font-weight:500}
+.g thead th .tag.pend{outline:2px dashed var(--ink);outline-offset:1px}
+.g thead th .lab{display:block;font-size:10.5px;color:var(--sub);font-weight:400;max-width:96px;overflow:hidden;text-overflow:ellipsis;margin:0 auto}
+.g thead th.click{cursor:pointer}.g thead th.click:hover{background:var(--mist)}
+.g thead th.orph{box-shadow:inset 0 0 0 2px var(--undec)}
+.g td.rn.click{cursor:pointer;color:var(--ink);font-weight:700}.g td.rn.click:hover{background:var(--mist)}
+.g tr.hdr td:not(.rn){background:var(--head);font-weight:700}
+.g tr.pre td:not(.rn){color:var(--sub)}
+.g tr.cutH td{border-bottom:3px solid var(--anchor)}
+.g tr.cutD td{border-top:3px solid var(--acc)}
+.g tr.cutHp td{border-bottom:3px dashed var(--anchor)}
+.g tr.cutDp td{border-top:3px dashed var(--acc)}
+.g td.colOrph{box-shadow:inset 2px 0 0 var(--undec),inset -2px 0 0 var(--undec)}
+.g td.colOff{color:var(--sub);background:var(--v-off)}
+.g td.vm{background:var(--v-match)}.g td.vn{background:var(--v-new)}.g td.vu{background:var(--v-unc)}.g td.vh{background:var(--v-hold)}
+.g td.va{background:light-dark(#efe9fb,#251c3a)}.g td.vt{background:var(--v-att)}
+.g td.cellclick{cursor:pointer}.g td.cellclick:hover{outline:2px solid var(--ink);outline-offset:-2px}
+.g td.sel{outline:3px solid var(--ink)!important;outline-offset:-3px}
+.g td.lit{outline:3px solid var(--acc)!important;outline-offset:-3px}
+.ntag{display:block;font-size:10.5px;color:var(--sub);margin-top:1px}
+.ditto{font-size:10.5px;color:var(--anchor);margin-left:4px}
+.cnt{font-size:10px;background:var(--ink);color:var(--bg);border-radius:6px;padding:0 4px;margin-left:4px}
+.rolemenu{position:fixed;z-index:20;background:var(--bg);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:6px;display:grid;gap:2px;min-width:230px}
+.rolemenu .k{font-size:12px;color:var(--sub);padding:2px 8px}
+.rolemenu button{border:0;text-align:left;min-height:36px;display:flex;gap:8px;align-items:center}
+.rolemenu button:hover:not(:disabled){background:var(--soft)}
+.rolemenu small{color:var(--sub);font-size:11.5px}
+.dot{width:10px;height:10px;border-radius:3px;display:inline-block;flex:none}
+.legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--sub)}
+.legend span{display:inline-flex;gap:5px;align-items:center}
+.filebar{flex-wrap:wrap}
+.filebar label{display:inline-flex;gap:4px;align-items:center;cursor:pointer}
+.filebar input[type=checkbox]{width:auto}
+.sm{margin:6px 0;cursor:pointer}.sm sup{font-size:10.5px;color:var(--acc);font-weight:700;margin-right:3px}
+.sm:hover{background:var(--soft);border-radius:6px}
+details.dev{margin-top:10px;border-top:1px dashed var(--line);padding-top:6px}
+details.dev>summary{font-size:12.5px;color:var(--sub);cursor:pointer}
+.dk{font-size:12.5px;border-radius:6px;padding:4px 6px;margin:4px 0;background:var(--soft);white-space:pre-wrap;word-break:break-all}
+.dk b.no{color:var(--acc);margin-right:4px}.dk.hl{outline:2px solid var(--acc)}
+.dk .lb{color:var(--sub)}
+.instr{font:13px/1.45 ui-monospace,Menlo,monospace;background:var(--mist);border-radius:8px;padding:8px;margin:6px 0;white-space:pre-wrap}
+.read li{display:block}.read .yes{color:var(--acc)}.read .no{color:var(--undec)}.read .back{color:#b7791f}
+svg#mg{width:100%;height:240px;display:block}
+svg#mg text{font-size:11px;fill:var(--ink)}svg#mg .nd{cursor:pointer}
 </style>
 </head>
 <body>
@@ -121,12 +170,14 @@ ol.cmds code{font-size:12px;word-break:break-all}
     <div class="pane" id="skel"></div>
   </section>
 </main>
+<div id="menu" class="rolemenu" hidden></div>
 <span class="mock">mock 세계</span>
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let ST=null, GRID=null, FLOWS=[], sheet=0, err='', busy=false, home=false, gridFor=null;
+let LEDGER=null, PARSED=null, CELLS=null, SEL=null, LIT=null, OVER=true, viewSig='', PEND={hdr:null,data:null,roles:{}};
 
 // ---------- 서버
 async function api(path,body){
@@ -135,7 +186,7 @@ async function api(path,body){
 }
 async function poll(){
  for(;;){
-  try{const s=await api(`/api/state?since=${ST?ST.ver:0}&wait=20`); if(!ST||s.ver!==ST.ver){ST=s;await syncGrid();render()}}
+  try{const s=await api(`/api/state?since=${ST?ST.ver:0}&wait=20`); if(!ST||s.ver!==ST.ver){ST=s;await syncGrid();await syncViews();render()}}
   catch(e){await new Promise(r=>setTimeout(r,1500))}
  }
 }
@@ -158,22 +209,39 @@ const flow=()=>FLOWS.find(f=>f.id===ST?.flow)||{};
 const has=(n,v)=>(n.options||[]).some(o=>o.verb===v);
 const opt=(n,v)=>(n.options||[]).find(o=>o.verb===v);
 
-// ---------- 머리 · 단계 막대 (마지막 단계 재료의 순서표)
+// ---------- 머리 · 단계 막대 — ① 올리기 ② 등록 ③ 인입 ④ 결과 (시안 03) · 막대에는 시스템이 지금 하는 일
 function lastStep(){for(const n of [...(ST?.needs||[])].reverse())if(n.material?.kind==='step'&&!n.auto)return n.material;return null}
+function stageNow(){
+ const f=flow();
+ if(!ST?.cmd||home)return 'up';
+ if(f.stage==='reg'||f.func==='등록')return 'reg';
+ if(f.stage==='ing'||f.func==='인입')return (ST.rc===0&&!ST.running&&CELLS&&!CELLS.none)?'res':'ing';
+ return 'up';
+}
+const WB={reg:'wb_reg',ing:'wb_ing'};
 function renderHead(){
- const m=lastStep(); const f=flow();
- $('flowname').textContent=f.label?`${f.func} · ${f.label}`:'';
- if(m){$('steps').innerHTML=m.steps.map((s,i)=>`<span class="${i+1===m.order?'on':i+1<m.order||(ST.rc===0)?'done':''}">${i+1} ${esc(s)}</span>`).join('')}
- else $('steps').innerHTML=['① 문서 고르기','② 등록','③ 인입','④ 결과'].map((s,i)=>`<span class="${(i===0&&!ST?.cmd)||(i===2&&ST?.running)||(i===3&&ST?.rc!=null)?'on':''}">${s}</span>`).join('');
+ const f=flow(), now=stageNow(), order=['up','reg','ing','res'];
+ $('flowname').textContent=f.label||'';
+ const lab={up:'① 올리기',reg:'② 등록',ing:'③ 인입',res:'④ 결과'};
+ const can={up:true,reg:true,ing:true,res:now==='res'||(f.stage==='ing'&&ST?.rc===0)};
+ $('steps').innerHTML=order.map(k=>`<span class="${k===now?'on':k==='reg'&&f.stage==='ing'?'':order.indexOf(k)<order.indexOf(now)?'done':''} ${can[k]?'click':'off'}" data-st="${k}" ${can[k]?'role="button" tabindex="0"':''} title="${k==='reg'?(f.stage==='ing'?'CP01은 이미 등록된 형식 cp라 등록을 거치지 않는다 — 눌러서 IPQC01 등록':'IPQC01을 새 형식으로 등록'):k==='ing'?'CP01(등록된 형식 cp)을 인입':k==='res'?'인입이 끝나면 셀 ↔ 노드':'문서함'}">${lab[k]}</span>`).join('');
+ $('steps').querySelectorAll('[data-st]').forEach(e=>{const go=async()=>{const k=e.dataset.st;if(!can[k])return;
+  if(k==='up'){home=true;render();return}
+  if(k==='res'){home=false;render();return}
+  if(flow().id!==WB[k]){SEL=null;LIT=null;PEND={hdr:null,data:null,roles:{}};home=true;await api('/api/flow',{flow:WB[k]})}else{home=false;render()}};
+  e.onclick=go;e.onkeydown=ev=>{if(ev.key==='Enter')go()}});
+ // 막대 — 인입은 시스템의 7걸음, 등록은 관문 회차 · 열 대장
+ const m=lastStep(); let chips='';
+ if(m)chips=m.steps.map((s,i)=>`<span class="chip ${i+1===m.order&&ST.running?'pass':i+1<m.order||ST.rc===0?'':''}" style="${i+1<m.order||ST.rc===0?'opacity:.6':''}">${i+1} ${esc(s)}</span>`).join('');
+ const gates=(ST?.events||[]).filter(e=>e.ev==='gate_round');
+ if(gates.length){const g=gates[gates.length-1];chips+=`<span class="chip ${g.verdict==='PASS'?'pass':'fail'}">기계 관문 ${gates.length}회 · 통과 ${g.PASS} · 못 넘음 ${g.FAIL}${g.codes?.length?' ('+esc(g.codes.join('·'))+')':''}</span>`}
+ if(LEDGER&&!LEDGER.none){const o=LEDGER.columns.filter(c=>String(c.status).startsWith('open')).length;chips+=`<span class="chip">초안 ${LEDGER.revision}판 · 열 ${LEDGER.columns.length} · 미정 ${o}</span>`}
  let stage='시작 전';
- if(ST?.running){const n=openNeed(); const st=ST.steps?.[ST.at]; stage=`명령 ${ST.at+1}/${ST.steps.length}${st&&!st.ask?' · 준비(자동)':''}${n?' · '+(n.stage?.['구간']||'')+' · '+(n.stage?.['단계']||n.site):''}`}
- else if(ST?.rc!=null) stage=`끝 · rc ${ST.rc}`;
- const ev=(ST?.events||[]).slice(-6).map(e=>{
-  const t=e.ev==='stage'?`${e['구간']||''} ${e['순서']?e['순서']+'/'+e['총']+' ':''}${e['단계']}`:`${e.ev}${e.why?' · '+e.why:''}`;
-  return `<span class="chip ${e.ev==='통로 오류'?'fail':e.ev==='stage'?'pass':''}">${esc(t)}</span>`}).join('');
- const asked=(ST?.needs||[]).filter(n=>!n.auto).length, auto=(ST?.needs||[]).filter(n=>n.auto).length;
- $('bar').innerHTML=`<span class="stage">${esc(stage)}</span><div class="ev">${ev}</div>`+
-  `<span class="small">${ST?esc(`사람 ${ST.by} · 물음 ${asked}${auto?` (+준비 자동 ${auto})`:''} · 답 ${Object.values(ST.answers).filter(a=>!a.auto).length}`):''}</span>`;
+ if(ST?.running){const n=openNeed(); const st=ST.steps?.[ST.at]; stage=n?'사람 차례':st&&!st.ask?'준비 중(자동)':'시스템이 일하는 중'}
+ else if(ST?.rc!=null) stage=ST.rc===0?'끝':'멈춤';
+ const asked=(ST?.needs||[]).filter(n=>!n.auto).length;
+ $('bar').innerHTML=`<span class="stage">${esc(stage)}</span><div class="ev">${chips}</div>`+
+  `<span class="small">${ST?esc(`사람 ${ST.by} · 물음 ${asked} · 답 ${Object.values(ST.answers).filter(a=>!a.auto).length}`):''}</span>`;
 }
 
 // ---------- 왼쪽: 원본 보기 (show grid — 엑셀 격자 · docx 문단 · pptx 슬라이드)
@@ -197,6 +265,15 @@ function renderLeft(){
  if(GRID.pages){$('left').innerHTML=fileBar(`· 쪽 ${GRID.pages.length}`)+`<div class="gridwrap pane">${GRID.pages.map((p,i)=>`<div class="slide"><div class="k">쪽 ${i+1}</div><div class="told">${esc(typeof p==='string'?p:p.text||JSON.stringify(p))}</div></div>`).join('')}</div>`;return}
  $('left').innerHTML=fileBar()+'<div class="pane small">이 형식은 원본 보기가 없다.</div>';
 }
+// ---------- 왼쪽 격자 겹침 — 등록(헤더 행 · 열 역할 · 남는 열) / 인입(공정 띠 · 상동 〃 · 골격 칸 행) / 판정 색 · 셀↔노드
+const ROLE={anchor:['anchor','var(--anchor)','공정 좌표'],entity:['entity','var(--entity)','개체(노드)'],attribute:['attribute','var(--attr)','값 — 개체에 붙음'],
+ content:['content','var(--content)','글 — 개체에 붙음'],meta:['meta','var(--meta)','그래프 밖'],unmappable:['안 읽음','#9aa0a6','읽지 않음']};
+const VCLS={match:'vm',new:'vn',uncertain:'vu',orphan:'vh',pending:'vh',anchor:'va',attached:'vt'};
+const VWORD={match:'기존 노드와 같음',new:'새 노드',uncertain:'불확실',orphan:'보류',pending:'보류',anchor:'골격 공정',attached:'값으로 붙음'};
+const BANDS=['#2f6fe4','#00a862','#e07a1f','#7c4ddb','#0e93b0','#c2389b','#8a8f00','#d94848'];
+function regOn(){return flow().stage==='reg'&&LEDGER&&!LEDGER.none&&!ST?.running}
+function span(v){return Array.isArray(v)?[+v[0],+v[v.length-1]]:v!=null?[+v,+v]:null}
+function bandOf(){const by={};let i=0;for(const r of Object.values(PARSED?.rows||{})){const p=r.process||r.group;if(p&&!(p in by))by[p]=BANDS[i++%BANDS.length]}return by}
 function renderSheet(){
  const sh=GRID.sheets[Math.min(sheet,GRID.sheets.length-1)], {focus,done}=rowMarks();
  const roleN=openNeed()?.material?.kind==='roles'?openNeed().material:null;
@@ -204,28 +281,86 @@ function renderSheet(){
  for(const m of sh.merged||[]){const[a,b]=m.split(':');const[r1,c1]=cellRC(a),[r2,c2]=cellRC(b);merge[a]=[r2-r1+1,c2-c1+1];
   for(let r=r1;r<=r2;r++)for(let c=c1;c<=c2;c++)if(r!==r1||c!==c1)hidden.add(colName(c)+r)}
  const bold=new Set(sh.bold||[]), fill=sh.fill||{};
+ const reg=regOn(), ing=!reg&&(PARSED&&!PARSED.none||CELLS&&!CELLS.none);
+ const L=reg?LEDGER:null, led=L?Object.fromEntries(L.columns.map(c=>[c.col,c])):{};
+ const hs=reg?span(L.header_row):null, ds=reg?+L.data_start_row:null;
+ const ph=PEND.hdr, pd=PEND.data;
+ const hdrRow=ing?((PARSED?.header||CELLS?.header||{})[sh.name]||{}).row:null;
+ const cellsOn=ing&&CELLS&&!CELLS.none, bands=ing&&OVER?bandOf():{};
+ const ditto=new Map((ing&&OVER?PARSED?.ditto||[]:[]).map(d=>[d.cell,d]));
+ const cnt={};if(cellsOn)for(const x of Object.values(CELLS.cells))if(x.node_id&&x.role==='entity')cnt[x.node_id]=(cnt[x.node_id]||0)+1;
  let h='<table class="g"><thead><tr><th class="rn"></th>';
- for(let c=0;c<sh.max_col;c++)h+=`<th>${colName(c)}</th>`;
+ for(let c=0;c<sh.max_col;c++){const col=colName(c), x=led[col], pr=PEND.roles[col], role=pr||x?.role, orph=reg&&x&&String(x.status).startsWith('open')&&!pr;
+  const tag=reg&&x?`<span class="lab" title="${esc(x.label||'')}">${esc(x.label||'(헤더 없음)')}</span>${role?`<span class="tag ${pr?'pend':''}" style="background:${ROLE[role]?.[1]||'var(--sub)'}">${esc(ROLE[role]?.[0]||role)}</span>`:`<span class="tag" style="background:var(--undec)">${orph?'미정':'역할 없음'}</span>`}`:'';
+  h+=`<th class="${reg&&x?'click':''} ${orph?'orph':''}" data-col="${col}" ${reg&&x?'tabindex="0" role="button" title="눌러서 역할 고르기"':''}>${col}${tag}</th>`}
  h+='</tr></thead><tbody>';
  for(let r=1;r<=sh.max_row;r++){
-  const k=sh.name+'!'+r, f=focus.has(k), d=done.get(k);
-  h+=`<tr class="${f?'focus':''} ${d&&!f?'done':''}" id="r${r}"><td class="rn">${r}</td>`;
+  const k=sh.name+'!'+r, f=focus.has(k), d=done.get(k), cls=[f?'focus':'',d&&!f?'done':''];
+  if(reg){const he=ph??hs?.[1], de=pd??ds;
+   if(hs&&r>=hs[0]&&r<=hs[1]&&ph==null)cls.push('hdr'); else if(ph!=null&&r===ph)cls.push('hdr');
+   if(he!=null&&r<he&&!(hs&&r>=hs[0]))cls.push('pre');
+   if(r===he)cls.push(ph!=null&&ph!==hs?.[1]?'cutHp':'cutH');
+   if(r===de)cls.push(pd!=null&&pd!==ds?'cutDp':'cutD');}
+  else if(hdrRow){if(r===hdrRow)cls.push('hdr','cutH');if(r<hdrRow)cls.push('pre')}
+  const pr=ing&&OVER?PARSED?.rows?.[k]:null, band=pr?bands[pr.process||pr.group]:null;
+  h+=`<tr class="${cls.join(' ')}" id="r${r}"><td class="rn ${reg?'click':''}" data-row="${r}" ${reg?'tabindex="0" role="button" title="누르면 헤더 끝 → 한 번 더 누르면 데이터 시작"':''} ${band?`style="box-shadow:inset 5px 0 0 ${band}" title="${esc(pr.process||'')}"`:''}>${r}</td>`;
   for(let c=0;c<sh.max_col;c++){
-   const a=colName(c)+r; if(hidden.has(a))continue;
-   const m=merge[a], span=m?` rowspan="${m[0]}" colspan="${m[1]}"`:'';
+   const col=colName(c), a=col+r; if(hidden.has(a))continue;
+   const m=merge[a], sp=m?` rowspan="${m[0]}" colspan="${m[1]}"`:'';
    const bg=fill[a]&&/^[0-9A-F]{8}$/i.test(fill[a])&&fill[a]!=='00000000'?` style="background:#${fill[a].slice(2)}"`:'';
-   const tag=(c===sh.max_col-1&&d)?`<span class="rtag">${esc(d)}</span>`:'';
-   h+=`<td class="${bold.has(a)?'b':''}"${span}${bg}>${esc(sh.cells?.[a]??'')}${tag}</td>`;
+   const td=[bold.has(a)?'b':''], key=sh.name+'!'+a;
+   let extra=(c===sh.max_col-1&&d)?`<span class="rtag">${esc(d)}</span>`:'';
+   if(reg){const x=led[col], role=PEND.roles[col]||x?.role, de=pd??ds;
+    if(x&&String(x.status).startsWith('open')&&!PEND.roles[col]&&r>=(ph??hs?.[1]??0))td.push('colOrph');
+    if(role==='unmappable'&&de&&r>=de)td.push('colOff')}
+   const dt=ditto.get(key); if(dt)extra+=`<span class="ditto" title="상동 — 위 값을 이어 받음">→ ${esc(dt.value)}</span>`;
+   const v=cellsOn?CELLS.cells[key]:null;
+   if(v){td.push(VCLS[v.verdict]||'','cellclick');
+    if(SEL===key)td.push('sel'); if(LIT&&v.node_id===LIT)td.push('lit');
+    if(v.role==='entity'&&cnt[v.node_id]>1)extra+=`<span class="cnt" title="같은 노드가 원본 ${cnt[v.node_id]}칸">×${cnt[v.node_id]}</span>`;
+    if(CELLS.written&&['match','new','uncertain','orphan','pending'].includes(v.verdict))extra+=`<span class="ntag">${esc(VWORD[v.verdict])}</span>`}
+   h+=`<td class="${td.join(' ')}"${sp}${bg} ${v?`data-cell="${esc(key)}"`:''}>${esc(sh.cells?.[a]??'')}${extra}</td>`;
   }
   h+='</tr>';
  }
  h+='</tbody></table>';
  const role=s=>{const x=roleN?.sheets?.find(y=>y.name===s.name);return x?` <small class="rl ${x.pending?'pend':''}">${esc(x.role||x.suggest||'')}${x.pending?' ?':''}</small>`:''};
- $('left').innerHTML=fileBar(`· ${esc(sh.name)} · ${sh.max_row}행 × ${sh.max_col}열 · 병합 ${sh.merged?.length||0}`)+
-  `<div class="gridwrap" id="gw">${h}</div><div class="tabs">${GRID.sheets.map((s,i)=>`<span class="${i===sheet?'on':''}" data-s="${i}">${esc(s.name)}${role(s)}</span>`).join('')}</div>`;
+ let bar=`· ${esc(sh.name)} · ${sh.max_row}행 × ${sh.max_col}열 · 병합 ${sh.merged?.length||0}`;
+ if(reg)bar+=` · <span class="legend">${Object.entries(ROLE).map(([k,v])=>`<span><i class="dot" style="background:${v[1]}"></i>${esc(v[0])}</span>`).join('')}<span><i class="dot" style="background:var(--anchor)"></i>파랑 선 = 헤더 끝</span><span><i class="dot" style="background:var(--acc)"></i>초록 선 = 데이터 시작</span></span>`;
+ if(ing){bar+=` · <label><input type="checkbox" id="over" ${OVER?'checked':''}>구조 겹침</label>`;
+  if(OVER&&Object.keys(bands).length)bar+=` <span class="legend">${Object.entries(bands).map(([p,c])=>`<span><i class="dot" style="background:${c}"></i>${esc(p)}</span>`).join('')}${ditto.size?`<span><b style="color:var(--anchor)">→</b> 상동(〃) ${ditto.size}칸</span>`:''}</span>`;
+  if(cellsOn){const n={};for(const x of Object.values(CELLS.cells))n[x.verdict]=(n[x.verdict]||0)+1;
+   bar+=` · <span class="legend">${CELLS.written?'판정':'쓰기 전 판정'} ${['match','new','uncertain','orphan','pending','anchor','attached'].filter(v=>n[v]).map(v=>`<span><i class="dot" style="background:var(--${({match:'v-match',new:'v-new',uncertain:'v-unc',orphan:'v-hold',pending:'v-hold',anchor:'attr',attached:'line'})[v]})"></i>${esc(VWORD[v])} ${n[v]}</span>`).join('')}</span>`}}
+ $('left').innerHTML=fileBar(bar)+`<div class="gridwrap" id="gw">${h}</div><div class="tabs">${GRID.sheets.map((s,i)=>`<span class="${i===sheet?'on':''}" data-s="${i}">${esc(s.name)}${role(s)}</span>`).join('')}</div>`;
  document.querySelectorAll('.tabs span').forEach(t=>t.onclick=()=>{sheet=+t.dataset.s;renderLeft()});
+ const ov=$('over'); if(ov)ov.onchange=()=>{OVER=ov.checked;renderLeft()};
+ const gw=$('gw');
+ if(reg){gw.querySelectorAll('td.rn.click').forEach(e=>{const f=()=>pickRow(+e.dataset.row);e.onclick=f;e.onkeydown=ev=>{if(ev.key==='Enter')f()}});
+  gw.querySelectorAll('th.click').forEach(e=>{const f=()=>openMenu(e.dataset.col,e);e.onclick=f;e.onkeydown=ev=>{if(ev.key==='Enter')f()}})}
+ gw.querySelectorAll('td.cellclick').forEach(td=>td.onclick=()=>{SEL=td.dataset.cell;LIT=CELLS.cells[SEL]?.node_id||null;render()});
  const fr=[...focus.keys()][0]; if(fr){const el=$('r'+fr.split('!').pop()); el&&el.scrollIntoView({block:'center'})}
 }
+function pickRow(r){
+ if(PEND.hdr==null||PEND.data!=null)PEND={...PEND,hdr:r,data:null};
+ else if(r<=PEND.hdr)PEND={...PEND,hdr:r};
+ else PEND={...PEND,data:r};
+ render();
+}
+function openMenu(col,el){
+ const m=$('menu'), x=LEDGER.columns.find(c=>c.col===col), rc=el.getBoundingClientRect();
+ m.innerHTML=`<div class="k">${esc(col)}열 「${esc(x?.label||'')}」 — 지금 ${esc(ROLE[x?.role]?.[0]||'역할 없음')}${String(x?.status).startsWith('open')?' · 미정':''}</div>`+
+  Object.entries(ROLE).map(([k,v])=>`<button type="button" data-r="${k}" ${k==='unmappable'?'disabled title="mock 지시 해석(mock_told)의 역할 목록에 「안 읽음」이 없다 — 글로는 시스템이 받지 않는다"':''}><i class="dot" style="background:${v[1]}"></i>${esc(v[0])} <small>${esc(v[2])}${k==='unmappable'?' · 글 지시로는 못 보냄':''}</small></button>`).join('')+
+  (PEND.roles[col]?`<button type="button" data-r="">고른 것 지우기</button>`:'');
+ m.style.left=Math.min(rc.left,innerWidth-250)+'px'; m.style.top=(rc.bottom+4)+'px'; m.hidden=false;
+ m.querySelectorAll('button[data-r]').forEach(b=>b.onclick=()=>{const r=b.dataset.r;const roles={...PEND.roles};if(r&&r!==x?.role)roles[col]=r;else delete roles[col];PEND={...PEND,roles};m.hidden=true;render()});
+}
+document.addEventListener('click',e=>{const m=$('menu');if(m&&!m.hidden&&!m.contains(e.target)&&!e.target.closest('th.click'))m.hidden=true});
+function instructText(){
+ const p=[];if(PEND.hdr!=null)p.push(`헤더는 ${PEND.hdr}행`);if(PEND.data!=null)p.push(`데이터는 ${PEND.data}행부터`);
+ for(const [c,r] of Object.entries(PEND.roles).sort())p.push(`${c}열 ${r}`);
+ return p.join(' · ');
+}
+
 function renderParas(){
  const ps=GRID.paragraphs;
  $('left').innerHTML=fileBar(`· 문단 ${ps.length}`)+`<div class="gridwrap pane doc">${ps.map(p=>{
@@ -245,8 +380,8 @@ function renderSlides(){
 
 // ---------- 오른쪽 위: 판단 칸 (자리 재료 kind마다 한 꼴 · 재료 없으면 화면 줄 + 선택지)
 const BTN=(verb,label,cls='',args={})=>`<button type="button" class="${cls}" data-pick="${esc(verb)}" data-args='${esc(JSON.stringify(args))}'>${esc(label)}</button>`;
-function head(n,title,sub){return `<div class="k">${esc(n.stage?.['구간']||'')} · ${esc(n.site)} · ${esc(n.stage?.['단계']||'')} · 물음 ${n.id}</div><h3>${esc(title)}</h3>${sub?`<p class="small">${esc(sub)}</p>`:''}`}
-function told(n,open){const b=(n.block||[]).join('\n');return b?`<details ${open?'open':''}><summary class="small">시스템 화면 줄 ${(n.block||[]).length}줄</summary><div class="told">${esc(b)}</div></details>`:''}
+function head(n,title,sub){return `<div class="k">${esc(n.stage?.['구간']||'')}${n.stage?.['단계']?' · '+esc(n.stage['단계']):''}</div><h3>${esc(title)}</h3>${sub?`<p class="small">${esc(sub)}</p>`:''}`}
+function told(n){return dev(n)}
 function goActs(n,extra=''){return `<div class="acts">${has(n,'continue')?BTN('continue',opt(n,'continue').label||'계속','go'):''}${extra}${has(n,'stop')?BTN('stop',opt(n,'stop').label||'멈춤'):''}</div>`}
 function say(n,ph){const t=(n.options||[]).find(o=>Object.values(o).includes('text'));return t?`<p class="small" style="margin-top:10px">${esc(t.label||'글로 답')} — 시스템이 그 자리의 지금 해석으로 읽는다:</p><div class="row"><input id="say" placeholder="${esc(ph||'')}"><button type="button" id="sayb" data-v="${esc(t.verb)}" data-k="${esc(Object.keys(t).find(k=>t[k]==='text')||'')}">보내기</button></div>`:''}
 function tail(n){return `${rejectNote(n)}${err?`<p class="err">${esc(err)}</p>`:''}`}
@@ -293,42 +428,191 @@ function judgeFallback(n){
   <div class="told">${esc((n.block||n.screen||[]).join('\n'))}</div><div class="told q">${esc(n.prompt)}</div>
   <div class="acts">${os.map((o,i)=>BTN(o.verb,o.label||o.verb,i===0?'go':'')).join('')}</div>${say(n)}${tail(n)}</div>`;
 }
-// 골격 칸 처분(첫 데모 자리 — ingest.gate_table)
+// ---------- 판단 칸 설명 규칙 — 묻는 것 · 추천 · 이유 한 문장(쉬운 말)만 보이고, 신호값 · 점수 · 경로 · 원시 줄은 「상세 보기」
+// 요약 문장마다 번호가 있고, 같은 번호의 상세 칸이 그 문장의 근거다(문장을 누르면 그 상세가 열리고 빛난다).
+const cleanPath=s=>String(s??'').replace(/(?:[A-Za-z]:\\[^\s'"]*?|\/(?:tmp|var|private|Users|home)\/[^\s'"]*?)workbench_[^\\\/\s]+[\\\/]/g,'(작업 자리)/');
+function dev(n,extra=[]){
+ const ids=n?[{k:'id',label:'자리',html:esc(`${n.stage?.['구간']||''} · ${n.site} · 단계 ${n.stage?.['단계']||''} · 물음 ${n.id}`)}]:[];
+ const b=n?(n.block||[]).join('\n'):'';
+ const all=[...extra,...ids,...(b?[{k:'screen',label:'시스템 화면 줄',html:esc(cleanPath(b))}]:[])];
+ return `<details class="dev"><summary>상세 보기 (개발용)</summary>${all.map((d,i)=>`<div class="dk" data-k="${esc(d.k)}">${d.no?`<b class="no">${d.no}</b>`:''}<span class="lb">${esc(d.label)}</span>\n${d.html}</div>`).join('')}</details>`;
+}
+function sums(lines){return lines.filter(Boolean).map(l=>`<p class="sm" data-k="${esc(l.k||'')}">${l.no?`<sup>${l.no}</sup>`:''}${l.html??esc(l.t)}</p>`).join('')}
+function wireSums(root){root.querySelectorAll('.sm[data-k]').forEach(p=>p.onclick=()=>{const k=p.dataset.k;if(!k)return;const d=p.closest('.need')?.querySelector('details.dev');if(!d)return;d.open=true;
+ d.querySelectorAll('.dk').forEach(x=>x.classList.toggle('hl',x.dataset.k===k));const t=d.querySelector(`.dk[data-k="${CSS.escape(k)}"]`);t&&t.scrollIntoView({block:'nearest'})})}
+function card(n,{kicker,title,lines=[],body='',acts='',details=[]}){
+ return `<div class="need now"><div class="k">${esc(kicker||'')}</div><h3>${esc(title)}</h3>${sums(lines)}${body}${acts}${dev(n,details)}${n?tail(n):''}</div>`;
+}
+// 단계 재료(ingest.go.step 등) — 단계마다 쉬운 말 요약 + 근거 짝
+function stepSummary(n,m){
+ const det=cleanPath(m.detail||''), L=[], D=[], kick=`인입 · ${m.order}/${m.total} ${m.step}`;
+ const add=(t,label,raw)=>{const no=L.length+1;L.push({no,k:'s'+no,t});D.push({no,k:'s'+no,label,html:esc(raw)})};
+ const dl=det.split('\n').map(x=>x.trim()).filter(Boolean);
+ if(m.step==='선택'){
+  const fp=/지문 스캔 유일 일치 → (\S+)/.exec(det), hl=/header_labels 완전 일치 (\d+)\/(\d+)/.exec(det), fm=/형태 판정: (\S+) \(([^)]+)\)/.exec(det);
+  const adapter=/←\s*(\S+)/.exec(det);
+  if(fp)add(`이 파일은 등록된 형식 「${fp[1]}」${hl?`와 열 이름 ${hl[2]}개가 ${hl[1]===hl[2]?'모두 같습니다':hl[1]+'개 같습니다'}`:'로 골랐습니다'}.`,'지문 비교(열 이름) — 다른 형식과의 어긋남 포함',dl[0]||det);
+  else if(dl[0])add(m.why.split('.')[0]+'.','고른 근거',dl[0]);
+  if(fm)add(`${fm[1]==='table'?'표':fm[1]==='prose'?'산문(글)':fm[1]} 문서로 판정했습니다${fm[2]==='자동'?'':' ('+fm[2]+')'}.`,'형태 판정 표결 · 신호값',dl.slice(1).join('\n'));
+  if(adapter)D.push({k:'adapter',label:'읽기 규칙(어댑터) 파일',html:esc(adapter[1])});
+  return {kicker:kick,title:'어느 형식으로 읽을지 정했습니다',lines:[...L,{t:'계속하면 이 형식의 읽기 규칙으로 문서를 읽습니다.'}],details:D};
+ }
+ if(m.step==='파싱'){const c=/조각 (\d+)건/.exec(det);
+  add(`문서를 조각 ${c?c[1]:'?'}개(표는 행 하나가 조각 하나)로 읽었습니다. 아직 그래프에는 쓰지 않았습니다.`,'파싱 결과',det);
+  return {kicker:kick,title:'문서를 읽었습니다',lines:[...L,{t:'왼쪽 원본에 공정 띠와 상동(〃)이 풀린 값을 겹쳐 보였습니다.'}],details:D}}
+ if(m.step==='판정 예고'){const v=/값 (\d+)건/.exec(det), t=/표기 (\d+)종/.exec(det), d=/사전 히트 (\d+)건/.exec(det), llm=/LLM ≤ (\d+)회/.exec(det);
+  add(`값 ${v?v[1]:'?'}개(표기 ${t?t[1]:'?'}가지)를 판정합니다. 사전으로 바로 붙는 값은 ${d?d[1]:'?'}개입니다.`,'판정 예고',det);
+  if(llm)add(`LLM 판정은 많아야 ${llm[1]}번 부릅니다 — 지금은 mock 세계라 실제 호출은 없습니다.`,'공정별 예고 (붙을 자리 · 새 노드 예정)',(m.body||[]).join('\n'));
+  return {kicker:kick,title:'판정을 시작할까요?',lines:[...L,{t:'비용을 보고 계속하거나 여기서 멈출 수 있습니다(멈추면 아무것도 쓰지 않습니다).'}],details:D}}
+ if(m.step==='부착·엣지'){const e=/엣지 \+(\d+)/.exec(det);
+  add(`노드 사이 관계(엣지) ${e?e[1]:'?'}개를 붙였습니다.`,'부착 · 엣지',det);
+  return {kicker:kick,title:'관계를 이었습니다',lines:L,details:D}}
+ if(m.step==='큐·요약'){const q=[...det.matchAll(/(\w+) (\d+)종\((\d+)행\)/g)], W={auto_node:'자동으로 만든 노드',coord_mismatch:'공정 짝 어긋남',orphan_anchor:'소속 없는 공정',spec_conflict:'같은 항목 다른 규격'};
+  add(`사람이 나중에 볼 항목이 ${q.reduce((a,x)=>a+ +x[3],0)}건 검토 큐에 올랐습니다: ${q.map(x=>`${W[x[1]]||x[1]} ${x[3]}`).join(' · ')}.`,'큐 종류별 (종 · 행)',det+'\n'+(m.body||[]).join('\n'));
+  return {kicker:kick,title:'인입을 마무리합니다',lines:[...L,{t:'계속하면 끝나고, 원본 셀을 눌러 노드를 볼 수 있습니다.'}],details:D}}
+ add(m.why,'이 단계의 시스템 설명',[det,...(m.body||[])].filter(Boolean).join('\n'));
+ return {kicker:kick,title:`${m.step} 단계가 끝났습니다`,lines:L,details:D};
+}
+const SUMMARY={
+ step(n,m){const s=stepSummary(n,m);return card(n,{...s,acts:`${goActs(n)}${rest(n,['continue','stop'])}`})},
+ verdicts(n,m){const s=m.sum||{};
+  return card(n,{kicker:'인입 · 그래프에 쓰기 전',title:'이대로 그래프에 쓸까요?',
+   lines:[{no:1,k:'v',t:`기존 노드와 같음 ${s.match??0} · 새 노드 ${s.new??0} · 불확실 ${s.uncertain??0}${s['문']?` · 문에 걸림 ${s['문']}`:''}.`},
+    {t:'왼쪽 원본 셀에 판정 색을 칠했습니다. 셀을 누르면 그 값이 어디에 붙을지 보입니다.'}],
+   acts:goActs(n),details:[{no:1,k:'v',label:'공정별 판정 · 자리 바뀜',html:esc((m.lines||[]).map(l=>l.trim()).join('\n'))}]})},
+ group(n,m){const o=m.outcome||{},s=m.sum||{};
+  return card(n,{kicker:`인입 · 공정 그룹 ${m.n}`,title:`「${m.group}」 그룹 판정이 끝났습니다`,
+   lines:[{no:1,k:'g',t:`행 ${m.rows}개의 값 ${s['값']??'?'}개 — 기존 노드에 붙음 ${o['붙음']??0} · 새 노드 ${o['새로']??0}${o['보류']?` · 보류 ${o['보류']}`:''}.`},{t:'멈추면 끝난 그룹은 중간 저장되어 다시 넣을 때 LLM 없이 이어집니다.'}],
+   acts:goActs(n),details:[{no:1,k:'g',label:'그룹 수치',html:esc(JSON.stringify({행:m.rows,값:s['값'],호출:s['호출'],골격밖:s['골격밖'],결과:o,누계:m.total},null,1))}]})},
+};
+// 골격 칸 처분(ingest.gate_table) — 원본 행 빨강 + 오른쪽 나무 클릭 = 같은 것으로 · + 아래에 새로
 function judgeRow(n){
- const m=n.material, r=m.row, L=r.llm, at=(m.locs||[]).map(l=>`${l.sheet} ${l.row}행`).join(' · ');
- const lab=v=>(opt(n,v)||{}).label||v;
- return `<div class="need now"><div class="k">판단 · 인입 · 골격 칸 처분 ${r.i}/${r.total} · 물음 ${n.id}</div>
-  <h3>${esc(r.surface)} <span class="small">· ${esc(r.kind)}</span></h3>
-  ${at?`<p>원본 <b>${esc(at)}</b> 빨강 테두리</p>`:''}
-  <dl class="facts"><dt>문서가 둔 위</dt><dd>${esc(r.doc_up)}</dd>${r.real_up?`<dt>골격의 실제 위</dt><dd>${esc(r.real_up)}</dd>`:''}
-  ${L?`<dt>LLM 판단</dt><dd>${esc(L.verdict)} · 확실 ${Number(L.confidence||0).toFixed(2)} · ${esc(L.why||'')}</dd>`:''}</dl>
-  <p class="hint">아래 골격 칸에서 <b>노드를 누르면</b> 「같은 것으로」, 노드 옆 <b>+ 아래에 새로</b>는 그 밑에 새 공정.</p>
-  <div class="acts">
-   ${has(n,'a')?`<button class="go" data-pick="a" data-args="{}" type="button" title="${esc(m.acts?.a?.line||'')}">${esc(lab('a'))}</button>`:''}
-   ${has(n,'k')?BTN('k',lab('k')):''}
-   ${has(n,'d')?`<button id="gd" type="button">${esc(lab('d'))}</button>`:''}
-   ${has(n,'skip')?BTN('skip','건너뛰기'):''}${has(n,'again')?BTN('again','다시 판단'):''}
-  </div>
-  ${m.acts?.a?`<p class="small" style="margin-top:8px">${esc(m.acts.a.line)}</p>`:''}
-  <div id="dbox" hidden style="margin-top:8px;display:flex;gap:6px"><input id="dwhy" placeholder="버리는 사유"><button id="dok" type="button">버리기</button></div>
-  <p style="margin-top:12px" class="small">클릭으로 안 되면 말로 (시스템이 해석해 되보인다):</p>
-  <div class="row"><input id="say" placeholder="예: 극성 붙은 이름은 극성 빼고 같은 공정"><button type="button" id="sayb" data-v="" data-k="">보내기</button></div>
-  ${told(n)}${tail(n)}</div>`;
+ const m=n.material, r=m.row, L=r.llm, at=(m.locs||[]).map(l=>`${l.row}행`).join(' · ');
+ const lab=v=>(opt(n,v)||{}).label||v, target=((m.acts?.a?.line||'').split('→')[1]||'').trim();
+ const what=r.kind==='상위 칸 어긋남'?`원본 ${at}의 공정 「${r.surface}」은 문서에서는 「${r.doc_up}」 밑에 있지만, 골격에서는 「${r.real_up}」 밑에 있습니다.`:`원본 ${at}의 「${r.surface}」 — ${r.kind}.`;
+ return card(n,{kicker:`인입 · 골격 칸 처분 ${r.i}/${r.total}`,title:`「${r.surface}」을 어디에 붙일까요?`,
+  lines:[{no:1,k:'what',t:what},{no:2,k:'rec',html:`추천: <b>그대로 연결</b> → ${esc(target||'골격 자리')} — 골격에 이미 있는 자리라 새 노드를 만들지 않습니다.`},
+   {t:'오른쪽 골격 나무에서 노드를 누르면 「같은 것으로」, 「+ 아래에 새로」는 그 밑에 새 공정입니다.'}],
+  acts:`<div class="acts">${has(n,'a')?`<button class="go" data-pick="a" data-args="{}" type="button">${esc(lab('a'))}</button>`:''}${has(n,'k')?BTN('k',lab('k')):''}${has(n,'d')?`<button id="gd" type="button">${esc(lab('d'))}</button>`:''}${has(n,'skip')?BTN('skip','건너뛰기'):''}${has(n,'again')?BTN('again','다시 판단'):''}</div>
+   <div id="dbox" hidden style="margin-top:8px;display:flex;gap:6px"><input id="dwhy" placeholder="버리는 사유"><button id="dok" type="button">버리기</button></div>
+   <p style="margin-top:12px" class="small">클릭으로 안 되면 말로 (시스템이 해석해 되보인다):</p>
+   <div class="row"><input id="say" placeholder="예: 극성 붙은 이름은 극성 빼고 같은 공정"><button type="button" id="sayb" data-v="" data-k="">보내기</button></div>`,
+  details:[{no:1,k:'what',label:'문서가 둔 위 · 골격의 실제 위 · 원본 위치',html:esc(`종류 ${r.kind}\n문서가 둔 위 ${r.doc_up}\n골격의 실제 위 ${r.real_up||'—'}\n위치 ${(m.locs||[]).map(l=>l.locator).join(' · ')}`)},
+   {no:2,k:'rec',label:'고를 수 있는 처분 (시스템 글쇠)',html:esc(Object.values(m.acts||{}).map(a=>a.line).join('\n'))},
+   ...(L?[{k:'llm',label:'LLM 판단',html:esc(`${L.verdict} · 확실 ${Number(L.confidence||0).toFixed(2)} · ${L.why||''}`)}]:[])]});
 }
 function judgeSummary(n){
  const m=n.material;
- return `<div class="need now"><div class="k">판단 · 인입 · 골격 칸 처분 요약 · 물음 ${n.id}</div>
-  <h3>${esc(Object.entries(m.tally||{}).map(([k,v])=>`${k} ${v}`).join(' · ')||'처분 없음')}</h3>
-  <ul class="queue">${(m.rows||[]).map(r=>`<li class="${r.done?'ok':''}"><span>${esc((r.locs||[]).map(l=>l.row+'행').join(' · '))} · ${esc(r.surface)}</span><span>${esc(r.done||'남음')}
-   ${has(n,'reopen')?` ${BTN('reopen','다시 열기','mini',{n:r.i})}`:''}</span></li>`).join('')}</ul>
-  ${goActs(n)}${tail(n)}</div>`;
+ return card(n,{kicker:'인입 · 골격 칸 처분 요약',title:'처분한 내용을 확인합니다',lines:[{t:Object.entries(m.tally||{}).map(([k,v])=>`${k} ${v}`).join(' · ')||'처분 없음'}],
+  body:`<ul class="queue">${(m.rows||[]).map(r=>`<li class="${r.done?'ok':''}"><span>${esc((r.locs||[]).map(l=>l.row+'행').join(' · '))} · ${esc(r.surface)}</span><span>${esc(r.done||'남음')}${has(n,'reopen')?` ${BTN('reopen','다시 열기','mini',{n:r.i})}`:''}</span></li>`).join('')}</ul>`,acts:goActs(n)});
 }
+
+// ---------- 등록 판단 칸 — 격자 조작이 지은 지시 글 · 시스템이 읽은 결과 · 관문
+function lastMoreLines(){
+ const sc=ST?.screen||[]; let i=-1; for(let j=sc.length-1;j>=0;j--)if(/^\$ python run\.py register review/.test(sc[j])){i=j;break}
+ if(i<0)return null;
+ const out=new Map();
+ for(const l of sc.slice(i)){const m=/사람 지시를 이렇게 읽었다: (\S+) (.+?) — 근거 '(.*?)' · (.*)$/.exec(l);if(m)out.set(m[1],{key:m[1],val:m[2],quote:m[3],rest:m[4]})}
+ return [...out.values()];
+}
+function readPlain(x){
+ const ok=/사실 ✔/.test(x.rest), v=x.val.replace(/^'|'$/g,'');
+ let what=x.key==='header_row'?`헤더 ${v}행`:x.key==='data_start_row'?`데이터 시작 ${v}행`:x.key.startsWith('role.')?`${x.key.slice(5)}열 → ${ROLE[v]?.[0]||v}`:x.key;
+ if(!ok){const why=(/사실 ✗ ([^·→]+)/.exec(x.rest)||/— (.+?) → 적용 0/.exec(x.rest)||[])[1]||x.rest;const cand=/코드가 본 후보: header_row \[(\d+), (\d+)\]/.exec(x.rest);
+  return `<li class="no">✗ ${esc(what)} — 받지 않았습니다: ${esc(why.trim())}${cand?` (시스템이 본 헤더: ${cand[1]===cand[2]?cand[1]:cand[1]+'~'+cand[2]}행)`:''}</li>`}
+ let back='';
+ if(x.key.startsWith('role.')){const c=LEDGER?.columns?.find(y=>y.col===x.key.slice(5));if(c&&c.role!==v)back=` <span class="back">· 하지만 같은 명령 안의 자동 재생성(mock 초안 다시 받기)이 대장을 다시 써서 지금은 「${esc(ROLE[c.role]?.[0]||'역할 없음')}」입니다</span>`;else if(c&&String(c.status).startsWith('open'))back=` <span class="back">· 역할은 적혔지만 대장 상태는 아직 「미정」이라 빨간 테두리가 남습니다(이 열에 연결된 필드가 없어 시스템이 결정으로 치지 않음)</span>`}
+ return `<li class="yes">✔ ${esc(what)} — ${/적용\(/.test(x.rest)?'받아 적용했습니다':'이미 그 값입니다'}${back}</li>`;
+}
+function regPane(){
+ const L=LEDGER, f=flow(), name=(GRID?.path||ST?.doc||'').split('/').pop();
+ const open=L.columns.filter(c=>String(c.status).startsWith('open')), dec=L.columns.length-open.length;
+ const hs=span(L.header_row), txt=instructText(), read=lastMoreLines();
+ const lines=[{no:1,k:'hdr',t:`헤더는 ${hs?(hs[0]===hs[1]?hs[0]:hs[0]+'~'+hs[1]):'?'}행, 데이터는 ${L.data_start_row??'?'}행부터 읽습니다 — 격자의 파랑 · 초록 선.`},
+  {no:2,k:'cols',t:`열 ${L.columns.length}개 중 ${dec}개는 역할이 정해졌고${open.length?`, ${open.length}개(${open.map(c=>c.col+' '+(c.label||'')).join(', ')})는 아직입니다 — 빨간 테두리`:''}.`},
+  L.fail.length?{no:3,k:'gate',t:`기계 관문에서 검사 ${L.fail.length}개(${L.fail.map(g=>g.code).join(' · ')})를 넘지 못해 아직 확정할 수 없습니다.`}:{no:3,k:'gate',t:'기계 관문을 모두 넘었습니다.'}];
+ const body=`<p class="hint">행 번호를 누르면 <b>헤더 끝</b>, 한 번 더 누르면 <b>데이터 시작</b>. 열 머리(A, B…)를 누르면 역할 메뉴.</p>
+  ${txt?`<div class="small">보낼 지시 (시스템이 이 글을 읽는다):</div><div class="instr" id="instr">${esc(txt)}</div>
+   <div class="acts"><button class="go" id="send" type="button">이 지시로 다시 돌리기</button><button id="clear" type="button">고른 것 지우기</button></div>`:''}
+  ${read?.length?`<h2 style="margin-top:12px">방금 보낸 지시를 시스템이 이렇게 읽었습니다</h2><ul class="queue read">${read.map(readPlain).join('')}</ul>`:''}
+  <div class="acts" style="margin-top:12px"><button type="button" id="confirm" ${L.fail.length?'disabled':''} title="${L.fail.length?'관문을 넘어야 확정할 수 있다':''}">등록 확정 → 인입</button><button type="button" id="toing">③ 인입으로 — CP01</button></div>
+  ${L.fail.length?`<p class="small">mock 초안(미리 받아 둔 LLM 산출)은 G13 · G14에서 늘 멈춰 확정까지는 못 갑니다. 인입은 이미 등록된 형식 cp인 CP01로 이어 봅니다.</p>`:''}`;
+ const tbl=L.columns.map(c=>`${c.col}  ${(c.label||'(헤더 없음)').padEnd(10,' ')}  ${c.role||'—'}  필드 ${c.field||'—'}  ${c.status}  ← ${c.by}`).join('\n');
+ return card(null,{kicker:`등록 · ${name} → 새 형식 「${L.doc_type}」 · 초안 ${L.revision}판`,title:`${name}을 새 형식 「${L.doc_type}」로 등록하는 중입니다`,lines,body,
+  details:[{no:1,k:'hdr',label:'어댑터가 기대하는 행 (expects)',html:esc(`header_row ${JSON.stringify(L.header_row)} · data_start_row ${L.data_start_row}`)},
+   {no:2,k:'cols',label:'열 판정 대장 (registry/review/'+L.doc_type+'/columns.json)',html:esc(tbl)},
+   {no:3,k:'gate',label:`기계 관문 — 통과 ${L.gate.filter(g=>g.v==='PASS').length} · 못 넘음 ${L.fail.length}`,html:esc(L.fail.map(g=>`[FAIL] ${g.code} ${g.text}`).join('\n')||'—')},
+   {k:'ins',label:'지금까지 보낸 지시 (사람 · 자동)',html:esc(L.instructions.map(i=>`#${i.n} ${i.by} — ${cleanPath(i.text).split('\n')[0].slice(0,160)}`).join('\n'))},
+   {k:'screen',label:'시스템 화면 끝 줄',html:esc(cleanPath((ST?.screen||[]).slice(-30).join('\n')))}]});
+}
+// ---------- 결과 칸 — 셀을 누르면 그 값의 노드 · 근거 · 엣지, 노드를 누르면 원본 셀이 초록 테두리
+const nodeName=id=>{const n=CELLS?.nodes?.[id]||Object.values(CELLS?.cells||{}).find(x=>x.node_id===id);return n?String(n.canonical||id).split('::').pop():String(id).includes('::')?String(id).split('::').pop():String(id).slice(-6)};
+function cellPane(){
+ const v=CELLS.cells[SEL]; if(!v)return '';
+ const [sh,a]=SEL.split('!'), node=v.node_id?CELLS.nodes[v.node_id]:null, val=GRID.sheets.find(s=>s.name===sh)?.cells?.[a];
+ const lit=Object.entries(CELLS.cells).filter(([k,x])=>x.node_id&&x.node_id===v.node_id).map(([k])=>k.split('!')[1]);
+ const name=v.canonical?String(v.canonical).split('::').join(' › '):null;
+ const say={anchor:`골격 공정 「${name}」에 바로 이어졌습니다(이 열이 공정 좌표).`,match:`기존 노드 「${name}」와 같은 것으로 판정했습니다.`,new:`새 노드 「${name}」를 ${CELLS.written?'만들었습니다':'만듭니다(쓰기 전)'}.`,
+  attached:`이 값은 노드 「${name}」에 ${v.role==='content'?'글':'값'}으로 붙었습니다.`,uncertain:`후보가 갈려 불확실 — 사람 검토로 갑니다.`,orphan:`보류 — ${v.hold||'붙을 자리를 못 정했다'}.`,pending:`보류 — ${v.hold||'붙을 자리를 못 정했다'}.`}[v.verdict]||v.verdict;
+ const rel=(v.attached||[]).map(x=>`${x.dir==='←'?'←':'→'} ${x.rel} ${String(x.other).split('::').pop()}`).join(' · ');
+ return card(null,{kicker:`${CELLS.written?'결과':'쓰기 전 판정'} · ${v.label||v.field} ${a}`,title:`「${val??v.surface??''}」 — ${VWORD[v.verdict]||v.verdict}`,
+  lines:[{no:1,k:'v',t:say},rel?{no:2,k:'e',t:`관계: ${rel}`}:null,lit.length>1?{no:3,k:'rows',t:`같은 노드가 원본 ${lit.length}칸에서 나왔습니다 — 초록 테두리.`}:null,
+   v.queue_kind?{no:4,k:'q',t:v.queue_kind==='auto_node'?'자동으로 만든 노드라 검토 큐에 올라 있습니다.':`검토 큐: ${v.queue_kind}`}:null],
+  body:node?.outside?'':'',
+  details:[{no:1,k:'v',label:'판정 대장 줄 (work/ingest_log)',html:esc(JSON.stringify({field:v.field,role:v.role,verdict:v.verdict,canonical:v.canonical,path:v.path,candidates_n:v.candidates_n,confidence:v.confidence,category:v.category,scope:v.scope},null,1))},
+   ...(rel?[{no:2,k:'e',label:'붙은 관계',html:esc(JSON.stringify(v.attached,null,1))}]:[]),
+   ...(lit.length>1?[{no:3,k:'rows',label:'같은 노드의 원본 칸',html:esc(lit.join(' · '))}]:[]),
+   ...(v.queue_kind?[{no:4,k:'q',label:'큐 종류',html:esc(v.queue_kind)}]:[]),
+   ...(node?[{k:'node',label:'그래프 노드',html:esc(JSON.stringify(node,null,1))}]:v.node_id?[{k:'node',label:'그래프 노드',html:esc(`${v.node_id} — 아직 그래프에 없다(쓰기 전)`)}]:[])]});
+}
+function resultPane(){
+ const r=CELLS.result||{}, hold=Object.values(r['보류']||{}).reduce((a,b)=>a+b,0);
+ return card(null,{kicker:'④ 결과',title:'인입이 끝났습니다 — 셀을 누르면 노드와 근거',
+  lines:[{no:1,k:'r',t:`값 ${r['값']??'?'}개 — 기존에 연결 ${r['사전 연결']??0} · 새 노드 ${r['새 노드']??0}${hold?` · 보류 ${hold}`:''}.`},
+   {no:2,k:'q',t:`검토 큐 ${Object.values(r['큐 이번']||{}).reduce((a,b)=>a+b,0)}건 — 대부분 자동으로 만든 노드 확인입니다.`},
+   {t:'노드를 누르면(아래 그래프) 그 노드가 나온 원본 셀이 초록 테두리로 보입니다.'}],
+  details:[{no:1,k:'r',label:'인입 요약 (ingest_log result)',html:esc(JSON.stringify(r,null,1))},{no:2,k:'q',label:'큐',html:esc(JSON.stringify(r['큐 이번']||{}))}]});
+}
+// ---------- 작은 그래프 — 고른 노드 주변(엣지 한 겹)
+function graphPane(){
+ const id=LIT; if(!id||!CELLS)return false;
+ // 쓰기 전에는 새 노드가 그래프에 없다 — 판정 대장(셀)의 canonical · 붙을 관계로 같은 그림을 그린다
+ const canon=new Map(); for(const [k,x] of Object.entries(CELLS.nodes||{}))canon.set(String(x.canonical),k);
+ for(const x of Object.values(CELLS.cells))if(x.node_id&&x.canonical&&!canon.has(String(x.canonical)))canon.set(String(x.canonical),x.node_id);
+ const mine=Object.values(CELLS.cells).filter(x=>x.node_id===id);
+ const n=CELLS.nodes?.[id]||(mine[0]?{canonical:mine[0].canonical,category:mine[0].role==='anchor'?'Process':'Entity'}:null); if(!n)return false;
+ const K=$('skel'), nb=[];
+ for(const e of CELLS.edges||[]){if(e.src===id)nb.push([e.dst,e.rel,'→']);else if(e.dst===id)nb.push([e.src,e.rel,'←'])}
+ if(!nb.length)for(const x of mine)for(const a of x.attached||[])nb.push([canon.get(String(a.other))||String(a.other),a.rel,a.dir==='←'?'←':'→']);
+ const uniq=[...new Map(nb.map(x=>[x[0]+x[1],x])).values()].slice(0,14);
+ K.innerHTML=`<h2>그래프 — 「${esc(String(n.canonical).split('::').join(' › '))}」 주변 ${uniq.length} · 노드를 누르면 그 노드의 원본 칸</h2><svg id="mg" role="img" aria-label="고른 노드 주변 그래프"></svg>
+  <p class="small">${CELLS.written?'':'쓰기 전이라 새 노드는 아직 그래프에 없다 — 판정 대장 기준으로 보인다.'}</p>`;
+ const svg=$('mg'), W=svg.clientWidth||420, H=240, cx=W/2, cy=H/2, R=Math.min(W,H)/2-34;
+ const col=x=>{const c=CELLS.nodes?.[x]?.category||(x===id?n.category:null);return c==='Process'?'var(--anchor)':c==='Property'?'var(--attr)':'var(--entity)'};
+ let s='';
+ const pos=uniq.map((x,i)=>{const a=-Math.PI/2+i*2*Math.PI/Math.max(uniq.length,1);return[cx+Math.cos(a)*R*1.5,cy+Math.sin(a)*R]});
+ uniq.forEach((x,i)=>{const[px,py]=pos[i];s+=`<line x1="${cx}" y1="${cy}" x2="${px}" y2="${py}" stroke="var(--line)" stroke-width="1.5"/><text x="${(cx+px)/2}" y="${(cy+py)/2-3}" text-anchor="middle" style="font-size:10px;fill:var(--sub)">${esc(x[2]+' '+x[1])}</text>`});
+ uniq.forEach((x,i)=>{const[px,py]=pos[i];s+=`<g class="nd" data-n="${esc(x[0])}" tabindex="0" role="button"><circle cx="${px}" cy="${py}" r="9" fill="${col(x[0])}"/><text x="${px}" y="${py+22}" text-anchor="middle">${esc(nodeName(x[0]))}</text></g>`});
+ s+=`<circle cx="${cx}" cy="${cy}" r="14" fill="${col(id)}" stroke="var(--ink)" stroke-width="2"/><text x="${cx}" y="${cy-20}" text-anchor="middle" style="font-weight:700">${esc(nodeName(id))}</text>`;
+ svg.innerHTML=s;
+ svg.querySelectorAll('.nd').forEach(g=>{const f=()=>{LIT=g.dataset.n;SEL=null;render()};g.onclick=f;g.onkeydown=e=>{if(e.key==='Enter')f()}});
+ return true;
+}
+async function syncViews(){
+ if(!ST)return;
+ const f=flow(), sig=`${ST.flow}|${ST.needs.length}|${ST.rc}|${ST.at}|${ST.steps.length}|${ST.running}`;
+ if(sig===viewSig)return; viewSig=sig;
+ const [l,p,c]=await Promise.all([f.reg_type?api('/api/ledger'):null,api('/api/parsed'),api('/api/cells')]);
+ LEDGER=l; PARSED=p; CELLS=c;
+ if(SEL&&!CELLS?.cells?.[SEL])SEL=null;
+}
+
 function pastList(){
  const done=(ST?.needs||[]).filter(n=>key(n) in ST.answers);
  if(!done.length)return '';
  return `<h2>지나온 판단</h2><ul class="queue">${done.slice().reverse().map(n=>{const a=ST.answers[key(n)];
   const p=a.pick, t=p?`${(opt(n,p.verb)||{}).label||p.verb}${p.n?' '+p.n:''}${p.reason?' '+p.reason:''}${p.text?' '+p.text:''} (클릭)`:`「${a.say}」${a.auto?' 자동':''}`;
-  return `<li class="ok ${a.auto?'auto':''}"><span>${n.step+1}·${n.id} · ${esc(n.stage?.['단계']||n.site)}</span><span>${esc(t)}</span></li>`}).join('')}</ul>`;
+  return `<li class="ok ${a.auto?'auto':''}"><span>${esc(n.stage?.['구간']||'')} · ${esc(n.stage?.['단계']||'판단')}</span><span>${esc(t)}</span></li>`}).join('')}</ul>`;
 }
 function flowBox(){
  const by={}; for(const f of FLOWS)(by[f.func]=by[f.func]||[]).push(f);
@@ -350,8 +634,14 @@ function renderJudge(){
  else if(n){
   const m=n.material;
   if(m?.row)h=judgeRow(n); else if(m?.tally!==undefined&&m?.rows)h=judgeSummary(n);
+  else if(m&&SUMMARY[m.kind])h=SUMMARY[m.kind](n,m);
   else if(m&&CARD[m.kind])h=`<div class="need now">${CARD[m.kind](n,m)}${tail(n)}</div>`;
   else h=judgeFallback(n);
+  if(SEL&&CELLS?.cells?.[SEL])h+=cellPane();
+ } else if(!ST.running&&regOn()){h=regPane()+(err?`<p class="err">${esc(err)}</p>`:'')}
+ else if(!ST.running&&CELLS&&!CELLS.none&&ST.rc!=null){
+  h=resultPane()+(SEL?cellPane():'')+`<details class="dev"><summary>상세 보기 — 돈 명령 · 시스템 화면 끝 줄</summary><ol class="cmds">${ST.steps.map(s=>`<li><code>${esc(s.cmd.slice(0,3).join(' '))}</code> rc ${s.rc??'—'}</li>`).join('')}</ol><div class="told">${esc(cleanPath((ST.screen||[]).slice(-16).join('\n')))}</div></details>
+   <div class="acts"><button id="again" type="button">새 세계에서 다시</button><button id="tohome" type="button">문서함</button></div>`;
  } else if(ST.running){
   const st=ST.steps[ST.at];
   h=`<div class="need"><div class="k">진행 중 · 명령 ${ST.at+1}/${ST.steps.length}</div><h3>${st&&!st.ask?'준비 단계를 돌리는 중(기본 답 자동)…':'시스템이 일하는 중…'}</h3><code class="small">${esc(st?st.cmd.join(' '):'')}</code></div>`;
@@ -373,7 +663,11 @@ function renderJudge(){
  J.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>pick(b.dataset.pick,JSON.parse(b.dataset.args||'{}')));
  J.querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>pick('set',{text:b.dataset.set}));
  J.querySelectorAll('[data-fill]').forEach(b=>b.onclick=()=>{const i=$('say');i.value=b.dataset.fill;i.focus()});
- J.querySelectorAll('[data-flow]').forEach(b=>b.onclick=async()=>{home=true;err='';await api('/api/flow',{flow:b.dataset.flow})});
+ J.querySelectorAll('[data-flow]').forEach(b=>b.onclick=async()=>{home=true;err='';SEL=null;LIT=null;PEND={hdr:null,data:null,roles:{}};await api('/api/flow',{flow:b.dataset.flow})});
+ on('send',async()=>{const t=instructText();if(!t)return;err='';const r=await api('/api/more',{kind:'instruct',text:t});if(!r.ok){err=r.why;render()}else PEND={hdr:null,data:null,roles:{}}});
+ on('clear',()=>{PEND={hdr:null,data:null,roles:{}};render()});
+ on('toing',async()=>{SEL=null;LIT=null;home=true;await api('/api/flow',{flow:'wb_ing'})});
+ wireSums(J);
 }
 
 // ---------- 오른쪽 아래: 골격 칸 (처분 후보 · 문서 좌표 노드)
@@ -402,12 +696,13 @@ function renderSkel(){
   K.querySelectorAll('[data-node]').forEach(e=>{const f=()=>pick('node',{text:e.dataset.node});e.onclick=f;e.onkeydown=ev=>{if(ev.key==='Enter')f()}});
   return;
  }
+ if(graphPane())return;
  const f=flow();
  K.innerHTML=`<h2>흐름 · 명령 ${ST?.steps?.length||0}</h2><ol class="cmds">${(ST?.steps||[]).map((s,i)=>`<li class="${i===ST.at&&ST.running?'cur':''} ${s.ask?'':'auto'}"><code>${esc(s.cmd.slice(0,4).join(' '))}</code> ${s.rc==null?(i===ST.at&&ST.running?'도는 중':''):'rc '+s.rc}${s.ask?'':' · 준비 자동'}</li>`).join('')}</ol>
   <p class="hint">골격 칸 처분 · 문서 좌표 물음이 뜨면 고를 수 있는 골격 노드가 여기 나무로 뜬다.</p>${f.sites?`<p class="small">이 흐름의 판단 자리 — ${esc(f.sites.join(' · '))}</p>`:''}`;
 }
 
-function render(){renderHead();renderLeft();renderJudge();renderSkel()}
+function render(){const mn=$('menu');if(mn)mn.hidden=true;renderHead();renderLeft();renderJudge();renderSkel()}
 $('reset').onclick=async()=>{err='';await api('/api/reset',{})};
 $('home').onclick=()=>{home=!home;render()};
 (async()=>{FLOWS=(await api('/api/flows')).flows;render();poll()})();

@@ -16,7 +16,7 @@ Windows (PowerShell, VS Code 터미널):
 ```
 git clone https://github.com/playjae0/ontology-platform-v2.git
 cd ontology-platform-v2
-git checkout claude/v2-prep-sites
+git checkout claude/v2-workbench-mock-sian
 py -3.11 -m venv .venv            # py가 없으면: python -m venv .venv
 .venv\Scripts\Activate.ps1        # 막히면: Set-ExecutionPolicy -Scope Process Bypass
 python -m pip install openpyxl
@@ -36,6 +36,31 @@ macOS · Linux: 같은 순서에서 `python3 -m venv .venv` · `source .venv/bin
 - **오른쪽 판단 카드**: 자리마다 재료(단계 예고 · 처분 표 · 사람 후보 · 문서 좌표 제안 · 시트 역할 · 덱 구조 · 쓰기 전 판정 · 상한 · 그룹 · 판정 중간)와
   단추(시스템이 내준 선택지 그대로). 말 칸이 있는 자리는 글로도 답한다. 재료가 없는 자리는 접힌 화면 줄과 기본 단추.
 - 아래 **화면 줄**: 시스템이 터미널에 찍었을 줄 그대로.
+
+### 작업대 — 시안(03) 화면: ① 올리기 ② 등록 ③ 인입 ④ 결과
+
+서버를 켜면 첫 흐름은 **wb_reg**(② 등록)다. 위쪽 ①②③④를 누르면 단계가 바뀐다.
+
+| 단계 | 문서 | 화면에서 하는 것 |
+|---|---|---|
+| ② 등록 (wb_reg) | IPQC01.xlsx → 새 형식 `ipqc` | 행 번호 클릭(헤더 끝 파랑 · 한 번 더 데이터 시작 초록) · 열 머리 클릭 → 역할 메뉴 · 역할 미정 열 빨간 테두리 · 「이 지시로 다시 돌리기」 = `register review ipqc --instruct "<격자 조작을 글로 지은 것>"` · 시스템이 읽은 결과(✔ 적용 / ✗ 받지 않음) |
+| ③ 인입 (wb_ing) | CP01.xlsx (등록된 형식 `cp`) | 단계 카드 7걸음 · 공정 색 띠와 상동(〃) 풀린 값 겹침(「구조 겹침」으로 끔) · 골격 칸 처분: 원본 행 강조 + 오른쪽 골격 나무 클릭 · 「+ 아래에 새로」 · 쓰기 전 셀 판정 색 |
+| ④ 결과 | CP01 | 셀 클릭 → 노드 · 근거 · 관계, 오른쪽 아래 작은 그래프 · 그래프 노드 클릭 → 그 노드의 원본 셀 초록 테두리 |
+
+등록과 인입이 다른 문서인 이유: mock 세계의 `bootstrap`이 `cp`를 미리 등록해 CP01은 인입만 거치고, mock에 생성 초안이 있는 표 문서는 IPQC01이다.
+mock 초안은 기계 관문 G13 · G14에서 늘 멈춰 「등록 확정」까지는 가지 못한다.
+
+판단 카드는 위에 쉬운 말 요약(번호 붙은 문장)만 보이고, 신호값 · 경로 · 시스템 화면 줄은 「상세 보기 (개발용)」 안에 있다.
+요약 문장을 누르면 같은 번호의 상세가 열리고 강조된다.
+
+클릭 확인 차례(작업대):
+
+1. 서버를 켜고 「시작」 → 등록 카드가 뜨면 격자에서 **행 번호 3** → **4**를 누르고, 열 머리 **D**를 눌러 메뉴에서 「attribute」, **O**를 눌러 「meta」.
+2. 오른쪽 「보낼 지시」 글을 확인하고 「이 지시로 다시 돌리기」 → 「방금 보낸 지시를 시스템이 이렇게 읽었습니다」 목록(헤더를 2행처럼 틀린 값으로 보내면 ✗와 시스템이 본 헤더가 나온다).
+3. 「③ 인입으로 — CP01」 → 「시작」 → 단계 카드에서 「계속」, 요약 문장 하나를 눌러 상세가 열리는지 본다.
+4. 골격 칸 처분 카드: 원본 14행이 강조되고 왼쪽 행 번호에 공정 색 띠, E열 〃 칸에 「→ 값」이 보이는지 → 「그대로 연결」.
+5. 「이대로 그래프에 쓸까요?」 카드: 셀 색(같음 · 새 노드 · 값 붙음)을 보고 셀 하나를 눌러 노드 · 관계 · 같은 노드의 원본 칸(초록) → 오른쪽 아래 그래프 노드를 눌러 본다 → 「계속」.
+6. 끝까지 가면 ④ 결과 카드와 셀 위 노드 표시 — 셀 · 그래프 노드 클릭을 다시 해 본다.
 
 ### 흐름 — 인입
 
@@ -94,10 +119,11 @@ json 통로는 지금 골격 확정을 받지 않는다(B255 — 「사람이 �
 
 API(화면이 쓰는 것): `GET /api/flows` · `POST /api/flow {"id"}` · `GET /api/grid` ·
 `GET /api/state?since=<판>&wait=<초>`(오래 기다리는 GET) · `POST /api/start` ·
-`POST /api/answer {"need", "say"|"pick"}` · `POST /api/reset`.
+`POST /api/answer {"need", "say"|"pick"}` · `POST /api/reset` ·
+`POST /api/more {"kind":"instruct","text"}`(같은 세계에서 등록 지시 한 번 더) · `GET /api/ledger` · `GET /api/parsed` · `GET /api/cells`(시스템 산출 파일을 읽기만 하는 보기).
 작업 기록은 작업 자리의 `worklog.jsonl`(명령 · 문서 · 사람 · need→답 쌍).
 
-선택: `--port` · `--host` · `--by <이름>` · `--flow <흐름 id>`(처음 고른 흐름).
+선택: `--port` · `--host` · `--by <이름>` · `--flow <흐름 id>`(처음 고른 흐름, 기본 wb_reg).
 
 ### CLI와 같은가
 

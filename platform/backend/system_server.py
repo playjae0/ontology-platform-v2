@@ -29,6 +29,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import flows  # noqa: E402 — 같은 폴더의 흐름 목록
+import views  # noqa: E402 — 시스템 산출물 읽기(쓰기 0)
 
 ROOT = Path(__file__).resolve().parents[2]          # 레포 루트 = 시스템 사본
 WEB = ROOT / "platform" / "web"
@@ -129,11 +130,38 @@ class World:
         self._bump()
         return True, None
 
+    #: 흐름이 끝난 뒤 **같은 세계에서** 이어 치는 명령 — 화면 조작이 만든 글을 시스템 명령으로(서버가 명령을 짓는다 · 화면은 글만 보낸다)
+    MORE = {"instruct": lambda f, text: ["register", "review", f["reg_type"], "--allow-mock", "--instruct", text]}
+
+    def more(self, kind, text):
+        """등록 격자 조작(헤더 행 · 열 역할 클릭)이 지은 지시 글 → `register review <형식> --instruct "<글>"` 한 줄을 이어 돈다."""
+        text = " ".join(str(text or "").split())
+        if kind not in self.MORE or not self.flow.get("reg_type"):
+            return False, "이 흐름에는 이어 칠 명령이 없다"
+        if not text:
+            return False, "보낼 지시 글이 비었다"
+        if not self.cmd:
+            return False, "흐름을 먼저 시작한다"
+        if self.running():
+            return False, "시스템이 아직 돌고 있다"
+        st = {"cmd": self.MORE[kind](self.flow, text), "ask": True, "keep": False, "rc": None, "more": True}
+        with self.lock:
+            self.steps.append(st)
+            self.cmd.append(st["cmd"])
+            self.rc = None
+            start = len(self.steps) - 1
+        self.log(more=kind, cmd=st["cmd"], by=self.by)
+        threading.Thread(target=self._run, args=(self.gen, start), daemon=True).start()
+        self._bump()
+        return True, None
+
     def running(self):
         return self.at >= 0 and self.rc is None
 
-    def _run(self, gen):
+    def _run(self, gen, start=0):
         for i, st in enumerate(self.steps):
+            if i < start:
+                continue
             if gen != self.gen:                        # 그 사이 새 세계 — 옛 흐름은 끝낸다
                 return
             with self.lock:
@@ -154,7 +182,7 @@ class World:
             if rc != 0 and not st.get("keep"):          # keep = 준비 단계가 멈춰도(rc≠0) 남긴 기록으로 다음 줄을 돈다
                 break
         with self.lock:
-            self.rc = next((s["rc"] for s in self.steps if s["rc"] not in (None, 0) and not s.get("keep")), 0)
+            self.rc = next((s["rc"] for s in self.steps[start:] if s["rc"] not in (None, 0) and not s.get("keep")), 0)
             self.at = len(self.steps) if self.rc == 0 else self.at
         self._bump()
 
@@ -254,6 +282,24 @@ class World:
                     "rejected": {f"{k[0]}:{k[1]}": v for k, v in self.rejected.items()},
                     "events": self.events, "screen": self.screen[-600:]}
 
+    def home(self):
+        return Path(self.env["ONTO_MOCK_HOME"])
+
+    def doc_id(self):
+        return Path(self.doc()).stem if self.flow.get("doc") else None
+
+    def views(self, what):
+        """화면 재료 — 시스템 산출물 읽기(`views.py`) · 등록 열 대장 · 구조 겹침(파싱 계약) · 셀 판정(판정 대장 + 그래프)."""
+        if what == "ledger":
+            return views.ledger_view(self.home(), self.flow.get("reg_type")) if self.flow.get("reg_type") else {"none": True}
+        if not self.doc_id() or not self.grid().get("sheets"):
+            return {"none": True}
+        if what == "parsed":
+            return views.parsed_view(self.home(), self.doc_id(), self.grid())
+        if what == "cells":
+            return views.cells_view(self.home(), self.doc_id(), self.grid())
+        return {"none": True}
+
     def grid(self):
         if self._grid is None and not self.flow.get("doc"):   # 문서 없는 흐름(골격 확정) — 원본 보기 대신 안내
             self._grid = {"none": True, "note": self.flow.get("hint") or "이 흐름은 문서를 읽지 않는다 — 판단 재료는 오른쪽 카드"}
@@ -289,6 +335,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, self.world.state(since, wait=min(float(qs.get("wait", "0") or 0), 25.0)))
         if path == "/api/grid":
             return self._send(200, self.world.grid())
+        if path in ("/api/ledger", "/api/parsed", "/api/cells"):
+            return self._send(200, self.world.views(path.rsplit("/", 1)[1]))
         if path == "/api/flows":
             return self._send(200, {"flows": flows.public(), "now": self.world.flow["id"]})
         return self._send(404, {"error": "없는 자리"})
@@ -303,6 +351,8 @@ class Handler(BaseHTTPRequestHandler):
             ok, why = self.world.start()
         elif self.path == "/api/answer":
             ok, why = self.world.answer(body)
+        elif self.path == "/api/more":
+            ok, why = self.world.more(body.get("kind"), body.get("text"))
         elif self.path == "/api/reset":
             self.world.fresh()
             ok, why = True, None
@@ -321,7 +371,7 @@ def main(argv=None):
     ap.add_argument("--port", type=int, default=8765)
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--by", default="작업대")
-    ap.add_argument("--flow", default="cp01", choices=sorted(flows.BY_ID), help="처음 고른 흐름(화면 문서함에서 바꾼다)")
+    ap.add_argument("--flow", default="wb_reg", choices=sorted(flows.BY_ID), help="처음 고른 흐름(화면 문서함에서 바꾼다)")
     ap.add_argument("--open", action="store_true", help="준비되면 기본 브라우저로 연다")
     a = ap.parse_args(argv)
     for f in (sys.stdout, sys.stderr):              # Windows 콘솔(cp949)에서도 한글 줄이 깨져 멈추지 않게
