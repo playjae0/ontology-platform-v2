@@ -4,7 +4,9 @@
 화면 줄은 바꾸지 않는다. 통로 메시지만 줄 머리 `\\x1e`(RS) + JSON 한 줄로 표준 출력에 낸다(문서 7 §7.1 · 문서 2 통로 계약):
   `{"t":"need",…}` 사람 판단 한 건(묻는 줄 하나 = need 하나 · 순번 id) · `{"t":"event","ev":…}` 진행(stage · gate_round · usage ·
   통로 오류) · `{"t":"end","rc":…}` 끝.
-답은 표준 입력 JSON 한 줄 — `{"need":<id>,"by":"<이름>","say":"<글>"}`(친 글과 같은 글이 같은 길을 탄다). `pick`(구조 답)은 S2부터다.
+답은 표준 입력 JSON 한 줄 — `{"need":<id>,"by":"<이름>","say":"<글>"}`(친 글과 같은 글이 같은 길을 탄다) 또는
+`{"need":<id>,"by":"<이름>","pick":{"verb":…, <인자>…}}`(구조 답 — S2 첫 자리 · need의 `options` 중 하나 · 그 option의 `say` 꼴에
+인자를 채운 글이 친 글과 같은 길을 탄다 — 말 해석 0 · `pick_say`).
 json 모드는 「사람이 있다」로 친다(`_screen.interactive()`) — 그래서 `--by <이름>`이 없으면 시작을 거부한다.
 이 모듈은 `_screen`을 부르지 않는다(`_screen`이 이것을 부른다 — 순환 0).
 """
@@ -119,13 +121,19 @@ def end(rc):
         emit({"t": "end", "rc": rc})
 
 
-def at(site, step=None, **kw):
-    """call 자리의 need 머리 — `{"site", "stage": {구간, 단계, …}}`(구간은 site 머리에서)."""
+def at(site, step=None, material=None, options=None, **kw):
+    """call 자리의 need 머리 — `{"site", "stage": {구간, 단계, …}}`(구간은 site 머리에서) · 구조화한 자리는 `material`(판단 재료 —
+    core 값 그대로) · `options`(고를 답 — `[{"verb", "say": "<글 꼴>", <인자>: "int"|"text"}]`)도(S2)."""
     stage = {"구간": PART.get(site.split(".", 1)[0], "?")}
     if step:
         stage["단계"] = step
     stage.update({k: v for k, v in kw.items() if v is not None})
-    return {"site": site, "stage": stage}
+    out = {"site": site, "stage": stage}
+    if material is not None:
+        out["material"] = material
+    if options:
+        out["options"] = options
+    return out
 
 
 def _need(prompt, need):
@@ -151,7 +159,7 @@ def ask(prompt, need):
         line = inp.readline()
         if not line:
             raise EOFError
-        got, why = _read(line, body["id"])
+        got, why = _read(line, body["id"], body.get("options"))
         if why:
             event("통로 오류", need=body["id"], why=why)
             continue
@@ -162,7 +170,28 @@ def ask(prompt, need):
         return got
 
 
-def _read(line, nid):
+def pick_say(pick, options):
+    """**구조 답 → 친 글**(S2) — `pick`의 `verb`가 options 중 하나이고 인자가 꼴에 맞으면 그 option의 `say` 꼴에 인자를 채운 글 ·
+    아니면 `(None, 까닭)`. 글은 TTY에서 친 글과 같은 길(그 자리의 지금 해석)을 탄다 — 같은 답이면 같은 산출."""
+    if not isinstance(pick, dict):
+        return None, "pick이 JSON 객체가 아니다"
+    opt = next((o for o in options or [] if o.get("verb") == pick.get("verb")), None)
+    if opt is None:
+        return None, f"pick verb {pick.get('verb')!r} — 이 need의 options에 없다"
+    args = {}
+    for k, form in opt.items():
+        if k in ("verb", "say", "label"):
+            continue
+        v = pick.get(k)
+        if form == "int" and not (isinstance(v, int) or (isinstance(v, str) and v.isdigit())):
+            return None, f"pick {k} — 정수가 와야 한다"
+        if form == "text" and not (isinstance(v, str) and v.strip() and "\n" not in v):
+            return None, f"pick {k} — 한 줄 글이 와야 한다"
+        args[k] = str(v).strip()
+    return opt["say"].format(**args), None
+
+
+def _read(line, nid, options=None):
     try:
         a = json.loads(line)
     except ValueError:
@@ -172,7 +201,9 @@ def _read(line, nid):
     if a.get("need") != nid:
         return None, f"need {a.get('need')!r} — 지금 묻는 need는 {nid}"
     if "pick" in a and "say" not in a:
-        return None, "pick(구조 답)은 S2부터 — 지금은 say 글로 답한다"
+        if not options:
+            return None, "이 need는 아직 구조 답(pick)을 받지 않는다 — say 글로 답한다"
+        return pick_say(a["pick"], options)
     if not isinstance(a.get("say"), str):
         return None, "say 글이 없다"
     return a["say"], None

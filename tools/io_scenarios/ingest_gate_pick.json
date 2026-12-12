@@ -1,0 +1,38 @@
+{
+ "what": "인입 — 표 문서(CP01) 골격 칸 한 줄을 구조 답(pick)으로 처분: json은 pick {verb:a}, TTY는 a를 친다 — 같은 산출",
+ "setup": [],
+ "run": [
+  "ingest-file",
+  "tests/fixtures/raw/CP01.xlsx",
+  "--allow-mock",
+  "--step"
+ ],
+ "say": [
+  "c",
+  "c",
+  "a",
+  "c",
+  "c",
+  "c",
+  "c",
+  "c",
+  "c",
+  "c"
+ ],
+ "pick": [
+  null,
+  null,
+  {
+   "verb": "a"
+  },
+  {
+   "verb": "continue"
+  },
+  null,
+  null,
+  null,
+  null,
+  null,
+  null
+ ]
+}

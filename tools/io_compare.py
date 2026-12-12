@@ -3,7 +3,8 @@
 
 세 길: ① **기준 TTY**(기준 커밋 사본 · pty로 돌리며 묻는 줄마다 다음 답) ② **지금 TTY**(작업 트리 사본 · 같은 방식)
 ③ **지금 json**(같은 사본 · `--io json --by 시험` · need마다 `{"need":id,"by":..,"say":..}` 한 줄).
-시나리오는 `tools/io_scenarios/<이름>.json` 하나 — `{"what", "setup": [[argv…]…], "run": [argv…], "say": [답…]}`.
+시나리오는 `tools/io_scenarios/<이름>.json` 하나 — `{"what", "setup": [[argv…]…], "run": [argv…], "say": [답…]}` ·
+json 길에서 구조 답으로 낼 need는 `"pick": [null | {"verb", …}…]`(같은 자리 `say`와 같은 처분 — TTY는 `say`를 친다).
 매 길은 제 임시 mock 루트에서 클린(`init --fresh --all`) → `bootstrap` → `setup`(비대화형) → `run`을 돈다.
 
 잰 것(완료판정 1~4):
@@ -161,8 +162,9 @@ def drive(argv, answers, *, cwd=ROOT, env=None, prompt=None, wait=25):
 
 
 # ---------------------------------------------------------------- json 운전
-def drive_json(argv, answers, *, cwd, env, by=BY, wait=120):
+def drive_json(argv, answers, *, cwd, env, by=BY, wait=120, picks=None):
     """`--io json --by <by>`로 돌리며 need마다 다음 답을 JSON 한 줄로 — `(화면, need들, 이벤트들, 종료 코드)`.
+    `picks[i]`가 있으면 그 need에는 `say` 대신 구조 답 `pick`을 보낸다(S2 — 같은 처분이면 TTY와 같은 산출이어야 한다).
     답이 떨어지면 표준 입력을 닫는다(EOF — TTY의 Ctrl-D와 같은 길)."""
     p = subprocess.Popen([sys.executable, str(Path(cwd) / "run.py"), *argv, "--io", "json", "--by", by], cwd=str(cwd),
                          env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
@@ -184,8 +186,10 @@ def drive_json(argv, answers, *, cwd, env, by=BY, wait=120):
             needs.append(msg)
             with contextlib.suppress(BrokenPipeError):
                 if len(needs) <= len(answers):
-                    p.stdin.write((json.dumps({"need": msg["id"], "by": by, "say": answers[len(needs) - 1]},
-                                              ensure_ascii=False) + "\n").encode("utf-8"))
+                    k = len(needs) - 1
+                    pk = (picks or [])[k] if k < len(picks or []) else None
+                    ans = {"pick": pk} if pk is not None else {"say": answers[k]}
+                    p.stdin.write((json.dumps({"need": msg["id"], "by": by, **ans}, ensure_ascii=False) + "\n").encode("utf-8"))
                     p.stdin.flush()
                 else:
                     p.stdin.close()
@@ -277,7 +281,8 @@ def one(tree, sc, how, work):
         setup.append((argv, r.returncode))
     res = {"setup": setup, "needs": [], "events": []}
     if how == "json":
-        res["screen"], res["needs"], res["events"], res["rc"] = drive_json(sc["run"], sc["say"], cwd=tree, env=env)
+        res["screen"], res["needs"], res["events"], res["rc"] = drive_json(sc["run"], sc["say"], cwd=tree, env=env,
+                                                                                picks=sc.get("pick"))
         res["asked"] = len(res["needs"])
     else:
         res["screen"], _sent, res["asked"], res["rc"] = drive(sc["run"], sc["say"], cwd=tree, env=env)

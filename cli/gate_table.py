@@ -184,16 +184,64 @@ HELP = ("   말(LLM이 읽는다 — 해석을 보이고 Enter 뒤에 쓴다) �
         "s 건너뛰기 · c 계속 · q 멈춤")
 
 
-def _read(q, ask):
-    """`True` 계속 · `False` 멈춤 · 글(처분 · 말)."""
+def _read(q, ask, mat=None):
+    """`True` 계속 · `False` 멈춤 · 글(처분 · 말) · `mat`은 json 통로의 재료와 고를 답(`need_of` · `summary_of` — 화면 줄은 그대로)."""
     if ask is None:
-        return _screen.answer(q, "go", eof=True, other=lambda a: a, hint=HELP, need=_screen.need("ingest.gate_table", "골격 칸"))
+        return _screen.answer(q, "go", eof=True, other=lambda a: a, hint=HELP,
+                              need=_screen.need("ingest.gate_table", "골격 칸", **(mat or {})))
     a = (ask(q) or "").strip()
     if not a or a.lower() in _screen.GO:
         return True
     if a.lower() in _screen.STOP:
         return False
     return a
+
+
+# ---------------------------------------------------------------- json 통로 재료 (작업대 S2 첫 자리)
+#: 고를 곳의 묶음 이름 — 화면 줄의 묶음과 같은 갈래(`row_lines`)
+_GROUP = (("self", "위 공정"), ("cand", "후보"), ("same", "같은 단"), ("near", "추린 후보"), ("found", "찾기"))
+#: 처분 말 → 고를 답의 꼴(친 글 꼴 그대로 — `_parse`가 읽는다)
+_OPT = {"a": [{"verb": "a", "say": "a"}], "k": [{"verb": "k", "say": "k"}, {"verb": "k_under", "n": "int", "say": "k {n}"}],
+        "m": [{"verb": "m", "n": "int", "say": "m {n}"}], "u": [{"verb": "u", "say": "u"}], "d": [{"verb": "d", "reason": "text", "say": "d {reason}"}]}
+_GO = [{"verb": "continue", "say": "c"}, {"verb": "stop", "say": "q"}]
+
+
+def _locs(provs):
+    """쌍 줄의 위치 `문서#시트!R행` → `[{doc, sheet, row}]`(행 번호를 못 읽으면 locator 글 그대로)."""
+    out = []
+    for p in provs or []:
+        doc, _, loc = str(p).partition("#")
+        sheet, _, rr = loc.rpartition("!")
+        m = re.fullmatch(r"R(\d+)", rr)
+        out.append({"doc": doc, "sheet": sheet or None, "row": int(m.group(1)) if m else None, "locator": loc or str(p)})
+    return out
+
+
+def need_of(i, rows, r):
+    """**한 줄 물음의 재료 · 고를 답**(json 통로 — 화면 줄과 같은 값 · 쓰기 0 · LLM 0) — `{"material", "options"}`."""
+    from core.state import gate_judge as GJ
+    from core.state.gate_say import allowed
+    pair, lm, w = r.get("kind") == "pair", r.get("llm") or {}, _words()
+    picks = [{"n": x["n"], "name": x["name"], "path": short(x["path"]), "canonical": x["canonical"], "prov": bool(x.get("prov")),
+              "host": x.get("host"), "why": x.get("why"), "group": next((g for k, g in _GROUP if x.get(k)), "골격")}
+             for x in GJ.picks(r)]
+    u = suggested(r)
+    mat = {"row": {"i": i, "total": len(rows), "kind": kind_of(r), "surface": r.get("surface"),
+                   "doc_up": doc_up(r) if pair else (r.get("up_name") or "미정"), "real_up": short(r.get("real_up")) if pair else None,
+                   "llm": {"verdict": lm.get("verdict"), "confidence": lm.get("confidence"), "why": lm.get("why"),
+                           "under": short(u["path"]) if u else None} if lm else None,
+                   "judged": _judged(r), "done": r.get("done")},
+           "locs": _locs(r.get("provs")) if pair else [], "picks": picks,
+           "acts": {k: {"word": w[k], "line": ln.strip()} for k, ln in zip(allowed(r), acts(i, r, ""))}}
+    opts = [dict(o, label=w[k]) for k in allowed(r) for o in _OPT[k]]
+    return {"material": mat, "options": opts + [{"verb": "skip", "say": "s"}, {"verb": "again", "say": AGAIN}] + _GO}
+
+
+def summary_of(rows, tally):
+    """**끝 요약 물음의 재료**(json 통로) — 줄마다 처분 · 위치 · 셈 · 고를 답(계속 · 멈춤 · 그 줄 다시 열기)."""
+    mat = {"tally": tally, "rows": [{"i": i, "kind": kind_of(r), "surface": r.get("surface"), "done": r.get("done"),
+                                     "locs": _locs(r.get("provs")) if r.get("kind") == "pair" else []} for i, r in enumerate(rows, 1)]}
+    return {"material": mat, "options": _GO + [{"verb": "reopen", "n": "int", "say": "{n}"}]}
 
 
 def _reject(i, r, k):
@@ -399,7 +447,7 @@ def _one(rows, i, who, ask):
     for ln in [_screen.paint(f"   ── {i}/{len(rows)} · {kind_of(r)}", "head"), _head()] + row_lines(i, r):
         _screen.say(ln)
     while not r.get("done"):
-        got, nxt = (_read(prompt(r), ask) if nxt is None else nxt), None
+        got, nxt = (_read(prompt(r), ask, need_of(i, rows, r)) if nxt is None else nxt), None
         if got is True or got is False:
             return got
         text = got.strip()
@@ -444,7 +492,7 @@ def loop(rows, who, *, title, ask=None, note=None):
             w = SAID.get(r.get("did"), "해석 고침") if r.get("done") else "남음"
             tally[w] = tally.get(w, 0) + 1
         print("   처분 요약 — " + " · ".join(f"{w} {c}" for w, c in tally.items()))
-        a = _read(f"   [계속 c / 멈춤 q / 고칠 것이 있으면 번호(1~{len(rows)})] ", ask)
+        a = _read(f"   [계속 c / 멈춤 q / 고칠 것이 있으면 번호(1~{len(rows)})] ", ask, summary_of(rows, tally))
         if a is True or a is False:
             return a
         n = int(a) if a.strip().isdigit() and 1 <= int(a) <= len(rows) else None
