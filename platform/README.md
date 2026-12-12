@@ -145,3 +145,19 @@ API(화면이 쓰는 것): `GET /api/flows` · `POST /api/flow {"id"}` · `GET /
 
 `python tools/io_compare.py --base 705739f` — 원본 사본(TTY) · 지금(TTY) · 지금(json)이 같은 답에서 같은 상태로 끝나는지
 시나리오(`tools/io_scenarios/`)마다 잰다.
+
+`python platform/tools/path_compare.py` — **화면 경로와 CLI 경로가 단계마다 같은지**(같은 시나리오를 작업대 서버 API로 한 번, `run.py --io json`으로
+한 번 돌려 단계마다 열 판정 · 등록 대장 · 스키마 · 인입 기록 · 판정표 · 층 그래프 정규형을 대조). 시나리오는 `platform/tools/path_scenarios/`
+(IPQC01 생성 → 지시 → 확정 → 인입 · CP01 인입 · 덱 · 쪽 해석). CI: `.github/workflows/platform_checks.yml`.
+
+### LLM 지점
+
+- 대조표: `platform/docs/10_LLM지점_대조표.md` — LLM 줄 21(호출 태그 20 + 지시 해석 1) · 판단 자리 33 · 단계 · 코드 위치 · 지시문 · mock 상태 · 화면 자리 · 검증.
+- `python platform/tools/llm_points.py [--check]` — 코드에서 지점 · 태그 · 지시문 · 자리를 직접 세고 `platform/docs/llm_points.json`과 대조(CI).
+- `python platform/tools/llm_reach.py` — io 시나리오 20개를 관측으로 돌려 mock에서 실제로 도는 LLM 줄을 센다 → `platform/docs/llm_reach.json`.
+- 화면: 서버는 시스템 명령을 `platform/backend/llm_tap.py`로 감싸 돈다(관측만 · 값은 그대로 · 동치는 path_compare가 잰다).
+  명령 줄마다 들어간 것 · 나온 것이 작업 자리 `llm/step<N>.jsonl`에 남고 `GET /api/llm`으로 읽힌다.
+  판단 카드와 등록 칸의 「상세 보기 → LLM — 보낸 것 · 받은 것 · 시스템이 반영한 것」에 「mock: 미리 넣은 정답」 · 「mock: 고정 로직」 표시와 함께 보인다.
+- 등록 「보낼 지시」는 편집 칸이다. 격자 클릭이 초안 줄을 쓰고, 사람이 고치거나 더 쓴 글을 **쓴 그대로** 보낸다.
+  보낸 뒤 문장마다 ✔(받아 반영) · ✗(읽었지만 안 받음 · mock 해석 밖)을 단다.
+- 화면 확인(jsdom · 브라우저 스크린숏 대역): `NODE_PATH=<jsdom 설치 폴더>/node_modules node platform/tools/ui_llm_check.cjs`.
