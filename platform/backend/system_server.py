@@ -34,6 +34,7 @@ import views  # noqa: E402 — 시스템 산출물 읽기(쓰기 0)
 ROOT = Path(__file__).resolve().parents[2]          # 레포 루트 = 시스템 사본
 WEB = ROOT / "platform" / "web"
 RS = b"\x1e"
+TAP = ROOT / "platform" / "backend" / "llm_tap.py"
 #: 게이트웨이 설정 키 — 하위 실행에서 뺀다(시스템 `core/llm/gateway.CONFIG_KEYS`와 같은 목록 · import 하지 않으려고 적어 둔다)
 CONFIG_KEYS = ("LLM_GATEWAY_URL", "LLM_API_KEY", "CHAT_MODEL", "EMBED_MODEL", "EMBED_BACKEND", "EMBED_GATEWAY_URL",
                "CANDIDATE_NARROW", "CHAT_TEMPERATURE", "PROGRESS_EVERY", "LLM_TIMEOUT", "LLM_RETRY", "LLM_CONTEXT_TOKENS",
@@ -143,7 +144,8 @@ class World:
 
     def more(self, kind, text):
         """등록 격자 조작(헤더 행 · 열 ↔ 필드 클릭)이 지은 지시 글 → `register review <형식> --instruct "<글>"`, 또는 확정 · 인입 한 줄을 이어 돈다."""
-        text = " ".join(str(text or "").split())
+        # 사람이 친 글 그대로 보낸다 — 줄은 살리고(시스템의 지시 해석이 줄을 문장 경계로 읽는다) 줄 안의 겹친 빈칸만 하나로
+        text = "\n".join(" ".join(ln.split()) for ln in str(text or "").splitlines() if ln.strip())
         if kind not in self.MORE or not self.flow.get("reg_type") or kind not in self.flow.get("then", ["instruct"]):
             return False, "이 흐름에는 이어 칠 명령이 없다"
         if kind == "instruct" and not text:
@@ -174,8 +176,13 @@ class World:
                 return
             with self.lock:
                 self.at = i
-            p = subprocess.Popen([sys.executable, str(ROOT / "run.py"), *st["cmd"], "--io", "json", "--by", self.by], cwd=str(ROOT),
-                                 env=self.env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            # run.py를 LLM 관측(tap)으로 감싸 돈다 — 게이트웨이에 들어간 것 · 나온 것을 이 줄의 tap 파일에(동작은 run.py 그대로 ·
+            # path_compare.py가 tap 없이 돈 CLI 경로와 산출물이 같음을 잰다)
+            tap = self.work / "llm" / f"step{i}.jsonl"
+            tap.parent.mkdir(exist_ok=True)
+            p = subprocess.Popen([sys.executable, str(TAP), *st["cmd"], "--io", "json", "--by", self.by], cwd=str(ROOT),
+                                 env={**self.env, "ONTO_LLM_TAP": str(tap)}, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                 stderr=subprocess.STDOUT)
             with self.lock:
                 self.proc = p
             self.screen.append(f"$ python run.py {' '.join(st['cmd'])}")
@@ -288,7 +295,18 @@ class World:
                     "rc": self.rc, "at": self.at, "steps": self.steps, "setup": self.setup, "needs": self.needs,
                     "answers": {f"{k[0]}:{k[1]}": v for k, v in self.answers.items()},
                     "rejected": {f"{k[0]}:{k[1]}": v for k, v in self.rejected.items()},
-                    "events": self.events, "screen": self.screen[-600:]}
+                    "events": self.events, "screen": self.screen[-600:], "home": str(self.home())}
+
+    def llm(self):
+        """명령 줄마다 LLM 지점에 들어간 것 · 나온 것(tap 기록 — llm_tap.py) — 화면의 「보낸 것 · 받은 것 · 반영」 재료."""
+        out = []
+        for i, st in enumerate(self.steps):
+            f = self.work / "llm" / f"step{i}.jsonl"
+            rows = [json.loads(x) for x in f.read_text(encoding="utf-8").splitlines() if x.strip()] if f.exists() else []
+            c = Path(str(f) + ".counts.json")
+            counts = json.loads(c.read_text(encoding="utf-8")) if c.exists() else {}
+            out.append({"step": i, "cmd": st["cmd"], "kind": st.get("kind"), "rows": rows, "counts": counts})
+        return {"steps": out}
 
     def home(self):
         return Path(self.env["ONTO_MOCK_HOME"])
@@ -347,6 +365,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, self.world.grid())
         if path in ("/api/ledger", "/api/schema", "/api/parsed", "/api/cells"):
             return self._send(200, self.world.views(path.rsplit("/", 1)[1]))
+        if path == "/api/llm":
+            return self._send(200, self.world.llm())
         if path == "/api/flows":
             return self._send(200, {"flows": flows.public(), "now": self.world.flow["id"]})
         return self._send(404, {"error": "없는 자리"})
