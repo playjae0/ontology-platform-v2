@@ -1,0 +1,1655 @@
+{
+ "_note": "생성물 — 마감 한 줄(tools/close.py)이 doctor 결과로 쓴다 · 손으로 고치지 않는다 · 줄어든 수는 --why <스위트>=<사유>와 함께만 기록된다(B131 ②)",
+ "suites": {
+  "test_g1_g2": {
+   "n": 87,
+   "secs": 4
+  },
+  "test_places": {
+   "n": 32,
+   "secs": 9
+  },
+  "test_g3": {
+   "n": 77,
+   "secs": 2
+  },
+  "test_query": {
+   "n": 104,
+   "secs": 15
+  },
+  "test_ops": {
+   "n": 62,
+   "secs": 6
+  },
+  "test_intake": {
+   "n": 100,
+   "secs": 24
+  },
+  "test_ingest_view": {
+   "n": 80,
+   "secs": 36
+  },
+  "test_coord": {
+   "n": 114,
+   "secs": 18
+  },
+  "test_catalog": {
+   "n": 104,
+   "secs": 32
+  },
+  "test_safety": {
+   "n": 36,
+   "secs": 67
+  },
+  "test_judge": {
+   "n": 112,
+   "secs": 28
+  },
+  "test_build": {
+   "n": 84,
+   "secs": 26
+  },
+  "test_rebuild": {
+   "n": 52,
+   "secs": 30
+  },
+  "test_g6_rehearsal": {
+   "n": 18,
+   "secs": 9
+  },
+  "test_structure": {
+   "n": 120,
+   "secs": 50
+  },
+  "test_g6_capture": {
+   "n": 12,
+   "secs": 28
+  },
+  "test_g6_close": {
+   "n": 41,
+   "secs": 47
+  },
+  "test_contract": {
+   "n": 70,
+   "secs": 16
+  },
+  "test_p1_core6": {
+   "n": 44,
+   "secs": 1
+  },
+  "test_p1_wiring": {
+   "n": 21,
+   "secs": 1
+  },
+  "test_p1_csv": {
+   "n": 54,
+   "secs": 2
+  },
+  "test_p1_form": {
+   "n": 35,
+   "secs": 3
+  },
+  "test_p1_media": {
+   "n": 23,
+   "secs": 7
+  },
+  "test_p2": {
+   "n": 69,
+   "secs": 5
+  },
+  "test_p3_register": {
+   "n": 127,
+   "secs": 51
+  },
+  "test_p3_prompt": {
+   "n": 60,
+   "secs": 2
+  },
+  "test_p3_gate": {
+   "n": 79,
+   "secs": 5
+  },
+  "test_p3_view": {
+   "n": 32,
+   "secs": 6
+  },
+  "test_p3_recover": {
+   "n": 38,
+   "secs": 1
+  },
+  "test_p3_screen": {
+   "n": 52,
+   "secs": 10
+  },
+  "test_p3_ledger": {
+   "n": 46,
+   "secs": 3
+  },
+  "test_p3_flow": {
+   "n": 69,
+   "secs": 11
+  },
+  "test_2a_gateway": {
+   "n": 78,
+   "secs": 10
+  },
+  "test_viewer": {
+   "n": 62,
+   "secs": 2
+  },
+  "verify_roundtrip": {
+   "n": 50,
+   "secs": 0
+  },
+  "test_site": {
+   "n": 42,
+   "secs": 25
+  }
+ },
+ "log": [
+  {
+   "at": "2026-10-20",
+   "head": "1d22bd3",
+   "suite": "test_ingest_view",
+   "from": 71,
+   "to": 70,
+   "why": "numbers ⓒ 위치 칸(화면 칸 글자 · 잘림 표지) 삭제 — 값 표 칸은 test_judge의 조각 judge2(md 보고서 · 잘림 0)가 같은 칸 함수로 잡는다"
+  },
+  {
+   "at": "2026-10-20",
+   "head": "1d22bd3",
+   "suite": "test_g6_close",
+   "from": 22,
+   "to": 26,
+   "why": ""
+  },
+  {
+   "at": "2026-10-20",
+   "head": "31b42ae",
+   "suite": "test_g6_close",
+   "from": 26,
+   "to": 28,
+   "why": ""
+  },
+  {
+   "at": "2026-10-21",
+   "head": "bbb0a56",
+   "suite": "test_structure",
+   "from": 59,
+   "to": 63,
+   "why": ""
+  },
+  {
+   "at": "2026-10-21",
+   "head": "60e9994",
+   "suite": "test_ingest_view",
+   "from": 70,
+   "to": 72,
+   "why": ""
+  },
+  {
+   "at": "2026-10-21",
+   "head": "60e9994",
+   "suite": "test_g6_close",
+   "from": 28,
+   "to": 29,
+   "why": ""
+  },
+  {
+   "at": "2026-10-21",
+   "head": "1f8121f",
+   "suite": "test_structure",
+   "from": 63,
+   "to": 69,
+   "why": ""
+  },
+  {
+   "at": "2026-10-21",
+   "head": "71fe03b",
+   "suite": "test_query",
+   "from": 112,
+   "to": 118,
+   "why": ""
+  },
+  {
+   "at": "2026-10-21",
+   "head": "820c376",
+   "suite": "test_structure",
+   "from": 69,
+   "to": 73,
+   "why": ""
+  },
+  {
+   "at": "2026-10-21",
+   "head": "cb0f962",
+   "suite": "test_ingest_view",
+   "from": 72,
+   "to": 73,
+   "why": ""
+  },
+  {
+   "at": "2026-10-21",
+   "head": "cb0f962",
+   "suite": "test_structure",
+   "from": 73,
+   "to": 77,
+   "why": ""
+  },
+  {
+   "at": "2026-10-21",
+   "head": "6e6c901",
+   "suite": "test_build",
+   "from": 49,
+   "to": 58,
+   "why": ""
+  },
+  {
+   "at": "2026-10-22",
+   "head": "78ec4f5",
+   "suite": "test_safety",
+   "from": 35,
+   "to": 36,
+   "why": ""
+  },
+  {
+   "at": "2026-10-22",
+   "head": "78ec4f5",
+   "suite": "test_build",
+   "from": 58,
+   "to": 60,
+   "why": ""
+  },
+  {
+   "at": "2026-10-23",
+   "head": "f75999d",
+   "suite": "test_judge",
+   "from": 71,
+   "to": 80,
+   "why": ""
+  },
+  {
+   "at": "2026-10-23",
+   "head": "f75999d",
+   "suite": "test_build",
+   "from": 60,
+   "to": 61,
+   "why": ""
+  },
+  {
+   "at": "2026-10-23",
+   "head": "fef79e4",
+   "suite": "test_structure",
+   "from": 77,
+   "to": 82,
+   "why": ""
+  },
+  {
+   "at": "2026-10-23",
+   "head": "6a48979",
+   "suite": "test_judge",
+   "from": 80,
+   "to": 85,
+   "why": ""
+  },
+  {
+   "at": "2026-10-23",
+   "head": "0a34ec0",
+   "suite": "test_build",
+   "from": 61,
+   "to": 63,
+   "why": ""
+  },
+  {
+   "at": "2026-10-23",
+   "head": "d02042f",
+   "suite": "test_structure",
+   "from": 82,
+   "to": 86,
+   "why": ""
+  },
+  {
+   "at": "2026-10-26",
+   "head": "ba5160f",
+   "suite": "test_catalog",
+   "from": 57,
+   "to": 59,
+   "why": ""
+  },
+  {
+   "at": "2026-10-26",
+   "head": "ba5160f",
+   "suite": "test_structure",
+   "from": 86,
+   "to": 87,
+   "why": ""
+  },
+  {
+   "at": "2026-10-26",
+   "head": "ba5160f",
+   "suite": "test_p2",
+   "from": 68,
+   "to": 69,
+   "why": ""
+  },
+  {
+   "at": "2026-10-26",
+   "head": "ba5160f",
+   "suite": "test_p3_flow",
+   "from": 65,
+   "to": 64,
+   "why": "B147 ⓕ 지움 — 지시문 판 번호만 재던 어서션(한 번 고친 것의 확인 · 판 올림은 마감의 바뀐 지시문 점검이 잰다)"
+  },
+  {
+   "at": "2026-10-26",
+   "head": "cd195c9",
+   "suite": "test_intake",
+   "from": 98,
+   "to": 99,
+   "why": ""
+  },
+  {
+   "at": "2026-10-26",
+   "head": "cd195c9",
+   "suite": "test_ingest_view",
+   "from": 73,
+   "to": 74,
+   "why": ""
+  },
+  {
+   "at": "2026-10-26",
+   "head": "cd195c9",
+   "suite": "test_catalog",
+   "from": 59,
+   "to": 60,
+   "why": ""
+  },
+  {
+   "at": "2026-10-26",
+   "head": "cd195c9",
+   "suite": "test_structure",
+   "from": 87,
+   "to": 93,
+   "why": ""
+  },
+  {
+   "at": "2026-10-27",
+   "head": "747f62e",
+   "suite": "test_build",
+   "from": 63,
+   "to": 70,
+   "why": ""
+  },
+  {
+   "at": "2026-10-27",
+   "head": "d74d89a",
+   "suite": "test_structure",
+   "from": 93,
+   "to": 94,
+   "why": ""
+  },
+  {
+   "at": "2026-10-27",
+   "head": "13c5c90",
+   "suite": "test_structure",
+   "from": 94,
+   "to": 100,
+   "why": ""
+  },
+  {
+   "at": "2026-10-27",
+   "head": "7b13909",
+   "suite": "test_build",
+   "from": 70,
+   "to": 73,
+   "why": ""
+  },
+  {
+   "at": "2026-10-27",
+   "head": "a027ad3",
+   "suite": "test_query",
+   "from": 118,
+   "to": 122,
+   "why": ""
+  },
+  {
+   "at": "2026-10-27",
+   "head": "a027ad3",
+   "suite": "test_judge",
+   "from": 85,
+   "to": 86,
+   "why": ""
+  },
+  {
+   "at": "2026-10-27",
+   "head": "a027ad3",
+   "suite": "test_structure",
+   "from": 100,
+   "to": 101,
+   "why": ""
+  },
+  {
+   "at": "2026-10-27",
+   "head": "90c8327",
+   "suite": "test_build",
+   "from": 73,
+   "to": 74,
+   "why": ""
+  },
+  {
+   "at": "2026-10-27",
+   "head": "90c8327",
+   "suite": "test_structure",
+   "from": 101,
+   "to": 103,
+   "why": ""
+  },
+  {
+   "at": "2026-10-27",
+   "head": "e08ad09",
+   "suite": "test_intake",
+   "from": 99,
+   "to": 100,
+   "why": ""
+  },
+  {
+   "at": "2026-10-27",
+   "head": "e08ad09",
+   "suite": "test_ingest_view",
+   "from": 74,
+   "to": 78,
+   "why": ""
+  },
+  {
+   "at": "2026-10-27",
+   "head": "e08ad09",
+   "suite": "test_structure",
+   "from": 103,
+   "to": 104,
+   "why": ""
+  },
+  {
+   "at": "2026-10-27",
+   "head": "d529530",
+   "suite": "test_structure",
+   "from": 104,
+   "to": 108,
+   "why": ""
+  },
+  {
+   "at": "2026-10-27",
+   "head": "d529530",
+   "suite": "test_g6_capture",
+   "from": 9,
+   "to": 11,
+   "why": ""
+  },
+  {
+   "at": "2026-10-27",
+   "head": "53a55e0",
+   "suite": "test_structure",
+   "from": 108,
+   "to": 109,
+   "why": ""
+  },
+  {
+   "at": "2026-10-27",
+   "head": "0ddc99e",
+   "suite": "test_build",
+   "from": 74,
+   "to": 78,
+   "why": ""
+  },
+  {
+   "at": "2026-10-27",
+   "head": "4cf8891",
+   "suite": "test_build",
+   "from": 78,
+   "to": 79,
+   "why": ""
+  },
+  {
+   "at": "2026-10-27",
+   "head": "4cf8891",
+   "suite": "test_structure",
+   "from": 109,
+   "to": 110,
+   "why": ""
+  },
+  {
+   "at": "2026-10-28",
+   "head": "bd4c79a",
+   "suite": "test_g6_close",
+   "from": 29,
+   "to": 30,
+   "why": ""
+  },
+  {
+   "at": "2026-10-28",
+   "head": "08eb88e",
+   "suite": "test_g6_close",
+   "from": 30,
+   "to": 31,
+   "why": ""
+  },
+  {
+   "at": "2026-10-29",
+   "head": "6f338b3",
+   "suite": "test_structure",
+   "from": 110,
+   "to": 111,
+   "why": ""
+  },
+  {
+   "at": "2026-10-29",
+   "head": "6775b42",
+   "suite": "test_query",
+   "from": 122,
+   "to": 130,
+   "why": ""
+  },
+  {
+   "at": "2026-10-29",
+   "head": "cfaa1aa",
+   "suite": "test_query",
+   "from": 130,
+   "to": 131,
+   "why": ""
+  },
+  {
+   "at": "2026-10-29",
+   "head": "04cc970",
+   "suite": "test_p3_flow",
+   "from": 64,
+   "to": 69,
+   "why": ""
+  },
+  {
+   "at": "2026-10-29",
+   "head": "d2e6374",
+   "suite": "test_catalog",
+   "from": 60,
+   "to": 63,
+   "why": ""
+  },
+  {
+   "at": "2026-10-29",
+   "head": "ae16ab9",
+   "suite": "test_rebuild",
+   "from": 42,
+   "to": 45,
+   "why": ""
+  },
+  {
+   "at": "2026-10-29",
+   "head": "8d3973f",
+   "suite": "test_catalog",
+   "from": 63,
+   "to": 64,
+   "why": ""
+  },
+  {
+   "at": "2026-10-29",
+   "head": "974a454",
+   "suite": "test_catalog",
+   "from": 64,
+   "to": 68,
+   "why": ""
+  },
+  {
+   "at": "2026-10-29",
+   "head": "33e12db",
+   "suite": "test_ingest_view",
+   "from": 78,
+   "to": 77,
+   "why": "B167 — 표 --extract-only 상태 거부(B155 ⓔ)를 지움: 표도 판정까지(B167 ⓓ가 test_rebuild에서 잰다)"
+  },
+  {
+   "at": "2026-10-29",
+   "head": "33e12db",
+   "suite": "test_rebuild",
+   "from": 45,
+   "to": 47,
+   "why": ""
+  },
+  {
+   "at": "2026-10-29",
+   "head": "3c3d091",
+   "suite": "test_ingest_view",
+   "from": 77,
+   "to": 78,
+   "why": ""
+  },
+  {
+   "at": "2026-10-29",
+   "head": "3c3d091",
+   "suite": "test_catalog",
+   "from": 68,
+   "to": 69,
+   "why": ""
+  },
+  {
+   "at": "2026-10-29",
+   "head": "3c3d091",
+   "suite": "test_structure",
+   "from": 111,
+   "to": 116,
+   "why": ""
+  },
+  {
+   "at": "2026-10-29",
+   "head": "6c6d82b",
+   "suite": "test_structure",
+   "from": 116,
+   "to": 120,
+   "why": ""
+  },
+  {
+   "at": "2026-10-29",
+   "head": "9c1f816",
+   "suite": "test_structure",
+   "from": 120,
+   "to": 124,
+   "why": ""
+  },
+  {
+   "at": "2026-10-29",
+   "head": "da7336d",
+   "suite": "test_structure",
+   "from": 124,
+   "to": 126,
+   "why": ""
+  },
+  {
+   "at": "2026-10-30",
+   "head": "3ce2b77",
+   "suite": "test_g6_close",
+   "from": 31,
+   "to": 32,
+   "why": ""
+  },
+  {
+   "at": "2026-11-02",
+   "head": "d00f514",
+   "suite": "test_g3",
+   "from": 82,
+   "to": 84,
+   "why": ""
+  },
+  {
+   "at": "2026-11-02",
+   "head": "fe430ce",
+   "suite": "test_judge",
+   "from": 86,
+   "to": 84,
+   "why": "B172 — 가드 어서션 넷(후보 칸 · auto 내림 지움 · 둘 고침)"
+  },
+  {
+   "at": "2026-11-02",
+   "head": "fe430ce",
+   "suite": "test_rebuild",
+   "from": 47,
+   "to": 48,
+   "why": ""
+  },
+  {
+   "at": "2026-11-02",
+   "head": "6716428",
+   "suite": "test_catalog",
+   "from": 69,
+   "to": 73,
+   "why": ""
+  },
+  {
+   "at": "2026-11-02",
+   "head": "18ee014",
+   "suite": "test_catalog",
+   "from": 73,
+   "to": 78,
+   "why": ""
+  },
+  {
+   "at": "2026-11-03",
+   "head": "43512bb",
+   "suite": "test_g3",
+   "from": 84,
+   "to": 88,
+   "why": ""
+  },
+  {
+   "at": "2026-11-03",
+   "head": "43512bb",
+   "suite": "test_catalog",
+   "from": 78,
+   "to": 81,
+   "why": ""
+  },
+  {
+   "at": "2026-11-03",
+   "head": "82fc358",
+   "suite": "test_ingest_view",
+   "from": 78,
+   "to": 77,
+   "why": "B176 값 줄 화면 글자 어서션 둘 지움(+1 색 함수 ⓐ · 순 -1)"
+  },
+  {
+   "at": "2026-11-03",
+   "head": "82fc358",
+   "suite": "test_build",
+   "from": 79,
+   "to": 80,
+   "why": ""
+  },
+  {
+   "at": "2026-11-03",
+   "head": "82fc358",
+   "suite": "test_rebuild",
+   "from": 48,
+   "to": 49,
+   "why": ""
+  },
+  {
+   "at": "2026-11-04",
+   "head": "50f865d",
+   "suite": "test_catalog",
+   "from": 81,
+   "to": 82,
+   "why": ""
+  },
+  {
+   "at": "2026-11-04",
+   "head": "50f865d",
+   "suite": "test_rebuild",
+   "from": 49,
+   "to": 50,
+   "why": ""
+  },
+  {
+   "at": "2026-11-04",
+   "head": "70758f1",
+   "suite": "test_catalog",
+   "from": 82,
+   "to": 85,
+   "why": ""
+  },
+  {
+   "at": "2026-11-04",
+   "head": "74f7bea",
+   "suite": "test_catalog",
+   "from": 85,
+   "to": 86,
+   "why": ""
+  },
+  {
+   "at": "2026-11-04",
+   "head": "74f7bea",
+   "suite": "test_rebuild",
+   "from": 50,
+   "to": 51,
+   "why": ""
+  },
+  {
+   "at": "2026-11-05",
+   "head": "51c7c87",
+   "suite": "test_catalog",
+   "from": 86,
+   "to": 89,
+   "why": ""
+  },
+  {
+   "at": "2026-11-05",
+   "head": "8794d7a",
+   "suite": "test_g1_g2",
+   "from": 86,
+   "to": 85,
+   "why": "B181 ⑤ — 판정 임계를 층 config에서 읽는 어서션 지움(지운 기능 · 새 자리는 test_judge B181 ⓓ)"
+  },
+  {
+   "at": "2026-11-05",
+   "head": "8794d7a",
+   "suite": "test_catalog",
+   "from": 89,
+   "to": 90,
+   "why": ""
+  },
+  {
+   "at": "2026-11-05",
+   "head": "8794d7a",
+   "suite": "test_judge",
+   "from": 84,
+   "to": 89,
+   "why": ""
+  },
+  {
+   "at": "2026-11-05",
+   "head": "a94e4ce",
+   "suite": "test_judge",
+   "from": 89,
+   "to": 95,
+   "why": ""
+  },
+  {
+   "at": "2026-11-05",
+   "head": "eba1a32",
+   "suite": "test_judge",
+   "from": 95,
+   "to": 99,
+   "why": ""
+  },
+  {
+   "at": "2026-11-06",
+   "head": "ef5010b",
+   "suite": "test_judge",
+   "from": 99,
+   "to": 104,
+   "why": ""
+  },
+  {
+   "at": "2026-11-06",
+   "head": "14e2483",
+   "suite": "test_catalog",
+   "from": 90,
+   "to": 91,
+   "why": ""
+  },
+  {
+   "at": "2026-11-06",
+   "head": "14e2483",
+   "suite": "test_judge",
+   "from": 104,
+   "to": 105,
+   "why": ""
+  },
+  {
+   "at": "2026-11-06",
+   "head": "14e2483",
+   "suite": "test_g6_close",
+   "from": 32,
+   "to": 34,
+   "why": ""
+  },
+  {
+   "at": "2026-11-06",
+   "head": "089a9b0",
+   "suite": "test_catalog",
+   "from": 91,
+   "to": 95,
+   "why": ""
+  },
+  {
+   "at": "2026-11-06",
+   "head": "089a9b0",
+   "suite": "test_judge",
+   "from": 105,
+   "to": 107,
+   "why": ""
+  },
+  {
+   "at": "2026-11-06",
+   "head": "089a9b0",
+   "suite": "test_g6_capture",
+   "from": 11,
+   "to": 12,
+   "why": ""
+  },
+  {
+   "at": "2026-11-06",
+   "head": "89190c3",
+   "suite": "test_g3",
+   "from": 88,
+   "to": 89,
+   "why": ""
+  },
+  {
+   "at": "2026-11-06",
+   "head": "89190c3",
+   "suite": "test_catalog",
+   "from": 95,
+   "to": 99,
+   "why": ""
+  },
+  {
+   "at": "2026-11-06",
+   "head": "89190c3",
+   "suite": "test_g6_close",
+   "from": 34,
+   "to": 35,
+   "why": ""
+  },
+  {
+   "at": "2026-11-06",
+   "head": "399a1ec",
+   "suite": "test_catalog",
+   "from": 99,
+   "to": 100,
+   "why": ""
+  },
+  {
+   "at": "2026-11-06",
+   "head": "399a1ec",
+   "suite": "test_g6_close",
+   "from": 35,
+   "to": 38,
+   "why": ""
+  },
+  {
+   "at": "2026-11-09",
+   "head": "ce8c005",
+   "suite": "test_p3_register",
+   "from": 73,
+   "to": 77,
+   "why": ""
+  },
+  {
+   "at": "2026-11-09",
+   "head": "42dc96a",
+   "suite": "test_ingest_view",
+   "from": 77,
+   "to": 78,
+   "why": ""
+  },
+  {
+   "at": "2026-11-09",
+   "head": "42dc96a",
+   "suite": "test_catalog",
+   "from": 100,
+   "to": 102,
+   "why": ""
+  },
+  {
+   "at": "2026-11-09",
+   "head": "42dc96a",
+   "suite": "test_build",
+   "from": 80,
+   "to": 81,
+   "why": ""
+  },
+  {
+   "at": "2026-11-09",
+   "head": "42dc96a",
+   "suite": "test_g6_close",
+   "from": 38,
+   "to": 40,
+   "why": ""
+  },
+  {
+   "at": "2026-11-09",
+   "head": "42dc96a",
+   "suite": "test_p3_register",
+   "from": 77,
+   "to": 78,
+   "why": ""
+  },
+  {
+   "at": "2026-11-10",
+   "head": "ccc4e9e",
+   "suite": "test_ingest_view",
+   "from": 78,
+   "to": 79,
+   "why": ""
+  },
+  {
+   "at": "2026-11-10",
+   "head": "ccc4e9e",
+   "suite": "test_structure",
+   "from": 126,
+   "to": 129,
+   "why": ""
+  },
+  {
+   "at": "2026-11-10",
+   "head": "ccc4e9e",
+   "suite": "test_p1_media",
+   "from": 19,
+   "to": 20,
+   "why": ""
+  },
+  {
+   "at": "2026-11-11",
+   "head": "ef49ad3",
+   "suite": "test_coord",
+   "from": 49,
+   "to": 56,
+   "why": ""
+  },
+  {
+   "at": "2026-11-11",
+   "head": "3d34cff",
+   "suite": "test_coord",
+   "from": 56,
+   "to": 63,
+   "why": ""
+  },
+  {
+   "at": "2026-11-11",
+   "head": "3d34cff",
+   "suite": "test_structure",
+   "from": 129,
+   "to": 133,
+   "why": ""
+  },
+  {
+   "at": "2026-11-11",
+   "head": "5816f9c",
+   "suite": "test_g1_g2",
+   "from": 85,
+   "to": 84,
+   "why": "B198 극성 인스턴스 · 짝 · polarity 칸 어서션 지움(ⓖ · 노드 하나로 바꿈)"
+  },
+  {
+   "at": "2026-11-11",
+   "head": "5816f9c",
+   "suite": "test_g3",
+   "from": 89,
+   "to": 75,
+   "why": "B198 극성 인스턴스 · 하강 부착 · mirrors 어서션 지움(대표 ⓒⓓⓔ로 바꿈)"
+  },
+  {
+   "at": "2026-11-11",
+   "head": "5816f9c",
+   "suite": "test_query",
+   "from": 131,
+   "to": 128,
+   "why": "B198 하강 · 축 인스턴스 흐름 어서션 지움(펼친 흐름 ⓕ로 바꿈)"
+  },
+  {
+   "at": "2026-11-11",
+   "head": "5816f9c",
+   "suite": "test_catalog",
+   "from": 102,
+   "to": 101,
+   "why": "B198 미러 규칙 경고 어서션 지움(mirrors 키 폐기)"
+  },
+  {
+   "at": "2026-11-11",
+   "head": "5816f9c",
+   "suite": "test_judge",
+   "from": 107,
+   "to": 106,
+   "why": "B198 극성 values 경고 어서션 지움(polarity 키 폐기)"
+  },
+  {
+   "at": "2026-11-11",
+   "head": "5816f9c",
+   "suite": "test_rebuild",
+   "from": 51,
+   "to": 52,
+   "why": ""
+  },
+  {
+   "at": "2026-11-12",
+   "head": "064642b",
+   "suite": "test_g3",
+   "from": 75,
+   "to": 77,
+   "why": ""
+  },
+  {
+   "at": "2026-11-12",
+   "head": "064642b",
+   "suite": "test_ops",
+   "from": 84,
+   "to": 85,
+   "why": ""
+  },
+  {
+   "at": "2026-11-12",
+   "head": "064642b",
+   "suite": "test_coord",
+   "from": 63,
+   "to": 64,
+   "why": ""
+  },
+  {
+   "at": "2026-11-12",
+   "head": "064642b",
+   "suite": "test_catalog",
+   "from": 101,
+   "to": 102,
+   "why": ""
+  },
+  {
+   "at": "2026-11-12",
+   "head": "064642b",
+   "suite": "test_structure",
+   "from": 133,
+   "to": 134,
+   "why": ""
+  },
+  {
+   "at": "2026-11-12",
+   "head": "064642b",
+   "suite": "test_g6_close",
+   "from": 40,
+   "to": 41,
+   "why": ""
+  },
+  {
+   "at": "2026-11-12",
+   "head": "7b42aba",
+   "suite": "test_judge",
+   "from": 106,
+   "to": 111,
+   "why": ""
+  },
+  {
+   "at": "2026-11-12",
+   "head": "869afde",
+   "suite": "test_build",
+   "from": 81,
+   "to": 84,
+   "why": ""
+  },
+  {
+   "at": "2026-11-12",
+   "head": "aede4d6",
+   "suite": "test_catalog",
+   "from": 102,
+   "to": 103,
+   "why": ""
+  },
+  {
+   "at": "2026-11-12",
+   "head": "ec57706",
+   "suite": "test_structure",
+   "from": 134,
+   "to": 135,
+   "why": ""
+  },
+  {
+   "at": "2026-11-12",
+   "head": "1cfec48",
+   "suite": "test_structure",
+   "from": 135,
+   "to": 137,
+   "why": ""
+  },
+  {
+   "at": "2026-11-12",
+   "head": "a131939",
+   "suite": "test_coord",
+   "from": 64,
+   "to": 74,
+   "why": ""
+  },
+  {
+   "at": "2026-11-13",
+   "head": "907420c",
+   "suite": "test_2a_gateway",
+   "from": 75,
+   "to": 77,
+   "why": ""
+  },
+  {
+   "at": "2026-11-13",
+   "head": "b2b3407",
+   "suite": "test_coord",
+   "from": 74,
+   "to": 75,
+   "why": ""
+  },
+  {
+   "at": "2026-11-13",
+   "head": "b2b3407",
+   "suite": "test_judge",
+   "from": 111,
+   "to": 112,
+   "why": ""
+  },
+  {
+   "at": "2026-11-13",
+   "head": "4651d36",
+   "suite": "test_coord",
+   "from": 75,
+   "to": 85,
+   "why": ""
+  },
+  {
+   "at": "2026-11-13",
+   "head": "0f67551",
+   "suite": "test_2a_gateway",
+   "from": 77,
+   "to": 78,
+   "why": ""
+  },
+  {
+   "at": "2026-11-13",
+   "head": "677237e",
+   "suite": "test_coord",
+   "from": 85,
+   "to": 92,
+   "why": ""
+  },
+  {
+   "at": "2026-11-16",
+   "head": "35e54c2",
+   "suite": "test_coord",
+   "from": 92,
+   "to": 96,
+   "why": ""
+  },
+  {
+   "at": "2026-11-16",
+   "head": "98c08ed",
+   "suite": "test_coord",
+   "from": 96,
+   "to": 97,
+   "why": ""
+  },
+  {
+   "at": "2026-11-16",
+   "head": "98c08ed",
+   "suite": "test_p3_gate",
+   "from": 76,
+   "to": 79,
+   "why": ""
+  },
+  {
+   "at": "2026-11-16",
+   "head": "98c08ed",
+   "suite": "test_viewer",
+   "from": 60,
+   "to": 62,
+   "why": ""
+  },
+  {
+   "at": "2026-11-16",
+   "head": "3190e17",
+   "suite": "test_g1_g2",
+   "from": 84,
+   "to": 85,
+   "why": ""
+  },
+  {
+   "at": "2026-11-16",
+   "head": "3190e17",
+   "suite": "test_coord",
+   "from": 97,
+   "to": 98,
+   "why": ""
+  },
+  {
+   "at": "2026-11-16",
+   "head": "c1e033a",
+   "suite": "test_ingest_view",
+   "from": 79,
+   "to": 80,
+   "why": ""
+  },
+  {
+   "at": "2026-11-16",
+   "head": "2ffb09e",
+   "suite": "test_g1_g2",
+   "from": 85,
+   "to": 86,
+   "why": ""
+  },
+  {
+   "at": "2026-11-17",
+   "head": "863250c",
+   "suite": "test_p1_core6",
+   "from": 42,
+   "to": 43,
+   "why": ""
+  },
+  {
+   "at": "2026-11-17",
+   "head": "fdc3e1b",
+   "suite": "test_catalog",
+   "from": 103,
+   "to": 104,
+   "why": ""
+  },
+  {
+   "at": "2026-11-17",
+   "head": "fdc3e1b",
+   "suite": "test_p1_core6",
+   "from": 43,
+   "to": 44,
+   "why": ""
+  },
+  {
+   "at": "2026-11-18",
+   "head": "854ec3b",
+   "suite": "test_p3_register",
+   "from": 78,
+   "to": 84,
+   "why": ""
+  },
+  {
+   "at": "2026-11-18",
+   "head": "cd69692",
+   "suite": "test_p3_register",
+   "from": 84,
+   "to": 89,
+   "why": ""
+  },
+  {
+   "at": "2026-11-18",
+   "head": "25187fb",
+   "suite": "test_p3_register",
+   "from": 89,
+   "to": 94,
+   "why": ""
+  },
+  {
+   "at": "2026-11-19",
+   "head": "cb390ed",
+   "suite": "test_structure",
+   "from": 137,
+   "to": 142,
+   "why": ""
+  },
+  {
+   "at": "2026-11-19",
+   "head": "94aa824",
+   "suite": "test_p3_register",
+   "from": 94,
+   "to": 99,
+   "why": ""
+  },
+  {
+   "at": "2026-11-30",
+   "head": "8f6ecf7",
+   "suite": "test_p3_register",
+   "from": 99,
+   "to": 103,
+   "why": ""
+  },
+  {
+   "at": "2026-11-30",
+   "head": "1dd5866",
+   "suite": "test_structure",
+   "from": 142,
+   "to": 148,
+   "why": ""
+  },
+  {
+   "at": "2026-11-30",
+   "head": "9001b14",
+   "suite": "test_p3_register",
+   "from": 103,
+   "to": 109,
+   "why": ""
+  },
+  {
+   "at": "2026-12-02",
+   "head": "98332d1",
+   "suite": "test_p3_register",
+   "from": 109,
+   "to": 113,
+   "why": ""
+  },
+  {
+   "at": "2026-12-03",
+   "head": "a954fb0",
+   "suite": "test_structure",
+   "from": 148,
+   "to": 153,
+   "why": ""
+  },
+  {
+   "at": "2026-12-03",
+   "head": "4c197b6",
+   "suite": "test_p1_media",
+   "from": 20,
+   "to": 23,
+   "why": ""
+  },
+  {
+   "at": "2026-12-03",
+   "head": "290d624",
+   "suite": "test_intake",
+   "from": 100,
+   "to": 104,
+   "why": ""
+  },
+  {
+   "at": "2026-12-03",
+   "head": "70f0c74",
+   "suite": "test_structure",
+   "from": 153,
+   "to": 157,
+   "why": ""
+  },
+  {
+   "at": "2026-12-03",
+   "head": "6668c8a",
+   "suite": "test_structure",
+   "from": 157,
+   "to": 160,
+   "why": ""
+  },
+  {
+   "at": "2026-12-03",
+   "head": "b2150d6",
+   "suite": "test_coord",
+   "from": 98,
+   "to": 101,
+   "why": ""
+  },
+  {
+   "at": "2026-12-04",
+   "head": "eaefe6b",
+   "suite": "test_structure",
+   "from": 160,
+   "to": 163,
+   "why": ""
+  },
+  {
+   "at": "2026-12-04",
+   "head": "c5fa669",
+   "suite": "test_query",
+   "from": 128,
+   "to": 127,
+   "why": "B229 ① 은퇴 platform accuracy(cmd_accuracy) 어서션 지움"
+  },
+  {
+   "at": "2026-12-04",
+   "head": "c5fa669",
+   "suite": "test_ops",
+   "from": 85,
+   "to": 80,
+   "why": "B229 ① 은퇴 platform build·query·graph·extract·accuracy 어서션 지움"
+  },
+  {
+   "at": "2026-12-04",
+   "head": "c5fa669",
+   "suite": "test_site",
+   "from": 56,
+   "to": 43,
+   "why": "B229 ② 이관(migrate) 시험 지움"
+  },
+  {
+   "at": "2026-12-04",
+   "head": "7c89866",
+   "suite": "test_structure",
+   "from": 163,
+   "to": 170,
+   "why": ""
+  },
+  {
+   "at": "2026-12-04",
+   "head": "55f3bca",
+   "suite": "test_structure",
+   "from": 170,
+   "to": 176,
+   "why": ""
+  },
+  {
+   "at": "2026-12-04",
+   "head": "fa3d07c",
+   "suite": "test_structure",
+   "from": 176,
+   "to": 182,
+   "why": ""
+  },
+  {
+   "at": "2026-12-07",
+   "head": "944f09c",
+   "suite": "test_structure",
+   "from": 182,
+   "to": 190,
+   "why": ""
+  },
+  {
+   "at": "2026-12-07",
+   "head": "3404680",
+   "suite": "test_structure",
+   "from": 190,
+   "to": 195,
+   "why": ""
+  },
+  {
+   "at": "2026-12-07",
+   "head": "0303bc9",
+   "suite": "test_query",
+   "from": 127,
+   "to": 101,
+   "why": "명령 넷 은퇴(B235) — 명령 자체를 재던 어서션 지움"
+  },
+  {
+   "at": "2026-12-07",
+   "head": "0303bc9",
+   "suite": "test_ops",
+   "from": 80,
+   "to": 62,
+   "why": "명령 넷 은퇴(B235) — 명령 자체를 재던 어서션 지움"
+  },
+  {
+   "at": "2026-12-07",
+   "head": "0303bc9",
+   "suite": "test_intake",
+   "from": 104,
+   "to": 100,
+   "why": "명령 넷 은퇴(B235) — 명령 자체를 재던 어서션 지움"
+  },
+  {
+   "at": "2026-12-07",
+   "head": "0303bc9",
+   "suite": "test_judge",
+   "from": 112,
+   "to": 111,
+   "why": "명령 넷 은퇴(B235) — 명령 자체를 재던 어서션 지움"
+  },
+  {
+   "at": "2026-12-07",
+   "head": "0303bc9",
+   "suite": "test_contract",
+   "from": 76,
+   "to": 70,
+   "why": "명령 넷 은퇴(B235) — 명령 자체를 재던 어서션 지움"
+  },
+  {
+   "at": "2026-12-07",
+   "head": "0303bc9",
+   "suite": "test_site",
+   "from": 43,
+   "to": 42,
+   "why": "명령 넷 은퇴(B235) — 명령 자체를 재던 어서션 지움"
+  },
+  {
+   "at": "2026-12-07",
+   "head": "5c03ab7",
+   "suite": "test_structure",
+   "from": 195,
+   "to": 120,
+   "why": "B236 옛 길(문서 사다리 · 시트 확인 · 목차 초안 · 비교 명령)을 재던 조각 셋을 지웠다(part_g6_split · toc_cases · struct_path) · 사다리 조각은 읽기 재료만 남김 · 새 길 조각은 B236 완료판정으로 다시 씀"
+  },
+  {
+   "at": "2026-12-08",
+   "head": "78e7701",
+   "suite": "test_coord",
+   "from": 101,
+   "to": 106,
+   "why": ""
+  },
+  {
+   "at": "2026-12-08",
+   "head": "a86d6fe",
+   "suite": "test_p3_register",
+   "from": 113,
+   "to": 116,
+   "why": ""
+  },
+  {
+   "at": "2026-12-08",
+   "head": "e6fb532",
+   "suite": "test_p3_register",
+   "from": 116,
+   "to": 120,
+   "why": ""
+  },
+  {
+   "at": "2026-12-09",
+   "head": "7b363a9",
+   "suite": "test_p3_register",
+   "from": 120,
+   "to": 122,
+   "why": ""
+  },
+  {
+   "at": "2026-12-09",
+   "head": "1f974e0",
+   "suite": "test_p3_register",
+   "from": 122,
+   "to": 124,
+   "why": ""
+  },
+  {
+   "at": "2026-12-09",
+   "head": "6e90e72",
+   "suite": "test_p3_register",
+   "from": 124,
+   "to": 127,
+   "why": ""
+  },
+  {
+   "at": "2026-12-10",
+   "head": "52db4a8",
+   "suite": "test_coord",
+   "from": 106,
+   "to": 109,
+   "why": ""
+  },
+  {
+   "at": "2026-12-10",
+   "head": "79f26dc",
+   "suite": "test_query",
+   "from": 101,
+   "to": 104,
+   "why": ""
+  },
+  {
+   "at": "2026-12-10",
+   "head": "3229a07",
+   "suite": "test_g1_g2",
+   "from": 86,
+   "to": 87,
+   "why": ""
+  },
+  {
+   "at": "2026-12-10",
+   "head": "3229a07",
+   "suite": "test_coord",
+   "from": 109,
+   "to": 111,
+   "why": ""
+  },
+  {
+   "at": "2026-12-10",
+   "head": "fcdad5b",
+   "suite": "test_coord",
+   "from": 111,
+   "to": 114,
+   "why": ""
+  },
+  {
+   "at": "2026-12-10",
+   "head": "fcdad5b",
+   "suite": "test_judge",
+   "from": 111,
+   "to": 112,
+   "why": ""
+  }
+ ]
+}

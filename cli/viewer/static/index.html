@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<title>온톨로지 뷰어</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/static/style.css">
+<body>
+<header id="head">
+  <strong>온톨로지 뷰어</strong>
+  <span id="badge-mode" class="badge">…</span>
+  <span id="head-stat" class="muted">읽는 중…</span>
+  <button id="theme-toggle" title="테마 — 브라우저가 기억한다">어둡게</button>
+  <nav id="tabs">
+    <button data-tab="graph" class="on">그래프</button>
+    <button data-tab="query">질의</button>
+    <button data-tab="funnel">연결 현황</button>
+    <button data-tab="alias">동의어</button>
+  </nav>
+</header>
+
+<main>
+  <!-- ── 왼쪽: 조절 ──────────────────────────────────────────── -->
+  <aside id="side">
+    <section id="pane-graph">
+      <h3>색 축</h3>
+      <div id="color-axes" class="radios"></div>
+      <h3>범례 <span id="legend-n" class="muted"></span></h3>
+      <div id="legend"></div>
+      <p class="note" id="tier-note">main/sub/detail = seed 중첩 깊이 · 사람이 적지 않는다(문서 3 §3.9-⑺)</p>
+      <h3>크기</h3>
+      <div id="size-legend"></div>
+      <h3>엣지 유형</h3>
+      <label class="chk"><input type="checkbox" id="always-cross" checked> 층간 연결 항상 표시</label>
+      <div id="rel-toggles"></div>
+      <h3>필터</h3>
+      <div id="filters"></div>
+      <label class="chk"><input type="checkbox" id="show-obsolete"> obsolete 보이기</label>
+      <label class="chk"><input type="checkbox" id="show-detached"><span id="detached-label"> 연결 없는 노드</span></label>
+      <h3>검색</h3>
+      <input id="search" type="search" placeholder="canonical · id (강조만 · Enter = 첫 결과에서 펼치기)">
+      <label class="chk"><input type="checkbox" id="full-labels"> 전체 이름 (끄면 이름 사슬의 끝 조각 · 올린 점 · 검색 · 상세는 늘 전체)</label>
+      <h3>배치</h3>
+      <div id="layout-pick" class="radios"></div>
+      <p class="note">셋 다 결정적이다 — 같은 입력이면 같은 그림. 골격+위성: 골격은 나무 · 골격 밖 노드는 닻(엣지로 가장 가까운 골격) 둘레. 힘: 그 자리를 시드로 ForceAtlas2 계열 힘이 이어서 퍼뜨린다(화면 밖 워커 · 같은 반복 수면 같은 그림). 점을 끌면 그 자리에 남는다(「다시 배치」로 푼다).</p>
+      <button id="relayout">다시 배치</button> <button id="force-pause" hidden>멈춤</button>
+    </section>
+
+    <section id="pane-query" hidden>
+      <h3>질문</h3>
+      <form id="qform"><input id="q" type="search" placeholder="예: 노칭 다음 공정은? (Enter로 묻는다)"><button>묻는다</button></form>
+      <div id="qstatus" class="note" hidden></div>
+      <div id="examples" class="muted"></div>
+      <h3>ⓕ 답</h3><div id="qanswer"></div>
+      <div id="qllm" class="muted"></div>
+      <div id="qpath"></div>
+      <h3>ⓐ 링킹</h3><div id="qlinked"></div>
+      <h3>ⓑ 확장 경로</h3><div id="qhops"></div>
+      <h3>ⓒ [그래프 사실]</h3><div id="qfacts"></div>
+      <h3>ⓓ 노드 근거 [문서 근거]</h3><div id="qchunks"></div>
+      <h3>ⓔ [문서 검색]</h3><div id="qdocs"></div>
+      <h3>ⓖ 노드 원 레코드</h3><div id="qrecords"></div>
+      <div id="qmiss"></div>
+    </section>
+
+    <section id="pane-alias" hidden>
+      <h3>동의어 점검</h3>
+      <p class="note">골격 ALIASES · 표기 대장 별칭 · 보류 표기를 한 화면에 — LLM 판정은 제안이고 골격 · 사전은 승인으로만 바뀐다.
+        목록은 가운데 넓은 칸이다.</p>
+    </section>
+
+    <section id="pane-funnel" hidden>
+      <h3>연결 현황</h3>
+      <p class="note" id="funnel-def"></p>
+      <div id="funnel"></div>
+      <h3>orphan 행</h3>
+      <div id="orphans"></div>
+    </section>
+  </aside>
+
+  <!-- ── 가운데: 그래프 ───────────────────────────────────────── -->
+  <div id="canvas-wrap"><div id="alias-main" hidden></div><div id="crumbs" hidden></div><div id="canvas"></div><div id="webgl-warn" hidden>
+    이 브라우저는 WebGL을 켜지 못했다 — 그래프를 그릴 수 없다(폴백을 두지 않는다).
+  </div></div>
+
+  <!-- ── 오른쪽: 노드 상세 ────────────────────────────────────── -->
+  <aside id="detail"><p class="muted">점을 고르면 상세가 뜬다.</p></aside>
+</main>
+
+<script src="/static/vendor/graphology-0.25.4.umd.min.js"></script>
+<script src="/static/vendor/sigma-3.0.1.min.js"></script>
+<script src="/static/layout.js"></script>
+<script src="/static/render.js"></script>
+<script src="/static/explore.js"></script>
+<script src="/static/query.js"></script>
+<script src="/static/alias.js"></script>
+<script src="/static/app.js"></script>
+</body>
+</html>

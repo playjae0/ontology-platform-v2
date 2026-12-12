@@ -1,0 +1,30 @@
+{
+  "L1": {
+    "entities": [
+      {
+        "surface": "주액기",
+        "category": "Unit"
+      }
+    ],
+    "relations": [],
+    "attach": []
+  },
+  "L2": {
+    "entities": [
+      {
+        "surface": "노즐 세척 주기",
+        "category": "Property"
+      }
+    ],
+    "relations": [],
+    "attach": [
+      {
+        "surface": "노즐 세척 주기",
+        "attach_to": {
+          "name": "주액기",
+          "category": "Unit"
+        }
+      }
+    ]
+  }
+}

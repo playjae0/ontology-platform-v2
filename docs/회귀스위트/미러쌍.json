@@ -1,0 +1,121 @@
+[
+ {
+  "id": "I14 ↔ 문서3 §3.7 규약3 (골격 seed — LLM 초안·사람 확정)",
+  "mirror": {
+   "doc": "1_금지와불변.md",
+   "anchor": "| I14 |",
+   "kind": "row"
+  },
+  "body": {
+   "doc": "3_구조.md",
+   "anchor": "**규약 3 · 골격 — 데이터는 입력이지 산출물이 아니다.**",
+   "kind": "para"
+  },
+  "sealed": {
+   "mirror": "a3429594c2bedce0",
+   "body": "ab617861ed427c9c"
+  }
+ },
+ {
+  "id": "C15 ↔ 문서6 §6.4 투입 분류 (지문 스캔·조건부 자동 라우팅)",
+  "mirror": {
+   "doc": "1_금지와불변.md",
+   "anchor": "| C15 |",
+   "kind": "row"
+  },
+  "body": {
+   "doc": "6_파서와구축모드.md",
+   "anchor": "**투입 분류 — doc_type 지정.**",
+   "kind": "para"
+  },
+  "sealed": {
+   "mirror": "f333d69d8905db2b",
+   "body": "e9ec362b3705d136"
+  }
+ },
+ {
+  "id": "C19 ↔ 문서6 §6.5 모든 열은 판정을 갖는다 (B49)",
+  "mirror": {
+   "doc": "1_금지와불변.md",
+   "anchor": "| C19 |",
+   "kind": "row"
+  },
+  "body": {
+   "doc": "6_파서와구축모드.md",
+   "anchor": "**모든 열은 판정을 갖는다 — 부재로 추론하지 않는다**(B49).",
+   "kind": "para"
+  },
+  "sealed": {
+   "mirror": "1f77e8b838347764",
+   "body": "59a757b251d27ce1"
+  }
+ },
+ {
+  "id": "M9 ↔ 문서6 §6.5 하네스는 생성 안에서 돈다 (B50)",
+  "mirror": {
+   "doc": "1_금지와불변.md",
+   "anchor": "| M9 |",
+   "kind": "row"
+  },
+  "body": {
+   "doc": "6_파서와구축모드.md",
+   "anchor": "**하네스는 생성 안에서 돌고, 실패는 문면이 답을 담는지로 갈린다**(B50).",
+   "kind": "para"
+  },
+  "sealed": {
+   "mirror": "66e20b505ca3dfbc",
+   "body": "d16badb67c75ed4b"
+  }
+ },
+ {
+  "id": "F1 ↔ 문서4 §4.5-3 ① (스코프 카테고리 한정 — 값은 config, B26/B56)",
+  "mirror": {
+   "doc": "1_금지와불변.md",
+   "anchor": "| F1 |",
+   "kind": "row"
+  },
+  "body": {
+   "doc": "4_쓰기절차.md",
+   "anchor": "3. **부착 정합** — 문서 3(3.9-⑼)이 정본이다",
+   "kind": "para"
+  },
+  "sealed": {
+   "mirror": "945fc46d4125ea56",
+   "body": "c9924f4d14ae79f8"
+  }
+ },
+ {
+  "id": "C37 ↔ 문서6 §6.4 형태 판정 (table/prose · 결정적 · B58)",
+  "mirror": {
+   "doc": "1_금지와불변.md",
+   "anchor": "| C37 |",
+   "kind": "row"
+  },
+  "body": {
+   "doc": "6_파서와구축모드.md",
+   "anchor": "**형태 판정 — table이냐 prose냐**",
+   "kind": "para"
+  },
+  "sealed": {
+   "mirror": "627cb121c1ee1a40",
+   "body": "2a12775cf816a423"
+  }
+ },
+ {
+  "id": "C38 ↔ 문서6 §6.5 관문 입구 스탬프 (LLM은 고르고 시스템이 쓴다 · B62·B64)",
+  "mirror": {
+   "doc": "1_금지와불변.md",
+   "anchor": "| C38 |",
+   "kind": "row"
+  },
+  "body": {
+   "doc": "6_파서와구축모드.md",
+   "anchor": "**관문 입구에서 시스템이 아는 값을 시스템이 쓴다**",
+   "kind": "para"
+  },
+  "sealed": {
+   "mirror": "b6d99d0d9aaf3b1c",
+   "body": "6fae6d4f268a0e9e"
+  }
+ }
+]
