@@ -1,0 +1,48 @@
+{
+ "what": "인입 — 시험 덱 쪽 해석 확인",
+ "pre": [
+  {
+   "ppt": "B233S.pptx"
+  }
+ ],
+ "setup": [
+  [
+   "register",
+   "generate",
+   "bppt",
+   "process",
+   "{GEN}/B233S.pptx",
+   "--allow-mock"
+  ],
+  [
+   "register",
+   "confirm",
+   "bppt",
+   "--by",
+   "작업대",
+   "--allow-mock"
+  ]
+ ],
+ "run": [
+  "ingest-file",
+  "{GEN}/B233S.pptx",
+  "--doc-type",
+  "bppt",
+  "--allow-mock",
+  "--split-only",
+  "--step",
+  "--interpret"
+ ],
+ "say": [
+  "c",
+  "c",
+  "c"
+ ],
+ "pick": [
+  null,
+  null,
+  {
+   "verb": "continue"
+  }
+ ]
+}

@@ -1,0 +1,34 @@
+{
+ "what": "등록 생성 — IPQC01 문답(질문 번호 고르기 · 교정 · 확정 요약)",
+ "setup": [],
+ "run": [
+  "register",
+  "generate",
+  "ipqc",
+  "quality",
+  "tests/fixtures/raw/IPQC01.xlsx",
+  "--allow-mock",
+  "--interview"
+ ],
+ "say": [
+  "1",
+  "검사자는 I열",
+  "진행",
+  ""
+ ],
+ "pick": [
+  {
+   "verb": "o1"
+  },
+  {
+   "verb": "text",
+   "text": "검사자는 I열"
+  },
+  {
+   "verb": "go"
+  },
+  {
+   "verb": "yes"
+  }
+ ]
+}

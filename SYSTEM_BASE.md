@@ -5,7 +5,7 @@
 | 원본 레포 | playjae0/ontology_system |
 | 원본 커밋 | c30abd7 (Merge pull request #209) |
 | 이 레포의 사본 커밋 | 705739f — 원본 c30abd7과 트리 동일 |
-| 얹은 변경 | S1 판단 통로(원본 e37fedc, 원본 PR #210과 트리 동일) |
+| 얹은 변경 | S1 판단 통로(원본 e37fedc, 원본 PR #210과 트리 동일) · S2 첫 자리(인입 골격 칸 처분의 재료·선택지·pick 답, `show grid`) |
 
 ## 사본 규칙
 

@@ -1,0 +1,24 @@
+{
+ "what": "인입 — 파일명(노칭_CP01)으로 문서 좌표 제안 → 노드 고르기",
+ "pre": [
+  {
+   "copy": "tests/fixtures/raw/CP01.xlsx",
+   "to": "노칭_CP01.xlsx"
+  }
+ ],
+ "setup": [],
+ "run": [
+  "ingest-file",
+  "{GEN}/노칭_CP01.xlsx",
+  "--allow-mock"
+ ],
+ "say": [
+  "스태킹"
+ ],
+ "pick": [
+  {
+   "verb": "node",
+   "text": "스태킹"
+  }
+ ]
+}

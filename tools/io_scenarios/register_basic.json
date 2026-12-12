@@ -1,0 +1,20 @@
+{
+ "what": "등록 생성 — DOC01(docx) 전부 산문 → 고정 어댑터로(예)",
+ "setup": [],
+ "run": [
+  "register",
+  "generate",
+  "bdoc",
+  "process",
+  "tests/fixtures/raw/DOC01.docx",
+  "--allow-mock"
+ ],
+ "say": [
+  "y"
+ ],
+ "pick": [
+  {
+   "verb": "yes"
+  }
+ ]
+}

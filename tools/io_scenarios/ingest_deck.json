@@ -1,0 +1,61 @@
+{
+ "what": "인입 — 시험 덱(pptx) 덱 구조 고치기",
+ "pre": [
+  {
+   "ppt": "B233S.pptx"
+  }
+ ],
+ "setup": [
+  [
+   "register",
+   "generate",
+   "bppt",
+   "process",
+   "{GEN}/B233S.pptx",
+   "--allow-mock"
+  ],
+  [
+   "register",
+   "confirm",
+   "bppt",
+   "--by",
+   "작업대",
+   "--allow-mock"
+  ]
+ ],
+ "run": [
+  "ingest-file",
+  "{GEN}/B233S.pptx",
+  "--doc-type",
+  "bppt",
+  "--allow-mock",
+  "--step"
+ ],
+ "say": [
+  "c",
+  "2 공정 노칭,스태킹",
+  "c",
+  "c",
+  "c",
+  "c",
+  "c",
+  "c",
+  "c",
+  "c"
+ ],
+ "pick": [
+  null,
+  {
+   "verb": "fix",
+   "text": "2 공정 노칭,스태킹"
+  },
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null
+ ]
+}

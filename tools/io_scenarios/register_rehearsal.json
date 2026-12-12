@@ -1,0 +1,27 @@
+{
+ "what": "등록 검수 — DOC01 추출 리허설 켤까",
+ "setup": [
+  [
+   "register",
+   "generate",
+   "bdoc",
+   "process",
+   "tests/fixtures/raw/DOC01.docx",
+   "--allow-mock"
+  ]
+ ],
+ "run": [
+  "register",
+  "review",
+  "bdoc",
+  "--allow-mock"
+ ],
+ "say": [
+  "y"
+ ],
+ "pick": [
+  {
+   "verb": "yes"
+  }
+ ]
+}

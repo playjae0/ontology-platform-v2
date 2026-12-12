@@ -21,7 +21,7 @@ from pathlib import Path
 
 from core import paths
 from core.state import store
-from cli import _screen
+from cli import _screen, need_material
 
 NONE = ("none", "-", "없음")
 FLAG = "--coord"
@@ -102,7 +102,7 @@ def decide(doc, doc_id, spec=None, ask=True, write=True, prose=False, sheets=())
         if ask and (sug or len(roots) > 1) and _screen.interactive():
             ans = _screen.answer(f"   문서 좌표 — 제안 '{sug}'({part}) · Enter=수락 · 이름 · -=없음 > " if sug else
                                  f"   문서 좌표 — 이 문서는 어느 영역 · 공정의 문서인가(1단: {' · '.join(roots)}) · 이름 · Enter=없음 > ",
-                                 "text", eof="", need=_screen.need("ingest.doc_coord", "문서 좌표"))
+                                 "text", eof="", need=_screen.need("ingest.doc_coord", "문서 좌표", **need_material.coord(nodes, sug, part, NONE)))
             if ans is None:                  # Ctrl-C — 제안을 수락한 것으로 읽지 않는다(멈춤)
                 raise KeyboardInterrupt
             if ans:

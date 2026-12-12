@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>구축 작업대</title>
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0b0f0d);--ink:light-dark(#0b0b10,#e8efe9);--sub:light-dark(#5b6170,#9aa5a0);
+--line:light-dark(#e3e6ea,#26302b);--soft:light-dark(#f5f7f8,#121a16);--head:light-dark(#eef1f3,#18211c);
+--acc:#00a862;--mist:light-dark(#eafaf2,#0f2a1d);--anchor:#2f6fe4;--undec:#e0334f;--warn:light-dark(#fff4d4,#3a3010)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Noto Sans KR",system-ui,sans-serif}
+button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:8px 14px;min-height:40px}
+button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button.go{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+button:disabled{opacity:.45;cursor:default}
+input{font:inherit;font-size:15px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);width:100%}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding:10px 16px;background:var(--acc);color:#fff}
+header h1{font:500 18px/1.1 system-ui,sans-serif;margin:0;white-space:nowrap}
+.steps{display:flex;gap:4px;flex-wrap:wrap;flex:1}
+.steps span{padding:5px 12px;border-radius:999px;background:rgba(255,255,255,.18);font-size:13px;white-space:nowrap}
+.steps span.on{background:#fff;color:#0b3d26;font-weight:700}
+.steps span.done{background:rgba(255,255,255,.35)}
+header .note{font-size:12px;opacity:.9}
+header button{min-height:34px;padding:4px 12px;background:transparent;color:#fff;border-color:rgba(255,255,255,.6)}
+#bar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:8px 16px;border-bottom:1px solid var(--line);background:var(--soft);min-height:48px}
+#bar .stage{font-weight:700}
+#bar .ev{display:flex;gap:6px;flex-wrap:wrap;flex:1}
+.chip{font-size:12.5px;padding:3px 9px;border-radius:999px;border:1px solid var(--line);background:var(--bg);white-space:nowrap}
+.chip.pass{border-color:var(--acc);color:var(--acc)}
+.chip.fail{border-color:var(--undec);color:var(--undec)}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.82fr);height:calc(100vh - 106px);min-height:560px}
+#left{border-right:1px solid var(--line);display:flex;flex-direction:column;overflow:hidden}
+#right{display:grid;grid-template-rows:minmax(0,1.25fr) minmax(0,1fr);overflow:hidden}
+@media(max-width:900px){main{grid-template-columns:1fr;height:auto}#left{height:62vh;border-right:0;border-bottom:1px solid var(--line)}#right{grid-template-rows:auto auto}}
+.pane{overflow:auto;padding:14px 16px}
+.pane h2{font-size:13px;color:var(--sub);font-weight:500;margin:0 0 8px}
+#skel{border-top:1px solid var(--line);background:var(--soft)}
+.filebar{display:flex;align-items:center;gap:8px;padding:6px 10px;border-bottom:1px solid var(--line);font-size:13px;color:var(--sub)}
+.filebar b{color:var(--ink)}
+.gridwrap{flex:1;overflow:auto;position:relative}
+.tabs{display:flex;gap:2px;padding:0 10px;border-top:1px solid var(--line);background:var(--soft)}
+.tabs span{padding:6px 14px;font-size:13px;border:1px solid var(--line);border-top:0;background:var(--bg);border-radius:0 0 6px 6px;cursor:pointer}
+.tabs span.on{border-bottom:3px solid var(--acc)}
+table.g{border-collapse:separate;border-spacing:0;font-size:12.5px;min-width:100%}
+.g th,.g td{border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:4px 6px;white-space:nowrap;vertical-align:top;position:relative}
+.g thead th{position:sticky;top:0;background:var(--head);z-index:2;font-weight:500;color:var(--sub);text-align:center;min-width:72px}
+.g thead th.rn{min-width:34px;left:0;z-index:3}
+.g td.rn{position:sticky;left:0;background:var(--head);color:var(--sub);text-align:center;z-index:1;min-width:34px;font-size:12px}
+.g td.b{font-weight:700}
+.g tr.focus td:not(.rn){outline:2px solid var(--undec);outline-offset:-2px}
+.g tr.focus td.rn{background:var(--undec);color:#fff;font-weight:700}
+.g tr.done td.rn{background:var(--acc);color:#fff;font-weight:700}
+.rtag{position:absolute;left:100%;top:2px;margin-left:6px;font-size:11px;white-space:nowrap;padding:1px 7px;border-radius:6px;background:var(--acc);color:#fff;z-index:4}
+.need{border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+.need.now{border-color:var(--acc);box-shadow:0 0 0 3px var(--mist)}
+.need.fb{border-style:dashed;background:var(--warn)}
+.need .k{font-size:12px;color:var(--sub)}
+.need h3{margin:2px 0 8px;font-size:16px}
+.need p{margin:6px 0}
+.need .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.small{font-size:12.5px;color:var(--sub)}
+.told{font:12px/1.4 ui-monospace,Menlo,monospace;background:var(--soft);border-radius:8px;padding:8px;white-space:pre-wrap;margin-top:8px;max-height:260px;overflow:auto}
+.facts{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;font-size:13.5px;margin:8px 0}
+.facts dt{color:var(--sub)}.facts dd{margin:0}
+.queue{list-style:none;padding:0;margin:0;font-size:13.5px}
+.queue li{padding:6px 8px;border-radius:8px;display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid var(--line)}
+.queue li.ok{color:var(--sub)}
+.tree{list-style:none;padding-left:0;margin:0;font-size:14px}
+.tree ul{list-style:none;padding-left:18px;margin:0;border-left:1px dashed var(--line)}
+.tree .n{display:inline-flex;gap:6px;align-items:center;padding:4px 10px;border-radius:8px;margin:2px 0;border:1px solid transparent}
+.tree .n.click{cursor:pointer;border-color:var(--line);background:var(--bg)}
+.tree .n.click:hover{border-color:var(--acc)}
+.tree .n.sug{border-color:var(--acc);background:var(--mist);font-weight:700}
+.tree .n small{color:var(--sub);font-size:11.5px}
+.tree .add{font-size:12px;color:var(--acc);cursor:pointer;margin-left:4px;border:0;background:none;padding:0 4px;min-height:0}
+.hint{font-size:13px;color:var(--sub);margin:4px 0 10px}
+.err{color:var(--undec);font-size:13px;margin-top:6px}
+.mock{position:fixed;right:10px;bottom:10px;font-size:11px;padding:3px 8px;border-radius:6px;background:var(--undec);color:#fff;opacity:.85}
+.row{display:flex;gap:6px;margin-top:6px}
+button.mini{min-height:28px;padding:2px 8px;font-size:12.5px;margin:1px}
+button.mini.on{border-color:var(--acc);color:var(--acc);font-weight:700}
+table.g.t{font-size:13px;margin:6px 0}table.g.t td,table.g.t th{white-space:normal;position:static}
+table.g.t thead th{position:static}
+tr.pend td{background:var(--warn)}
+.vd{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.vd .v{padding:4px 12px;border-radius:999px;font-weight:700;font-size:13.5px;border:1px solid}
+.v.match{color:var(--acc);border-color:var(--acc)}.v.new{color:#b7791f;border-color:#d69e2e}.v.unc{color:var(--undec);border-color:var(--undec)}.v.gate{color:var(--anchor);border-color:var(--anchor)}
+ol.stp{display:flex;flex-wrap:wrap;gap:4px;list-style:none;padding:0;margin:6px 0}
+ol.stp li{font-size:12px;padding:3px 9px;border-radius:999px;border:1px solid var(--line);color:var(--sub)}
+ol.stp li.on{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}ol.stp li.done{border-color:var(--acc);color:var(--acc)}
+.pbar{height:12px;border-radius:6px;background:var(--soft);border:1px solid var(--line);overflow:hidden;margin:10px 0}.pbar i{display:block;height:100%;background:var(--acc)}
+.slide{border:1px solid var(--line);border-radius:10px;padding:8px;margin-bottom:10px}.slide.hid{opacity:.55}
+.slide .k{font-size:12px;color:var(--sub);margin-bottom:4px}
+.canvas{position:relative;width:100%;background:var(--soft);border-radius:6px;overflow:hidden}
+.shp{position:absolute;font-size:11px;line-height:1.25;overflow:hidden;padding:2px;border:1px dashed var(--line);white-space:pre-wrap}
+.shp.title,.shp.ctrTitle{font-weight:700;font-size:13px}
+.doc .para{margin:4px 0;font-size:14px}.doc h3,.doc h4,.doc h5,.doc h6{margin:12px 0 4px}
+.pn{display:inline-block;min-width:28px;color:var(--sub);font-size:11px;font-weight:400}
+ol.cmds{font-size:12.5px;padding-left:20px;margin:6px 0}ol.cmds li{margin:3px 0}ol.cmds li.auto{color:var(--sub)}ol.cmds li.cur{font-weight:700}
+ol.cmds code{font-size:12px;word-break:break-all}
+.queue li.sel{background:var(--mist)}.queue li.auto{opacity:.65}
+.rl{font-size:10.5px;padding:0 5px;border-radius:5px;background:var(--mist);margin-left:4px}.rl.pend{background:var(--warn)}
+.told.q{background:var(--mist)}
+</style>
+</head>
+<body>
+<header>
+  <h1>구축 작업대</h1>
+  <div class="steps" id="steps"></div>
+  <span class="note" id="flowname"></span>
+  <button id="home" type="button">문서함</button>
+  <button id="reset" type="button">처음부터</button>
+</header>
+<div id="bar"></div>
+<main>
+  <section id="left"></section>
+  <section id="right">
+    <div class="pane" id="judge"></div>
+    <div class="pane" id="skel"></div>
+  </section>
+</main>
+<span class="mock">mock 세계</span>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let ST=null, GRID=null, FLOWS=[], sheet=0, err='', busy=false, home=false, gridFor=null;
+
+// ---------- 서버
+async function api(path,body){
+ const r=await fetch(path,body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+ return r.json();
+}
+async function poll(){
+ for(;;){
+  try{const s=await api(`/api/state?since=${ST?ST.ver:0}&wait=20`); if(!ST||s.ver!==ST.ver){ST=s;await syncGrid();render()}}
+  catch(e){await new Promise(r=>setTimeout(r,1500))}
+ }
+}
+async function syncGrid(){ if(ST&&gridFor!==ST.flow+'|'+ST.doc){gridFor=ST.flow+'|'+ST.doc;GRID=null;sheet=0;GRID=await api('/api/grid')} }
+const key=n=>`${n.step}:${n.id}`;
+function openNeed(){
+ if(!ST||!ST.running||!ST.needs.length)return null;
+ const n=ST.needs[ST.needs.length-1];
+ return (key(n) in ST.answers||n.auto||n.step!==ST.at)?null:n;
+}
+async function send(ans){
+ const n=openNeed(); if(!n||busy)return;
+ busy=true; err='';
+ const r=await api('/api/answer',{need:n.id,step:n.step,...ans});
+ busy=false; if(!r.ok){err=r.why||'보내지 못했다';render()}
+}
+const pick=(verb,args={})=>send({pick:{verb,...args}});
+function rejectNote(n){const r=ST?.rejected?.[key(n)];return r?`<p class="err">시스템이 앞 답을 받지 않았다 — ${esc(r.why)}</p>`:''}
+const flow=()=>FLOWS.find(f=>f.id===ST?.flow)||{};
+const has=(n,v)=>(n.options||[]).some(o=>o.verb===v);
+const opt=(n,v)=>(n.options||[]).find(o=>o.verb===v);
+
+// ---------- 머리 · 단계 막대 (마지막 단계 재료의 순서표)
+function lastStep(){for(const n of [...(ST?.needs||[])].reverse())if(n.material?.kind==='step'&&!n.auto)return n.material;return null}
+function renderHead(){
+ const m=lastStep(); const f=flow();
+ $('flowname').textContent=f.label?`${f.func} · ${f.label}`:'';
+ if(m){$('steps').innerHTML=m.steps.map((s,i)=>`<span class="${i+1===m.order?'on':i+1<m.order||(ST.rc===0)?'done':''}">${i+1} ${esc(s)}</span>`).join('')}
+ else $('steps').innerHTML=['① 문서 고르기','② 등록','③ 인입','④ 결과'].map((s,i)=>`<span class="${(i===0&&!ST?.cmd)||(i===2&&ST?.running)||(i===3&&ST?.rc!=null)?'on':''}">${s}</span>`).join('');
+ let stage='시작 전';
+ if(ST?.running){const n=openNeed(); const st=ST.steps?.[ST.at]; stage=`명령 ${ST.at+1}/${ST.steps.length}${st&&!st.ask?' · 준비(자동)':''}${n?' · '+(n.stage?.['구간']||'')+' · '+(n.stage?.['단계']||n.site):''}`}
+ else if(ST?.rc!=null) stage=`끝 · rc ${ST.rc}`;
+ const ev=(ST?.events||[]).slice(-6).map(e=>{
+  const t=e.ev==='stage'?`${e['구간']||''} ${e['순서']?e['순서']+'/'+e['총']+' ':''}${e['단계']}`:`${e.ev}${e.why?' · '+e.why:''}`;
+  return `<span class="chip ${e.ev==='통로 오류'?'fail':e.ev==='stage'?'pass':''}">${esc(t)}</span>`}).join('');
+ const asked=(ST?.needs||[]).filter(n=>!n.auto).length, auto=(ST?.needs||[]).filter(n=>n.auto).length;
+ $('bar').innerHTML=`<span class="stage">${esc(stage)}</span><div class="ev">${ev}</div>`+
+  `<span class="small">${ST?esc(`사람 ${ST.by} · 물음 ${asked}${auto?` (+준비 자동 ${auto})`:''} · 답 ${Object.values(ST.answers).filter(a=>!a.auto).length}`):''}</span>`;
+}
+
+// ---------- 왼쪽: 원본 보기 (show grid — 엑셀 격자 · docx 문단 · pptx 슬라이드)
+function colName(i){let s='';for(i++;i>0;i=Math.floor((i-1)/26))s=String.fromCharCode(65+(i-1)%26)+s;return s}
+function cellRC(a){const m=/^([A-Z]+)(\d+)$/.exec(a);let c=0;for(const ch of m[1])c=c*26+ch.charCodeAt(0)-64;return[+m[2],c-1]}
+function rowMarks(){
+ const focus=new Map(), done=new Map();
+ for(const n of ST?.needs||[]){const m=n.material; if(m?.rows&&m.tally!==undefined)for(const r of m.rows)for(const l of r.locs||[]){if(r.done)done.set(l.sheet+'!'+l.row,r.done)}}
+ const n=openNeed();
+ if(n?.material?.row)for(const l of n.material.locs||[])focus.set(l.sheet+'!'+l.row,true);
+ return{focus,done};
+}
+function fileBar(extra){const name=(GRID?.path||ST?.doc||'').split('/').pop();return `<div class="filebar"><b>${esc(name)}</b> · ${esc(GRID?.format||'')} ${extra||''}</div>`}
+function renderLeft(){
+ if(!GRID){$('left').innerHTML='<div class="pane">원본을 읽는 중…</div>';return}
+ if(GRID.none){$('left').innerHTML=`<div class="pane"><b>문서 없음</b><p class="small">${esc(GRID.note||'')}</p></div>`;return}
+ if(GRID.error){$('left').innerHTML=`<div class="pane err">원본을 못 읽었다 — ${esc(GRID.error)}</div><pre class="told">${esc(GRID.out||'')}</pre>`;return}
+ if(GRID.sheets?.length)return renderSheet();
+ if(GRID.paragraphs)return renderParas();
+ if(GRID.slides)return renderSlides();
+ if(GRID.pages){$('left').innerHTML=fileBar(`· 쪽 ${GRID.pages.length}`)+`<div class="gridwrap pane">${GRID.pages.map((p,i)=>`<div class="slide"><div class="k">쪽 ${i+1}</div><div class="told">${esc(typeof p==='string'?p:p.text||JSON.stringify(p))}</div></div>`).join('')}</div>`;return}
+ $('left').innerHTML=fileBar()+'<div class="pane small">이 형식은 원본 보기가 없다.</div>';
+}
+function renderSheet(){
+ const sh=GRID.sheets[Math.min(sheet,GRID.sheets.length-1)], {focus,done}=rowMarks();
+ const roleN=openNeed()?.material?.kind==='roles'?openNeed().material:null;
+ const merge={}, hidden=new Set();
+ for(const m of sh.merged||[]){const[a,b]=m.split(':');const[r1,c1]=cellRC(a),[r2,c2]=cellRC(b);merge[a]=[r2-r1+1,c2-c1+1];
+  for(let r=r1;r<=r2;r++)for(let c=c1;c<=c2;c++)if(r!==r1||c!==c1)hidden.add(colName(c)+r)}
+ const bold=new Set(sh.bold||[]), fill=sh.fill||{};
+ let h='<table class="g"><thead><tr><th class="rn"></th>';
+ for(let c=0;c<sh.max_col;c++)h+=`<th>${colName(c)}</th>`;
+ h+='</tr></thead><tbody>';
+ for(let r=1;r<=sh.max_row;r++){
+  const k=sh.name+'!'+r, f=focus.has(k), d=done.get(k);
+  h+=`<tr class="${f?'focus':''} ${d&&!f?'done':''}" id="r${r}"><td class="rn">${r}</td>`;
+  for(let c=0;c<sh.max_col;c++){
+   const a=colName(c)+r; if(hidden.has(a))continue;
+   const m=merge[a], span=m?` rowspan="${m[0]}" colspan="${m[1]}"`:'';
+   const bg=fill[a]&&/^[0-9A-F]{8}$/i.test(fill[a])&&fill[a]!=='00000000'?` style="background:#${fill[a].slice(2)}"`:'';
+   const tag=(c===sh.max_col-1&&d)?`<span class="rtag">${esc(d)}</span>`:'';
+   h+=`<td class="${bold.has(a)?'b':''}"${span}${bg}>${esc(sh.cells?.[a]??'')}${tag}</td>`;
+  }
+  h+='</tr>';
+ }
+ h+='</tbody></table>';
+ const role=s=>{const x=roleN?.sheets?.find(y=>y.name===s.name);return x?` <small class="rl ${x.pending?'pend':''}">${esc(x.role||x.suggest||'')}${x.pending?' ?':''}</small>`:''};
+ $('left').innerHTML=fileBar(`· ${esc(sh.name)} · ${sh.max_row}행 × ${sh.max_col}열 · 병합 ${sh.merged?.length||0}`)+
+  `<div class="gridwrap" id="gw">${h}</div><div class="tabs">${GRID.sheets.map((s,i)=>`<span class="${i===sheet?'on':''}" data-s="${i}">${esc(s.name)}${role(s)}</span>`).join('')}</div>`;
+ document.querySelectorAll('.tabs span').forEach(t=>t.onclick=()=>{sheet=+t.dataset.s;renderLeft()});
+ const fr=[...focus.keys()][0]; if(fr){const el=$('r'+fr.split('!').pop()); el&&el.scrollIntoView({block:'center'})}
+}
+function renderParas(){
+ const ps=GRID.paragraphs;
+ $('left').innerHTML=fileBar(`· 문단 ${ps.length}`)+`<div class="gridwrap pane doc">${ps.map(p=>{
+  const lv=p.outline; const tag=lv!=null&&lv!==undefined?`h${Math.min(6,(+lv)+3)}`:'p';
+  if(p.kind==='table'||p.rows)return `<table class="g">${(p.rows||[]).map(r=>`<tr>${(r||[]).map(c=>`<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</table>`;
+  return `<${tag} class="para" title="${esc(p.style||'')}"><span class="pn">${esc(p.index??'')}</span>${esc(p.text)}</${tag}>`}).join('')}</div>`;
+}
+function renderSlides(){
+ const focus=new Set(); const n=openNeed();
+ if(n?.material?.kind==='deck')for(const r of n.material.rows||[])if(r['슬라이드'])focus.add(+r['슬라이드']);
+ const [W,H]=GRID.slide_size||[12192000,6858000];
+ $('left').innerHTML=fileBar(`· ${esc(GRID.deck_title||'')} · 슬라이드 ${GRID.slides.length}`)+`<div class="gridwrap pane">${GRID.slides.map(sl=>`
+  <div class="slide ${sl.hidden?'hid':''}" id="s${sl.index}"><div class="k">슬라이드 ${sl.index}${sl.hidden?' · 숨김':''} · ${esc(sl.layout||'')}</div>
+   <div class="canvas" style="aspect-ratio:${W}/${H}">${(sl.shapes||[]).filter(s=>s.text).map(s=>`<div class="shp ${esc(s.kind)}" title="${esc(s.id)}" style="left:${100*(s.left||0)/W}%;top:${100*(s.top||0)/H}%;width:${100*(s.width||0)/W}%;height:${100*(s.height||0)/H}%">${esc(s.text)}</div>`).join('')}</div>
+   ${sl.notes?`<div class="small">메모 — ${esc(sl.notes)}</div>`:''}</div>`).join('')}</div>`;
+}
+
+// ---------- 오른쪽 위: 판단 칸 (자리 재료 kind마다 한 꼴 · 재료 없으면 화면 줄 + 선택지)
+const BTN=(verb,label,cls='',args={})=>`<button type="button" class="${cls}" data-pick="${esc(verb)}" data-args='${esc(JSON.stringify(args))}'>${esc(label)}</button>`;
+function head(n,title,sub){return `<div class="k">${esc(n.stage?.['구간']||'')} · ${esc(n.site)} · ${esc(n.stage?.['단계']||'')} · 물음 ${n.id}</div><h3>${esc(title)}</h3>${sub?`<p class="small">${esc(sub)}</p>`:''}`}
+function told(n,open){const b=(n.block||[]).join('\n');return b?`<details ${open?'open':''}><summary class="small">시스템 화면 줄 ${(n.block||[]).length}줄</summary><div class="told">${esc(b)}</div></details>`:''}
+function goActs(n,extra=''){return `<div class="acts">${has(n,'continue')?BTN('continue',opt(n,'continue').label||'계속','go'):''}${extra}${has(n,'stop')?BTN('stop',opt(n,'stop').label||'멈춤'):''}</div>`}
+function say(n,ph){const t=(n.options||[]).find(o=>Object.values(o).includes('text'));return t?`<p class="small" style="margin-top:10px">${esc(t.label||'글로 답')} — 시스템이 그 자리의 지금 해석으로 읽는다:</p><div class="row"><input id="say" placeholder="${esc(ph||'')}"><button type="button" id="sayb" data-v="${esc(t.verb)}" data-k="${esc(Object.keys(t).find(k=>t[k]==='text')||'')}">보내기</button></div>`:''}
+function tail(n){return `${rejectNote(n)}${err?`<p class="err">${esc(err)}</p>`:''}`}
+function rest(n,used){const r=(n.options||[]).filter(o=>!used.includes(o.verb)&&!Object.values(o).includes('int')&&!Object.values(o).includes('text'));return r.length?`<div class="acts">${r.map(o=>BTN(o.verb,o.label||o.verb)).join('')}</div>`:''}
+
+const CARD={
+ step(n,m){const f=m.order===m.total;return head(n,`${m.order}/${m.total} ${m.step}`,m.detail)+
+  `<ol class="stp">${m.steps.map((s,i)=>`<li class="${i+1===m.order?'on':i+1<m.order?'done':''}">${esc(s)}</li>`).join('')}</ol>`+
+  `<p>${esc(m.why)}</p>${m.saved?'<p class="small">저장 표지 뒤 — 멈춰도 되돌리지 않는다(남은 머리만 묻지 않는다).</p>':''}`+
+  `${m.body?.length?`<div class="told">${esc(m.body.join('\n'))}</div>`:''}${told(n)}${goActs(n)}${rest(n,['continue','stop'])}`},
+ verdicts(n,m){const s=m.sum||{};return head(n,'쓰기 전 판정 결과','계속은 그래프에 쓴다 · 멈춤은 쓰지 않는다(판정은 중간 저장 — 다시 넣으면 LLM 0)')+
+  `<div class="vd"><span class="v match">match ${s.match??0}</span><span class="v new">new ${s.new??0}</span><span class="v unc">uncertain ${s.uncertain??0}</span>${s['문']?`<span class="v gate">문에 걸림 ${s['문']}</span>`:''}</div>`+
+  `<ul class="queue">${(m.lines||[]).map(l=>`<li>${esc(l.trim())}</li>`).join('')}</ul>${told(n)}${goActs(n,'')}`},
+ candidates(n,m){return head(n,`사람 후보 — 이름 없는 대상 ${m.rows.length}`,'추출이 쓴 소속 · 관계 이름 중 노드가 없는 것. 노드로 더하거나 다른 이름의 같은 것으로 단다.')+
+  (m.rows.length?`<table class="g t"><thead><tr><th>#</th><th>이름</th><th>소속</th><th>관계</th><th>고아</th><th></th></tr></thead><tbody>${m.rows.map(r=>`<tr><td>${r.i}</td><td>${r.rec?'✓ ':''}${esc(r.name)}</td><td>${r.belongs}</td><td>${r.relations}</td><td>${r.orphans}</td><td>${BTN('add','노드 추가','',{n:r.i})} ${BTN('same','같은 것','',{n:r.i})}</td></tr>`).join('')}</tbody></table>`:'<p class="small">이름 없는 대상 0 — 추출이 쓴 이름이 모두 풀렸다.</p>')+
+  (m.records.length?`<h2 style="margin-top:10px">사람 기록</h2><ul class="queue">${m.records.map((r,i)=>`<li><span>${esc(r)}</span>${BTN('drop','지우기','',{n:i+1})}</li>`).join('')}</ul>`:'')+told(n)+goActs(n)},
+ choices(n,m){return head(n,m.title,'번호를 누르거나 직접 이름을 친다')+`<ul class="queue">${m.items.map((x,i)=>`<li class="${m.rec===i+1?'sel':''}"><span>${i+1}. ${esc(x)}${m.rec===i+1?' ← 추천':''}</span>${BTN('num','고르기','',{n:i+1})}</li>`).join('')}</ul>`+
+  `<div class="acts">${BTN('enter',opt(n,'enter').label,'go')}</div>${say(n,'직접 — 이름')}${told(n)}`},
+ keys(n,m){return head(n,m.title)+told(n,true)+`<div class="acts">${m.keys.map((k,i)=>BTN(k.key,k.label,i===0?'go':'')).join('')}</div>`},
+ nodes(n,m){return head(n,'이 문서는 어느 골격 노드의 문서인가',m.suggest?`파일명 조각 「${m.part}」에서 제안 — ${m.suggest}`:'제안 없음 — 아래 골격 칸에서 노드를 누른다')+
+  `<div class="acts">${BTN('enter',opt(n,'enter').label,'go')}${has(n,'none')?BTN('none','없음'):''}</div><p class="hint">아래 <b>골격 칸</b>의 노드를 누르면 그 노드로 정한다.</p>${say(n,'노드 이름')}${told(n)}`},
+ roles(n,m){return head(n,'시트마다 역할 — 읽기(read) · 참조(ref) · 건너뜀(skip)','미결(?) 시트가 남으면 다시 묻는다 · Enter는 제안대로')+
+  `<table class="g t"><thead><tr><th>#</th><th>시트</th><th>행×열</th><th>머리</th><th>제안</th><th>정하기</th></tr></thead><tbody>${m.sheets.map(s=>`<tr class="${s.pending?'pend':''}"><td>${esc(s.no)}</td><td>${esc(s.name)}${s.state!=='visible'?' <small>숨김</small>':''}</td><td>${esc(s.rows)}×${esc(s.cols)}</td><td class="small">${esc((s.head||'').slice(0,24))}</td><td>${esc(s.role||s.suggest)}${s.pending?' ?':''}</td><td>${m.roles.map(r=>`<button type="button" class="mini ${(s.role||s.suggest)===r?'on':''}" data-set="${esc(s.no)}:${r}">${r}</button>`).join('')}</td></tr>`).join('')}</tbody></table>`+
+  `<div class="acts">${BTN('enter','제안대로(미결만)','go')}${BTN('stop','중단')}</div>${say(n,'예: 2-3:read 4:ref *:skip')}${told(n)}`},
+ deck(n,m){return head(n,`덱 구조 — 슬라이드 ${m.rows.length}`,'제목 · 이어짐 · 공정이 맞으면 계속. 고칠 줄은 「고치기」를 눌러 글을 채운다.')+
+  `<table class="g t"><thead><tr><th>#</th><th>제목</th><th>이어짐</th><th>공정</th><th>다루는 것</th><th></th></tr></thead><tbody>${m.rows.map(r=>`<tr><td>${esc(r['슬라이드'])}</td><td>${esc(r['제목'])}</td><td>${esc(r['이어짐']??'')}</td><td>${esc((r['공정']||[]).join(' · '))}</td><td>${esc(r['다루는것']??'')}</td><td><button type="button" class="mini" data-fill="${esc(r['슬라이드'])} 제목 ">제목</button><button type="button" class="mini" data-fill="${esc(r['슬라이드'])} 공정 ">공정</button><button type="button" class="mini" data-fill="${esc(r['슬라이드'])} 이어짐 ">이어짐</button></td></tr>`).join('')}</tbody></table>`+
+  `${goActs(n)}${say(n,'예: 3 제목 B라인 증설 투자 · 4 공정 스태킹 · 5 이어짐 4')}${told(n)}`},
+ cap(n,m){return head(n,`렌즈 호출 상한 ${m.cap} 초과 — 예상 ${m.calls}회`,'예면 그대로 부른다 · 아니오면 멈춘다(손잡이 lens_call_cap을 올리거나 렌즈를 줄인다)')+told(n,true)+`<div class="acts">${BTN('yes','그래도 부른다','go')}${BTN('no','부르지 않는다')}</div>`},
+ group(n,m){const s=m.sum||{},o=m.outcome||{};return head(n,`공정 그룹 ${m.n} — ${m.group}`,'그룹 하나가 끝났다 · 멈추면 끝난 그룹은 중간 저장(다시 치면 재생 · LLM 0)')+
+  `<dl class="facts"><dt>행</dt><dd>${m.rows}</dd><dt>값</dt><dd>${s['값']??''}</dd><dt>붙음 / 새로</dt><dd>${o['붙음']??''} / ${o['새로']??''}</dd><dt>보류</dt><dd>${o['보류']??''}</dd><dt>LLM 호출</dt><dd>${s['호출']??''} · 누계 ${(m.total||{})['호출']??''}</dd></dl>${told(n)}${goActs(n)}`},
+ progress(n,m){const p=m.total?Math.round(100*m.values/m.total):0;return head(n,`판정 중간 — 값 ${m.values}/${m.total}`,`판정 호출 ${m.calls} · 남은 값 ${m.left}`)+
+  `<div class="pbar"><i style="width:${p}%"></i></div>${told(n)}${goActs(n)}`},
+ question(n,m){return head(n,`문답 Q${m.no}. ${m.q}`,m.importance||'')+(m.understanding?`<p class="small">이해 요약 — ${esc(m.understanding)}</p>`:'')+
+  `<ul class="queue">${(m.choices||[]).map((c,i)=>`<li><span>${i+1}) ${esc(c)}</span>${BTN('o'+(i+1),'고르기','',{})}</li>`).join('')}</ul>`+
+  `<div class="acts">${BTN('skip','건너뜀')}${BTN('go','진행(문답 끝)')}</div>${say(n,'문장으로 답')}${told(n)}`},
+ decisions(n,m){return head(n,`확정 요약 — ${m.items.length}항목`,'이것이 생성의 입력이다. 맞으면 생성으로 · 고칠 항목은 「수정」 · 더할 것은 문장으로')+
+  `<ol class="queue">${m.items.map((d,i)=>`<li><span><b>[${esc(d.topic)}]</b> ${esc(d.decision)} <small>— ${esc(d.reason)}${d.round!=null?` (r${d.round})`:''}</small></span>${BTN('fix','수정','',{n:i+1})}</li>`).join('')}</ol>`+
+  `<div class="acts">${BTN('yes','맞다 — 생성으로','go')}${has(n,'retry')?BTN('retry','요약 다시(1회)'):''}</div>${say(n,'추가할 문장')}${told(n)}`},
+ lines(n,m){return head(n,m.title)+`<ul class="queue">${(m.lines||[]).map(l=>`<li>${esc(l)}</li>`).join('')}</ul>${told(n)}<div class="acts">${(n.options||[]).filter(o=>!Object.values(o).includes('text')).map((o,i)=>BTN(o.verb,o.label||o.verb,i===0?'go':'')).join('')}</div>${say(n)}`},
+};
+function judgeFallback(n){
+ const os=(n.options||[]).filter(o=>!Object.values(o).includes('text')&&!Object.values(o).includes('int'));
+ return `<div class="need now fb">${head(n,n.stage?.['단계']||n.site,'이 자리는 아직 자리 고유 재료가 없다 — 시스템 화면 줄과 묻는 줄을 그대로 보인다')}
+  <div class="told">${esc((n.block||n.screen||[]).join('\n'))}</div><div class="told q">${esc(n.prompt)}</div>
+  <div class="acts">${os.map((o,i)=>BTN(o.verb,o.label||o.verb,i===0?'go':'')).join('')}</div>${say(n)}${tail(n)}</div>`;
+}
+// 골격 칸 처분(첫 데모 자리 — ingest.gate_table)
+function judgeRow(n){
+ const m=n.material, r=m.row, L=r.llm, at=(m.locs||[]).map(l=>`${l.sheet} ${l.row}행`).join(' · ');
+ const lab=v=>(opt(n,v)||{}).label||v;
+ return `<div class="need now"><div class="k">판단 · 인입 · 골격 칸 처분 ${r.i}/${r.total} · 물음 ${n.id}</div>
+  <h3>${esc(r.surface)} <span class="small">· ${esc(r.kind)}</span></h3>
+  ${at?`<p>원본 <b>${esc(at)}</b> 빨강 테두리</p>`:''}
+  <dl class="facts"><dt>문서가 둔 위</dt><dd>${esc(r.doc_up)}</dd>${r.real_up?`<dt>골격의 실제 위</dt><dd>${esc(r.real_up)}</dd>`:''}
+  ${L?`<dt>LLM 판단</dt><dd>${esc(L.verdict)} · 확실 ${Number(L.confidence||0).toFixed(2)} · ${esc(L.why||'')}</dd>`:''}</dl>
+  <p class="hint">아래 골격 칸에서 <b>노드를 누르면</b> 「같은 것으로」, 노드 옆 <b>+ 아래에 새로</b>는 그 밑에 새 공정.</p>
+  <div class="acts">
+   ${has(n,'a')?`<button class="go" data-pick="a" data-args="{}" type="button" title="${esc(m.acts?.a?.line||'')}">${esc(lab('a'))}</button>`:''}
+   ${has(n,'k')?BTN('k',lab('k')):''}
+   ${has(n,'d')?`<button id="gd" type="button">${esc(lab('d'))}</button>`:''}
+   ${has(n,'skip')?BTN('skip','건너뛰기'):''}${has(n,'again')?BTN('again','다시 판단'):''}
+  </div>
+  ${m.acts?.a?`<p class="small" style="margin-top:8px">${esc(m.acts.a.line)}</p>`:''}
+  <div id="dbox" hidden style="margin-top:8px;display:flex;gap:6px"><input id="dwhy" placeholder="버리는 사유"><button id="dok" type="button">버리기</button></div>
+  <p style="margin-top:12px" class="small">클릭으로 안 되면 말로 (시스템이 해석해 되보인다):</p>
+  <div class="row"><input id="say" placeholder="예: 극성 붙은 이름은 극성 빼고 같은 공정"><button type="button" id="sayb" data-v="" data-k="">보내기</button></div>
+  ${told(n)}${tail(n)}</div>`;
+}
+function judgeSummary(n){
+ const m=n.material;
+ return `<div class="need now"><div class="k">판단 · 인입 · 골격 칸 처분 요약 · 물음 ${n.id}</div>
+  <h3>${esc(Object.entries(m.tally||{}).map(([k,v])=>`${k} ${v}`).join(' · ')||'처분 없음')}</h3>
+  <ul class="queue">${(m.rows||[]).map(r=>`<li class="${r.done?'ok':''}"><span>${esc((r.locs||[]).map(l=>l.row+'행').join(' · '))} · ${esc(r.surface)}</span><span>${esc(r.done||'남음')}
+   ${has(n,'reopen')?` ${BTN('reopen','다시 열기','mini',{n:r.i})}`:''}</span></li>`).join('')}</ul>
+  ${goActs(n)}${tail(n)}</div>`;
+}
+function pastList(){
+ const done=(ST?.needs||[]).filter(n=>key(n) in ST.answers);
+ if(!done.length)return '';
+ return `<h2>지나온 판단</h2><ul class="queue">${done.slice().reverse().map(n=>{const a=ST.answers[key(n)];
+  const p=a.pick, t=p?`${(opt(n,p.verb)||{}).label||p.verb}${p.n?' '+p.n:''}${p.reason?' '+p.reason:''}${p.text?' '+p.text:''} (클릭)`:`「${a.say}」${a.auto?' 자동':''}`;
+  return `<li class="ok ${a.auto?'auto':''}"><span>${n.step+1}·${n.id} · ${esc(n.stage?.['단계']||n.site)}</span><span>${esc(t)}</span></li>`}).join('')}</ul>`;
+}
+function flowBox(){
+ const by={}; for(const f of FLOWS)(by[f.func]=by[f.func]||[]).push(f);
+ const cur=flow();
+ return `<div class="need now"><div class="k">문서함 · 흐름을 고른다</div><h3>${esc(cur.label||'')}</h3>
+  ${cur.hint?`<p class="hint">${esc(cur.hint)}</p>`:''}
+  <ol class="cmds">${(ST.steps||[]).map((s,i)=>`<li class="${s.ask?'':'auto'}"><code>python run.py ${esc(s.cmd.join(' '))}</code> ${s.ask?'<b>사람</b>':'<span class="small">준비 · 기본 답 자동</span>'}</li>`).join('')}</ol>
+  <p class="small">이 흐름의 판단 자리: ${esc((cur.sites||[]).join(' · '))}</p>
+  <div class="acts"><button class="go" id="start" type="button">시작</button></div>
+  <p class="small">세계: ${esc((ST.setup||[]).map(([a,rc])=>a.join(' ')+' rc '+rc).join(' · '))}</p></div>
+  ${Object.entries(by).map(([fn,fs])=>`<h2>${esc(fn)}</h2><ul class="queue flows">${fs.map(f=>`<li class="${f.id===ST.flow?'sel':''}"><span>${esc(f.label)}</span><button type="button" class="mini" data-flow="${esc(f.id)}">${f.id===ST.flow?'고름':'고르기'}</button></li>`).join('')}</ul>`).join('')}`;
+}
+function renderJudge(){
+ const J=$('judge');
+ if(!ST){J.innerHTML='불러오는 중…';return}
+ const n=openNeed();
+ let h='';
+ if(!ST.cmd||home){h=flowBox()}
+ else if(n){
+  const m=n.material;
+  if(m?.row)h=judgeRow(n); else if(m?.tally!==undefined&&m?.rows)h=judgeSummary(n);
+  else if(m&&CARD[m.kind])h=`<div class="need now">${CARD[m.kind](n,m)}${tail(n)}</div>`;
+  else h=judgeFallback(n);
+ } else if(ST.running){
+  const st=ST.steps[ST.at];
+  h=`<div class="need"><div class="k">진행 중 · 명령 ${ST.at+1}/${ST.steps.length}</div><h3>${st&&!st.ask?'준비 단계를 돌리는 중(기본 답 자동)…':'시스템이 일하는 중…'}</h3><code class="small">${esc(st?st.cmd.join(' '):'')}</code></div>`;
+ } else {
+  const t=(ST.screen||[]).slice(-16).join('\n');
+  h=`<div class="need now"><div class="k">결과 · rc ${ST.rc}</div><h3>${ST.rc===0?'흐름이 끝났다':'흐름이 멈췄다'}</h3>
+   <ol class="cmds">${ST.steps.map(s=>`<li><code>${esc(s.cmd.slice(0,3).join(' '))}</code> rc ${s.rc??'—'}</li>`).join('')}</ol>
+   <details open><summary class="small">시스템 화면 끝 줄</summary><div class="told">${esc(t)}</div></details>
+   <div class="acts"><button id="again" type="button">새 세계에서 다시</button><button id="tohome" type="button">문서함</button></div></div>`;
+ }
+ J.innerHTML=h+pastList();
+ const on=(id,f)=>{const e=$(id);if(e)e.onclick=f};
+ on('start',async()=>{home=false;const r=await api('/api/start',{});if(!r.ok){err=r.why;render()}});
+ on('again',async()=>{await api('/api/reset',{});await api('/api/start',{})});
+ on('tohome',()=>{home=true;render()});
+ on('gd',()=>{const b=$('dbox');b.hidden=false;b.style.display='flex';$('dwhy').focus()});
+ on('dok',()=>{const w=$('dwhy').value.trim();if(!w){err='버리는 사유를 적어야 한다';render();return}pick('d',{reason:w})});
+ on('sayb',()=>{const b=$('sayb'), v=$('say').value.trim(); if(!v)return; if(b.dataset.v&&b.dataset.k)pick(b.dataset.v,{[b.dataset.k]:v}); else send({say:v})});
+ J.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>pick(b.dataset.pick,JSON.parse(b.dataset.args||'{}')));
+ J.querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>pick('set',{text:b.dataset.set}));
+ J.querySelectorAll('[data-fill]').forEach(b=>b.onclick=()=>{const i=$('say');i.value=b.dataset.fill;i.focus()});
+ J.querySelectorAll('[data-flow]').forEach(b=>b.onclick=async()=>{home=true;err='';await api('/api/flow',{flow:b.dataset.flow})});
+}
+
+// ---------- 오른쪽 아래: 골격 칸 (처분 후보 · 문서 좌표 노드)
+function tree(items,cls){
+ const root={kids:new Map()};
+ for(const it of items){let cur=root;const parts=it.path.split(' › ');
+  parts.forEach((name,i)=>{if(!cur.kids.has(name))cur.kids.set(name,{name,kids:new Map(),path:parts.slice(0,i+1).join(' › ')});cur=cur.kids.get(name)});cur.it=it}
+ const li=node=>`<li>${cls(node)}${node.kids.size?`<ul>${[...node.kids.values()].map(li).join('')}</ul>`:''}</li>`;
+ return `<ul class="tree">${[...root.kids.values()].map(li).join('')}</ul>`;
+}
+function renderSkel(){
+ const K=$('skel'), n=openNeed(), m=n?.material;
+ if(m?.row){
+  const target=((m.acts?.a?.line||'').split('→')[1]||'').trim(), canM=has(n,'m'), canK=has(n,'k_under');
+  K.innerHTML=`<h2>골격 칸 · 고를 수 있는 공정 ${m.picks?.length||0}</h2>`+tree(m.picks||[],node=>{const p=node.it, sug=node.path===target;
+   return `<span class="n ${p&&canM?'click':''} ${sug?'sug':''}" ${p&&canM?`data-m="${p.n}" tabindex="0" role="button" title="같은 것으로 (m ${p.n})"`:''}>${esc(node.name)}${p?` <small>${p.n} · ${esc(p.group)}</small>`:''}${sug?' <small>· 그대로 연결 자리</small>':''}</span>`+
+    (p&&canK?`<button class="add" type="button" data-k="${p.n}" title="이 밑에 새로 (k ${p.n})">+ 아래에 새로</button>`:'')});
+  K.querySelectorAll('[data-m]').forEach(e=>{const f=()=>pick('m',{n:+e.dataset.m});e.onclick=f;e.onkeydown=ev=>{if(ev.key==='Enter')f()}});
+  K.querySelectorAll('[data-k]').forEach(e=>e.onclick=()=>pick('k_under',{n:+e.dataset.k}));
+  return;
+ }
+ if(m?.kind==='nodes'){
+  const by=new Map(m.nodes.map(x=>[x.name,x])); const path=x=>{const p=[];for(let c=x;c;c=by.get(c.parent))p.unshift(c.name.split('::').pop());return p.join(' › ')};
+  K.innerHTML=`<h2>골격 칸 · 노드 ${m.nodes.length} — 누르면 그 노드</h2>`+tree(m.nodes.map(x=>({...x,path:path(x)})),node=>{const x=node.it;
+   return `<span class="n ${x?'click':''} ${x&&x.name===m.suggest?'sug':''}" ${x?`data-node="${esc(x.name)}" tabindex="0" role="button"`:''}>${esc(node.name)}${x&&x.name===m.suggest?' <small>· 제안</small>':''}</span>`});
+  K.querySelectorAll('[data-node]').forEach(e=>{const f=()=>pick('node',{text:e.dataset.node});e.onclick=f;e.onkeydown=ev=>{if(ev.key==='Enter')f()}});
+  return;
+ }
+ const f=flow();
+ K.innerHTML=`<h2>흐름 · 명령 ${ST?.steps?.length||0}</h2><ol class="cmds">${(ST?.steps||[]).map((s,i)=>`<li class="${i===ST.at&&ST.running?'cur':''} ${s.ask?'':'auto'}"><code>${esc(s.cmd.slice(0,4).join(' '))}</code> ${s.rc==null?(i===ST.at&&ST.running?'도는 중':''):'rc '+s.rc}${s.ask?'':' · 준비 자동'}</li>`).join('')}</ol>
+  <p class="hint">골격 칸 처분 · 문서 좌표 물음이 뜨면 고를 수 있는 골격 노드가 여기 나무로 뜬다.</p>${f.sites?`<p class="small">이 흐름의 판단 자리 — ${esc(f.sites.join(' · '))}</p>`:''}`;
+}
+
+function render(){renderHead();renderLeft();renderJudge();renderSkel()}
+$('reset').onclick=async()=>{err='';await api('/api/reset',{})};
+$('home').onclick=()=>{home=!home;render()};
+(async()=>{FLOWS=(await api('/api/flows')).flows;render();poll()})();
+</script>
+</body>
+</html>

@@ -7,7 +7,7 @@ from cli.prompt import (  # noqa: F401
     KIT_NOTE, VOCAB_SECTIONS, _dir, _strip_kit_notes, _dump_prompt, _strip_module_doc,
     _reference_adapter, generate_template, _render_template, _vocab_excerpt, _sent_size)
 from core import paths
-from cli import _screen
+from cli import _screen, need_material
 from pathlib import Path
 import json
 from cli.register import REVIEW, write_file
@@ -128,7 +128,10 @@ def _keep_prior(prior, counts=None):
               f"{_n(b)}라운드")
     go = _screen.answer(f"   이전 문답 {n}라운드(묶음 {len(prior)})가 있다 — 이번 생성에 넣을까? "
                         f"[Y 넣고 진행 / n 빼고 진행 — 지우지 않음 · 열 기억(열 표)은 그대로] ", "Yes", eof=None,
-                        need=_screen.need("register.interview_prior", "이전 문답"))
+                        need=_screen.need("register.interview_prior", "이전 문답", **need_material.yn(
+                            f"이전 문답 {n}라운드(묶음 {len(prior)}개)가 남아 있다", [f"{b.get('at', '?')[:19]} · 표본 "
+                            f"{[Path(x).name for x in (b.get('samples') or [])]} · {_n(b)}라운드" for b in prior[-3:]],
+                            "넣고 진행", "빼고 진행(지우지 않음)")))
     if go is None:
         print("   (비대화형 — **이어간다.** 버리려면 --drop-interview)")
         return True

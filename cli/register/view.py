@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 from core.state.bootstrap import coord_layer
-from cli import _screen
+from cli import _screen, need_material
 from cli.parse import injections
 from cli.prompt import (  # noqa: F401
     KIT_NOTE, VOCAB_SECTIONS, _dir, _strip_kit_notes, _dump_prompt, _strip_module_doc,
@@ -273,7 +273,8 @@ def _ask_llm_coord(misses, assume=None):
     if gateway.use_mock():
         return False
     # 대화형이 아니면 **끄고 진행**한다
-    on = _screen.answer(f"   LLM 보조를 켜면 최대 {len(kinds):,}회 호출한다(표기 종수). 켤까? [y/N] ", "yes", eof=False, need=_screen.need("register.coord_llm", "좌표 태깅 LLM 보조"))
+    on = _screen.answer(f"   LLM 보조를 켜면 최대 {len(kinds):,}회 호출한다(표기 종수). 켤까? [y/N] ", "yes", eof=False, need=_screen.need("register.coord_llm", "좌표 태깅 LLM 보조", **need_material.yn(
+        f"좌표 미스 {n:,}행 · 표기 {len(kinds):,}종 — LLM 보조 최대 {len(kinds):,}회", [sample], "켬(LLM)", "끔")))
     print(f"   → LLM 보조 {'켬' if on else '끔 (미스는 인입에서 orphan_anchor로 간다)'}")
     return on
 
@@ -439,7 +440,8 @@ def _cmd_review_rehearsal(doc_type, st, results, samples, mod, extract, rs):
         want = extract
         if want is None:
             print(f"   추출 리허설 {n:,}청크 → LLM {n:,}회.")
-            want = _screen.answer("   켤까? [Y/n] ", "Yes", eof=None, need=_screen.need("register.rehearsal", "추출 리허설"))
+            want = _screen.answer("   켤까? [Y/n] ", "Yes", eof=None, need=_screen.need("register.rehearsal", "추출 리허설", **need_material.yn(
+                f"추출 리허설 {n:,}청크 → LLM {n:,}회", [], "켬", "끔")))
             if want is None:
                 # **비대화형이면 끄고 그 사실을 뷰에 남긴다** — 조용히 도는 구간을
                 # 두지 않는다: 승인자는 「추출을 보고 승인했다」고 믿으면 안 된다.

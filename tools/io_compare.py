@@ -3,8 +3,10 @@
 
 세 길: ① **기준 TTY**(기준 커밋 사본 · pty로 돌리며 묻는 줄마다 다음 답) ② **지금 TTY**(작업 트리 사본 · 같은 방식)
 ③ **지금 json**(같은 사본 · `--io json --by 시험` · need마다 `{"need":id,"by":..,"say":..}` 한 줄).
-시나리오는 `tools/io_scenarios/<이름>.json` 하나 — `{"what", "setup": [[argv…]…], "run": [argv…], "say": [답…]}`.
-매 길은 제 임시 mock 루트에서 클린(`init --fresh --all`) → `bootstrap` → `setup`(비대화형) → `run`을 돈다.
+시나리오는 `tools/io_scenarios/<이름>.json` 하나 — `{"what", "pre"?, "setup": [[argv…]…], "run": [argv…], "say": [답…]}` ·
+json 길에서 구조 답으로 낼 need는 `"pick": [null | {"verb", …}…]`(같은 자리 `say`와 같은 처분 — TTY는 `say`를 친다).
+매 길은 제 임시 mock 루트에서 클린(`init --fresh --all`) → `bootstrap` → `pre`(사본 · 시험 덱 · 손잡이 — 경로 `{GEN}`)
+→ `setup`(비대화형) → `run`을 돈다.
 
 잰 것(완료판정 1~4):
   - 상태 — `cli/doctor_run._snap`의 셋(그래프 · 큐 · 거부 수) + 나머지 상태 파일 · 등록 자산(`registry/`) — 시각을 빼고
@@ -161,8 +163,9 @@ def drive(argv, answers, *, cwd=ROOT, env=None, prompt=None, wait=25):
 
 
 # ---------------------------------------------------------------- json 운전
-def drive_json(argv, answers, *, cwd, env, by=BY, wait=120):
+def drive_json(argv, answers, *, cwd, env, by=BY, wait=120, picks=None):
     """`--io json --by <by>`로 돌리며 need마다 다음 답을 JSON 한 줄로 — `(화면, need들, 이벤트들, 종료 코드)`.
+    `picks[i]`가 있으면 그 need에는 `say` 대신 구조 답 `pick`을 보낸다(S2 — 같은 처분이면 TTY와 같은 산출이어야 한다).
     답이 떨어지면 표준 입력을 닫는다(EOF — TTY의 Ctrl-D와 같은 길)."""
     p = subprocess.Popen([sys.executable, str(Path(cwd) / "run.py"), *argv, "--io", "json", "--by", by], cwd=str(cwd),
                          env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
@@ -184,8 +187,10 @@ def drive_json(argv, answers, *, cwd, env, by=BY, wait=120):
             needs.append(msg)
             with contextlib.suppress(BrokenPipeError):
                 if len(needs) <= len(answers):
-                    p.stdin.write((json.dumps({"need": msg["id"], "by": by, "say": answers[len(needs) - 1]},
-                                              ensure_ascii=False) + "\n").encode("utf-8"))
+                    k = len(needs) - 1
+                    pk = (picks or [])[k] if k < len(picks or []) else None
+                    ans = {"pick": pk} if pk is not None else {"say": answers[k]}
+                    p.stdin.write((json.dumps({"need": msg["id"], "by": by, **ans}, ensure_ascii=False) + "\n").encode("utf-8"))
                     p.stdin.flush()
                 else:
                     p.stdin.close()
@@ -266,21 +271,49 @@ def _env(tree, run):
     return env, run / "state_mock"
 
 
+def pre(x, tree, gen, env):
+    """시나리오 `pre` 한 가지(화면 흐름 `platform/backend/flows.py`와 같은 꼴) — 레포 파일 사본 `{"copy", "to"}` · 레포 시험 덱
+    `{"ppt"}`(`tests/fixtures/make_ppt.build_interpret`) · 손잡이 `{"knobs"}`(mock 루트 `ONTO_MOCK_HOME`의 `knobs.json`) — 0/1."""
+    gen.mkdir(parents=True, exist_ok=True)
+    try:
+        if "copy" in x:
+            shutil.copy(tree / x["copy"], gen / x["to"])
+        elif "ppt" in x:
+            code = "import sys;sys.path.insert(0,'tests');from fixtures.make_ppt import build_interpret;build_interpret(sys.argv[1])"
+            subprocess.run([sys.executable, "-c", code, str(gen / x["ppt"])], cwd=str(tree), env=env, check=True,
+                           capture_output=True, timeout=120)
+        elif "knobs" in x:
+            home = Path(env["ONTO_MOCK_HOME"])
+            home.mkdir(parents=True, exist_ok=True)
+            (home / "knobs.json").write_text(json.dumps(x["knobs"]), encoding="utf-8")
+        return 0
+    except Exception:                                                  # noqa: BLE001 — 준비 실패는 rc 1로 대조에 남는다
+        return 1
+
+
 def one(tree, sc, how, work):
     """시나리오 하나를 한 길로 — `{"rc", "asked", "needs", "events", "screen", "snap", "setup"}`."""
     run = Path(tempfile.mkdtemp(prefix=f"io_{how}_", dir=work))
     env, home = _env(tree, run)
-    setup = []
-    for argv in [["init", "--fresh", "--all"], ["bootstrap"], *sc.get("setup", [])]:
-        r = subprocess.run([sys.executable, str(tree / "run.py"), *argv], cwd=str(tree), env=env, capture_output=True,
+    setup, gen = [], run / "gen"
+    sub = lambda argv: [a.replace("{GEN}", str(gen)) for a in argv]                       # noqa: E731
+
+    def call(argv):
+        r = subprocess.run([sys.executable, str(tree / "run.py"), *sub(argv)], cwd=str(tree), env=env, capture_output=True,
                            text=True, stdin=subprocess.DEVNULL)
         setup.append((argv, r.returncode))
+    call(["init", "--fresh", "--all"])
+    call(["bootstrap"])
+    setup += [(["준비", json.dumps(x, ensure_ascii=False)], pre(x, tree, gen, env)) for x in sc.get("pre", [])]
+    for argv in sc.get("setup", []):
+        call(argv)
     res = {"setup": setup, "needs": [], "events": []}
     if how == "json":
-        res["screen"], res["needs"], res["events"], res["rc"] = drive_json(sc["run"], sc["say"], cwd=tree, env=env)
+        res["screen"], res["needs"], res["events"], res["rc"] = drive_json(sub(sc["run"]), sc["say"], cwd=tree, env=env,
+                                                                                picks=sc.get("pick"))
         res["asked"] = len(res["needs"])
     else:
-        res["screen"], _sent, res["asked"], res["rc"] = drive(sc["run"], sc["say"], cwd=tree, env=env)
+        res["screen"], _sent, res["asked"], res["rc"] = drive(sub(sc["run"]), sc["say"], cwd=tree, env=env)
     res["snap"] = snapshot(home, roots=(str(run), str(tree)))
     return res
 

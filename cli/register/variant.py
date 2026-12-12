@@ -349,7 +349,8 @@ def ask_orphans(name, st, samples, orphan):
     print(f"   스키마에 없는 열 {len(orphan)} — 안 읽음으로 둘까 (열마다: 열문자 '합친 이름' · 값 예 둘)")
     for u in orphan:
         print(f"     {u['col']} {u['field']!r}   예: {', '.join([str(cells[k]) for r in range(d, d + 50) if str(cells.get(k := u['col'] + str(r)) or '').strip()][:2]) or '—'}")
-    a = _screen.interactive() and _screen.answer("   모두 안 읽음 [Y] · 하나씩 [s] · 아니오 [n] > ", "text", eof=None, need=_screen.need("register.orphans", "남는 열"))
+    a = _screen.interactive() and _screen.answer("   모두 안 읽음 [Y] · 하나씩 [s] · 아니오 [n] > ", "text", eof=None, need=_screen.need("register.orphans", "남는 열", options=[
+        {"verb": "yes", "say": "y", "label": "모두 안 읽음"}, {"verb": "each", "say": "s", "label": "하나씩"}, {"verb": "no", "say": "n", "label": "아니오"}]))
     a = a.strip().lower() if isinstance(a, str) else None                       # 터미널이 아니거나 입력이 끝났으면 고른 것 0
     pick = orphan if a in ("", "y") else [u for u in orphan if a == "s" and (_screen.answer(
         f"     {u['col']} {u['field']!r} 안 읽음 [Y/n] > ", "text", eof=None, need=_screen.need("register.orphans", "남는 열 — 하나씩", col=u["col"])) or "").strip().lower() in ("", "y")]
@@ -366,7 +367,7 @@ def ask_orphans(name, st, samples, orphan):
 def ask_header(name, st, samples):
     """**헤더 범위 물음**(B240 ② — 코드 후보가 고를 목록일 때 · 답은 고른 값 · 말 해석 0) — 고르면 사람 지시로 기록(`told` 꼴 그대로 — 적용은
     `enforce`)하고 True · 비대화형이면 목록과 칠 줄만."""
-    from cli import _screen
+    from cli import _screen, need_material
     from cli.register import draft as draft_mod
     from core.state import store
     try:
@@ -379,8 +380,11 @@ def ask_header(name, st, samples):
     print(f"   헤더 범위를 고른다 — 데이터 첫 행 {c['data'][0]} 위의 글자 행")
     for r, t in c["rows"].items():
         print(f"     {r}행  {t or '—'}")
-    e = _screen.interactive() and _screen.answer(f"   헤더 끝 행 [{'/'.join(map(str, c['ends']))}] > ", "text", eof=None, need=_screen.need("register.header_range", "헤더 끝 행"))
-    d = _screen.answer(f"   데이터 첫 행 [{'/'.join(map(str, c['data']))}] > ", "text", eof=None, need=_screen.need("register.header_range", "데이터 첫 행")) if e else None
+    e = _screen.interactive() and _screen.answer(f"   헤더 끝 행 [{'/'.join(map(str, c['ends']))}] > ", "text", eof=None, need=_screen.need("register.header_range", "헤더 끝 행", material=need_material.lines(
+        f"헤더 범위 — 데이터 첫 행 {c['data'][0]} 위의 글자 행", [f"{r}행  {t or '—'}" for r, t in c["rows"].items()]),
+        options=[{"verb": f"r{x}", "say": str(x), "label": f"{x}행"} for x in c["ends"]]))
+    d = _screen.answer(f"   데이터 첫 행 [{'/'.join(map(str, c['data']))}] > ", "text", eof=None, need=_screen.need("register.header_range", "데이터 첫 행",
+        options=[{"verb": f"r{x}", "say": str(x), "label": f"{x}행"} for x in c["data"]])) if e else None
     if not (e and d and e.isdigit() and int(e) in c["ends"] and d.isdigit() and int(d) in c["data"]):
         print(f"   ▶ python -m cli.register review {name} --instruct \"헤더는 {c['start']}~<끝>행 · 데이터는 {c['data'][0]}행부터\"")
         return False

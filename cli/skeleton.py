@@ -287,7 +287,7 @@ def cmd_confirm(argv):
     print("\n  ※ 뷰는 **있는 것**의 검증이다 — 빠진 공정은 잡지 못한다. "
           "문서의 공정 수와 노드 수를 한 번 세어 맞춘다")
 
-    from cli import _io, _screen
+    from cli import _io, _screen, need_material
     if _io.on():
         # **json 통로도 확정하지 않는다**(B255 — json + --by를 「사람이 뷰를 봤다」로 칠지는 사용자 결정 대기 · 요청문 §9-1)
         raise SystemExit(                                                 # [상태]
@@ -302,7 +302,8 @@ def cmd_confirm(argv):
             f"뷰 대조는 건너뛸 수 없다(문서 3 §3.7 조건 ③).\n"
             f"  ▶ 다음 줄:\n"
             f"     (터미널에서)  python run.py skeleton-confirm {layer} --by <이름>")
-    if not _screen.answer("\n  이 흐름이 근거 문서와 맞습니까? [y/N] ", "yes", eof=False, need=_screen.need("prep.skeleton_confirm", "뷰 대조", layer=layer)):
+    if not _screen.answer("\n  이 흐름이 근거 문서와 맞습니까? [y/N] ", "yes", eof=False, need=_screen.need("prep.skeleton_confirm", "뷰 대조", layer=layer, **need_material.yn(
+            f"이 흐름이 근거 문서와 맞습니까 — {layer} 파생 대표 흐름", flow, "맞다 — 확정", "아니다 — 확정하지 않음"))):
         raise SystemExit(f"[골격 확정] 확정하지 않았다 — 사람이 뷰 대조에서 "    # [상태]
                          f"N을 골랐다 (문서 3 §3.7 조건 ③)\n"
                          f"  ▶ 다음 줄:\n"
