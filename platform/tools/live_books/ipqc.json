@@ -1,0 +1,26 @@
+[
+ {
+  "tag": "generate",
+  "$note": "IPQC01 생성 답 — 첫 초안은 mock fixture(외부 세션 실LLM 3회차 스냅숏), 재생성은 작업대 MOCK_REGEN과 같은 참조 어댑터, told는 mock 지시 해석",
+  "answer": {
+   "$py": "generate",
+   "args": {
+    "first": [
+     "tests/fixtures/fixtures/adapters/ipqc.py",
+     "tests/fixtures/fixtures/schemas/ipqc.json"
+    ],
+    "regen": [
+     "kit/참조어댑터/ipqc.py",
+     "kit/참조어댑터/ipqc.json"
+    ]
+   }
+  }
+ },
+ {
+  "tag": "judge",
+  "$note": "mock 고정 로직(core/matcher.py mock 갈래)을 실응답 꼴로 — 2차 판정은 uncertain(=1차 그대로)",
+  "answer": {
+   "$py": "judge"
+  }
+ }
+]
