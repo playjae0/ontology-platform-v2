@@ -11,6 +11,7 @@
 - mock 세계만 쓴다. 띄울 때마다 임시 자리에 `tests/fixtures` 사본 + `init --fresh --all` + `bootstrap`으로 새 세계를 만든다.
 
 표준 라이브러리만 쓴다(설치 0 — 사내 PC 반입이 쉽다). 요청문의 웹소켓 대신 오래 기다리는 GET(long-poll)으로 중계한다.
+Windows(PowerShell) · macOS · Linux 같은 코드 — pty · /proc · 셸에 기대지 않는다. 자식과는 UTF-8 파이프로만 주고받는다.
 """
 from __future__ import annotations
 
@@ -39,7 +40,7 @@ def mock_env(work):
     """격리된 mock 실행 환경 — `gateway.isolated_env`와 같은 규칙(ONTO_* · 설정 키 빼기 · USE_MOCK=1 · 설정 파일 끔)."""
     env = {k: v for k, v in os.environ.items() if not k.startswith("ONTO_") and k not in CONFIG_KEYS}
     env.update(USE_MOCK="1", ONTO_CONFIG=os.devnull, ONTO_FIXTURES=str(work / "fixtures"),
-               ONTO_MOCK_HOME=str(work / "state_mock"), PYTHONIOENCODING="utf-8")
+               ONTO_MOCK_HOME=str(work / "state_mock"), PYTHONIOENCODING="utf-8", PYTHONUTF8="1")
     return env
 
 
@@ -234,12 +235,19 @@ def main(argv=None):
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--by", default="작업대")
     ap.add_argument("--doc", default="tests/fixtures/raw/CP01.xlsx")
+    ap.add_argument("--open", action="store_true", help="준비되면 기본 브라우저로 연다")
     a = ap.parse_args(argv)
+    for f in (sys.stdout, sys.stderr):              # Windows 콘솔(cp949)에서도 한글 줄이 깨져 멈추지 않게
+        if hasattr(f, "reconfigure"):
+            f.reconfigure(encoding="utf-8", errors="replace")
     print(f"[작업대] mock 세계 준비 중 — {a.doc}")
     Handler.world = World(a.doc, a.by)
     print(f"[작업대] 준비됨 — {Handler.world.setup} · 작업 자리 {Handler.world.work}")
     srv = ThreadingHTTPServer((a.host, a.port), Handler)
     print(f"[작업대] http://{a.host}:{a.port} 에서 연다 (끝내려면 Ctrl-C)")
+    if a.open:
+        import webbrowser
+        webbrowser.open(f"http://{a.host}:{a.port}")
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

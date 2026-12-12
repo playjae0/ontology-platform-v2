@@ -7,11 +7,22 @@
 
 ## 첫 데모 — 판단 한 자리 끝까지 (인입 · 골격 칸 처분)
 
-설치할 것이 없다(Python 표준 라이브러리만). 레포 루트에서:
+필요한 것: **Python 3.10 이상**(3.11 권장) · `openpyxl`(원본 격자를 읽는다). Node · WSL은 필요 없다.
+서버는 표준 라이브러리만 쓰고 pty · /proc에 기대지 않아 Windows(PowerShell)에서 그대로 돈다.
+
+Windows (PowerShell, VS Code 터미널):
 
 ```
-python platform/backend/system_server.py
+git clone https://github.com/playjae0/ontology-platform-v2.git
+cd ontology-platform-v2
+git checkout claude/v2-demo-gate
+py -3.11 -m venv .venv            # py가 없으면: python -m venv .venv
+.venv\Scripts\Activate.ps1        # 막히면: Set-ExecutionPolicy -Scope Process Bypass
+python -m pip install openpyxl
+python platform/backend/system_server.py --open
 ```
+
+macOS · Linux: 같은 순서에서 `python3 -m venv .venv` · `source .venv/bin/activate`.
 
 브라우저에서 http://127.0.0.1:8765 를 연다. 띄울 때마다 임시 자리에 새 mock 세계를 만든다
 (`tests/fixtures` 사본 · `init --fresh --all` · `bootstrap`). 레포와 운영 상태 폴더에는 쓰지 않는다.
