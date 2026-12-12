@@ -1,0 +1,25 @@
+{
+ "tag": "judge",
+ "key": "b1557726acea75d4",
+ "ids": [
+  "01M9N4NCFXMPD8YSM071A2WRNZ",
+  "01M9N4NCG8TYXKYH53H2NMMZ5V",
+  "01M9N4NCHAEZ1KF576XD2ZJQPX"
+ ],
+ "res": {
+  "choices": [
+   {
+    "message": {
+     "role": "assistant",
+     "content": "{\"type\": \"new\", \"matched_id\": null, \"confidence\": 0.0}"
+    }
+   }
+  ],
+  "usage": {
+   "prompt_tokens": 805,
+   "completion_tokens": 13,
+   "total_tokens": 818
+  }
+ },
+ "chars": 3599
+}

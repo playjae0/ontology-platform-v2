@@ -28,3 +28,16 @@ jobs:
         env:
           PYTHONIOENCODING: utf-8
         run: python platform/tools/path_compare.py
+  llm_replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install openpyxl python-pptx
+      - name: 실호출 경로 재생 장치 — 녹화 테이프(답 책 녹화 · 실LLM 아님)를 재생해 같은 결과 · 재생 누락 0
+        env:
+          PYTHONIOENCODING: utf-8
+        run: python platform/tools/llm_live.py replaycheck

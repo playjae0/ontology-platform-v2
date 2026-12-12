@@ -1,0 +1,23 @@
+{
+ "tag": "judge",
+ "key": "0d52515b2feaabd8",
+ "ids": [
+  "01M9N4NCGSKY3DMCV9CYGM8XR4"
+ ],
+ "res": {
+  "choices": [
+   {
+    "message": {
+     "role": "assistant",
+     "content": "{\"type\": \"new\", \"matched_id\": null, \"confidence\": 0.0}"
+    }
+   }
+  ],
+  "usage": {
+   "prompt_tokens": 658,
+   "completion_tokens": 13,
+   "total_tokens": 672
+  }
+ },
+ "chars": 3012
+}

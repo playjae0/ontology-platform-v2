@@ -1,0 +1,21 @@
+{
+ "tag": "sheet_role",
+ "key": "91c7e70b4f189f82",
+ "ids": [],
+ "res": {
+  "choices": [
+   {
+    "message": {
+     "role": "assistant",
+     "content": "{\"role\": \"read\", \"reason\": \"\"}"
+    }
+   }
+  ],
+  "usage": {
+   "prompt_tokens": 715,
+   "completion_tokens": 7,
+   "total_tokens": 722
+  }
+ },
+ "chars": 3159
+}

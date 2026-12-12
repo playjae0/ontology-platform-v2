@@ -1,0 +1,21 @@
+{
+ "tag": "?",
+ "key": "9b6776b4a92cd471",
+ "ids": [],
+ "res": {
+  "choices": [
+   {
+    "message": {
+     "role": "assistant",
+     "content": ""
+    }
+   }
+  ],
+  "usage": {
+   "prompt_tokens": 124788,
+   "completion_tokens": 0,
+   "total_tokens": 124788
+  }
+ },
+ "chars": 499168
+}

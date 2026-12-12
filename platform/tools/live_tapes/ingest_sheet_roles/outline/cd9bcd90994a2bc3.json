@@ -1,0 +1,21 @@
+{
+ "tag": "outline",
+ "key": "cd9bcd90994a2bc3",
+ "ids": [],
+ "res": {
+  "choices": [
+   {
+    "message": {
+     "role": "assistant",
+     "content": "{\"headings\": []}"
+    }
+   }
+  ],
+  "usage": {
+   "prompt_tokens": 954,
+   "completion_tokens": 4,
+   "total_tokens": 958
+  }
+ },
+ "chars": 4325
+}

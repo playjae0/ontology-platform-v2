@@ -1,0 +1,21 @@
+{
+ "tag": "interview",
+ "key": "28f1e1735b3644ed",
+ "ids": [],
+ "res": {
+  "choices": [
+   {
+    "message": {
+     "role": "assistant",
+     "content": "{\"progress\": {\"columns\": 0, \"decided\": 0, \"undecided\": 0, \"by_role\": \"\"}, \"understanding\": \"\", \"reading\": [], \"columns\": [], \"checks\": [], \"questions\": [], \"match\": [], \"told\": []}"
+    }
+   }
+  ],
+  "usage": {
+   "prompt_tokens": 10607,
+   "completion_tokens": 45,
+   "total_tokens": 10652
+  }
+ },
+ "chars": 44716
+}

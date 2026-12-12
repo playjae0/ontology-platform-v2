@@ -1,0 +1,21 @@
+{
+ "tag": "gate_judge",
+ "key": "8e575444214698ba",
+ "ids": [],
+ "res": {
+  "choices": [
+   {
+    "message": {
+     "role": "assistant",
+     "content": "{\"type\": \"new\", \"matched_id\": null, \"confidence\": 0.0}"
+    }
+   }
+  ],
+  "usage": {
+   "prompt_tokens": 822,
+   "completion_tokens": 13,
+   "total_tokens": 836
+  }
+ },
+ "chars": 3952
+}

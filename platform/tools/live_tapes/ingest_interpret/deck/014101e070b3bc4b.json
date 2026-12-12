@@ -1,0 +1,21 @@
+{
+ "tag": "deck",
+ "key": "014101e070b3bc4b",
+ "ids": [],
+ "res": {
+  "choices": [
+   {
+    "message": {
+     "role": "assistant",
+     "content": "{\"slides\": [], \"overview\": \"\"}"
+    }
+   }
+  ],
+  "usage": {
+   "prompt_tokens": 1006,
+   "completion_tokens": 7,
+   "total_tokens": 1013
+  }
+ },
+ "chars": 4768
+}

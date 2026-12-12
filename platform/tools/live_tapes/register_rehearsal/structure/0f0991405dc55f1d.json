@@ -1,0 +1,21 @@
+{
+ "tag": "structure",
+ "key": "0f0991405dc55f1d",
+ "ids": [],
+ "res": {
+  "choices": [
+   {
+    "message": {
+     "role": "assistant",
+     "content": "{\"head\": {\"row\": 0, \"why\": \"\"}, \"ignore\": [], \"headings\": [], \"hint_status\": [], \"unsure\": []}"
+    }
+   }
+  ],
+  "usage": {
+   "prompt_tokens": 867,
+   "completion_tokens": 23,
+   "total_tokens": 891
+  }
+ },
+ "chars": 4981
+}
