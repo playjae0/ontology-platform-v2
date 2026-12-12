@@ -14,7 +14,7 @@ LLM에 무엇을 보내고 무엇을 받는지, mock에서는 무엇이 대신 �
 | 지시문 파일 (`prompts/*.md`) | **20** | 모두 코드에서 쓰임 · 없는 파일 0 |
 | 실호출 자리 | chat 16 · ask 4 · embed 1 · 넘겨 부름 1 | `platform/docs/llm_points.json` |
 | 판단 자리 (`cli/_io.py SITES`) | **33** | 준비 1 · 등록 11 · 인입 19 · 정리 2 |
-| mock에서 실제로 도는 LLM 줄 | **11 / 21** | 시험 시나리오 20개 + 작업대 시나리오 4개를 LLM 관측으로 돌려 셈(`llm_reach.json`) |
+| mock에서 실제로 도는 LLM 줄 | **11 / 21** | io 시나리오 20개를 LLM 관측으로 돌려 셈(`llm_reach.json`) · 작업대 동치 시나리오 4개도 이 11 안에서만 돎 |
 | mock에서 한 번도 안 도는 LLM 줄 | **10 / 21** | gate_say · alias_review · embed · image_summary · coord_tag · sheet_role · struct_map · reinforce · link · answer |
 
 **이전 보고와 다른 점.** 지난 대화에서 「LLM 지점 16」이라고 한 것은 `point=` 문자열만 센 수였다.
