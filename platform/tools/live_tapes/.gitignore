@@ -1,0 +1,2 @@
+# 루트 .gitignore의 extract/(원본 산출 폴더)가 테이프의 extract 태그 폴더까지 막는다 — 여기서는 다시 넣는다
+!extract/

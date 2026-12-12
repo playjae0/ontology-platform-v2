@@ -198,7 +198,7 @@ def miss_detail(tape, row, payload, roots):
     """재생 누락 — 같은 태그 녹화 중 조각이 가장 많이 같은 것과 비교해, 다른 조각 이름과 이번 값의 앞부분."""
     d = tape / re.sub(r"[^A-Za-z0-9_]", "Q", row["tag"]) if tape else None
     if not d or not d.is_dir():
-        return None
+        return {"nearest": "(이 태그 녹화 폴더 없음)", "differ": []}
     now = key_parts(payload, roots)
     best = None
     for f in sorted(d.glob("*.json")):
@@ -207,7 +207,7 @@ def miss_detail(tape, row, payload, roots):
         if best is None or len(diff) < len(best[1]):
             best = (f.stem, diff)
     if best is None:
-        return None
+        return {"nearest": "(이 태그 녹화 없음)", "differ": []}
     return {"nearest": best[0], "differ": [{"part": k, "now": now.get(k, "<없음>")[:300]} for k in best[1][:6]]}
 
 
