@@ -2,10 +2,10 @@
  "tag": "judge",
  "key": "4c316ce7efa72b68",
  "ids": [
-  "01M9N53RFNQBED6KJS6NES5419",
-  "01M9N53RFRAF1PXEBF5ADYAHAN",
-  "01M9N53RFZFY6384C49QXAZ6GP",
-  "01M9N53RG3D2W4AZK2MFFV1WHW"
+  "01M9N5SAG7VC36ZG5GMX6Y617K",
+  "01M9N5SAGAGRW1NQF0E2HS1G0Z",
+  "01M9N5SAGE2315TW647VYTN6F9",
+  "01M9N5SAGGYFF728WVWXP5K76K"
  ],
  "res": {
   "choices": [
@@ -22,5 +22,14 @@
    "total_tokens": 823
   }
  },
- "chars": 3617
+ "chars": 3617,
+ "parts": {
+  "m0": "8a4393e5d5",
+  "m1.mention": "896e166ae6",
+  "m1.category": "c3935bb69c",
+  "m1.definition": "22c87550b7",
+  "m1.candidates": "384ac5079b",
+  "m1.path": "25a5d4a496",
+  "response_format": "24cdaf3b8a"
+ }
 }

@@ -17,5 +17,9 @@
    "total_tokens": 327
   }
  },
- "chars": 1323
+ "chars": 1323,
+ "parts": {
+  "m0": "529f1107de",
+  "m1": "8ce24a8c9b"
+ }
 }

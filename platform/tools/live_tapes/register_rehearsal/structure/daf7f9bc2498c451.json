@@ -17,5 +17,16 @@
    "total_tokens": 903
   }
  },
- "chars": 5031
+ "chars": 5031,
+ "parts": {
+  "m0": "06d7351fe9",
+  "m1.task": "bb4dd8a188",
+  "m1.sheet": "093c5ee9f4",
+  "m1.view": "c1ae1a01cb",
+  "m1.facts": "4f53cda18c",
+  "m1.ref": "4f53cda18c",
+  "m1.hints": "4f53cda18c",
+  "m1.retry": "c638fe290e",
+  "response_format": "ce0a6ec853"
+ }
 }

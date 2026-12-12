@@ -2,7 +2,7 @@
  "tag": "judge",
  "key": "81fae8e2140d6986",
  "ids": [
-  "01M9N4NCM5PWCPWNFE227S5VEN"
+  "01M9N5SPGSJYT5CDS6PTW32ZQF"
  ],
  "res": {
   "choices": [
@@ -19,5 +19,14 @@
    "total_tokens": 617
   }
  },
- "chars": 2795
+ "chars": 2795,
+ "parts": {
+  "m0": "8a4393e5d5",
+  "m1.mention": "a7ee339385",
+  "m1.category": "062cc0f1af",
+  "m1.definition": "83ea101598",
+  "m1.candidates": "a589e692f4",
+  "m1.path": "441bbf795c",
+  "response_format": "24cdaf3b8a"
+ }
 }

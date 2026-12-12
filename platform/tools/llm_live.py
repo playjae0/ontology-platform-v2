@@ -166,13 +166,58 @@ def _ids(s):
     return seen
 
 
+def key_parts(payload, roots=()):
+    """녹화 키를 이루는 조각별 정규형 — 메시지마다, user 글이 JSON이면 그 키마다. 재생 누락 때 **어느 조각이 달라졌는지** 짚는 데 쓴다."""
+    body = {k: v for k, v in payload.items() if k != "model"}
+    out = {}
+    for k, v in body.items():
+        if k != "messages":
+            out[k] = norm_text(json.dumps(v, ensure_ascii=False, sort_keys=True), roots)
+            continue
+        for i, m in enumerate(v or []):
+            c = m.get("content")
+            if isinstance(c, list):
+                c = "".join(p_.get("text", "") if isinstance(p_, dict) and p_.get("type") == "text" else "<IMG>" for p_ in c)
+            try:
+                obj = json.loads(c) if isinstance(c, str) else None
+            except ValueError:
+                obj = None
+            if isinstance(obj, dict):
+                for kk, vv in obj.items():
+                    out[f"m{i}.{kk}"] = norm_text(json.dumps(vv, ensure_ascii=False, sort_keys=True), roots)
+            else:
+                out[f"m{i}"] = norm_text(c if isinstance(c, str) else json.dumps(c, ensure_ascii=False), roots)
+    return out
+
+
+def _h(s):
+    return hashlib.sha256(s.encode("utf-8")).hexdigest()[:10]
+
+
+def miss_detail(tape, row, payload, roots):
+    """재생 누락 — 같은 태그 녹화 중 조각이 가장 많이 같은 것과 비교해, 다른 조각 이름과 이번 값의 앞부분."""
+    d = tape / re.sub(r"[^A-Za-z0-9_]", "Q", row["tag"]) if tape else None
+    if not d or not d.is_dir():
+        return None
+    now = key_parts(payload, roots)
+    best = None
+    for f in sorted(d.glob("*.json")):
+        parts = json.loads(f.read_text(encoding="utf-8")).get("parts") or {}
+        diff = sorted(k for k in set(now) | set(parts) if _h(now.get(k, "")) != parts.get(k))
+        if best is None or len(diff) < len(best[1]):
+            best = (f.stem, diff)
+    if best is None:
+        return None
+    return {"nearest": best[0], "differ": [{"part": k, "now": now.get(k, "<없음>")[:300]} for k in best[1][:6]]}
+
+
 def tape_put(tape, row, payload, res, roots):
     """녹화 한 줄 — `<tape>/<태그>/<키>.json` = {요청 정규형 요약 · 요청 속 id 순서 · 응답 원문}."""
     body = json.dumps({k: v for k, v in payload.items() if k != "model"}, ensure_ascii=False, sort_keys=True)
     d = tape / re.sub(r"[^A-Za-z0-9_]", "Q", row["tag"])
     d.mkdir(parents=True, exist_ok=True)
     rec = {"tag": row["tag"], "key": row["key"], "ids": _ids(body), "res": res,
-           "chars": len(body)}
+           "chars": len(body), "parts": {k: _h(v) for k, v in key_parts(payload, roots).items()}}
     (d / f"{row['key']}.json").write_text(json.dumps(rec, ensure_ascii=False, indent=1), encoding="utf-8")
 
 
@@ -282,7 +327,7 @@ def install(lazy=False, gw=None):
                     write(row)
                     return got["res"]
                 if (Path(tape) / "embed").is_dir():                  # 임베딩을 녹화한 테이프에서 빠진 요청 — 조용히 대체하지 않고 멈춘다
-                    row.update(answered="replay-miss")
+                    row.update(answered="replay-miss", miss=miss_detail(tape, row, payload, roots))
                     write(row)
                     raise gw.GatewayError(f"녹화에 없는 임베딩 요청 — 키 {row['key']}(입력이 녹화 때와 다르다)") \
                         if hasattr(gw, "GatewayError") else RuntimeError(f"녹화에 없는 임베딩 요청 — 키 {row['key']}")
@@ -312,7 +357,7 @@ def install(lazy=False, gw=None):
         elif mode == "replay":
             got = tape_get(tape, row, payload, roots)
             if got is None:
-                row.update(answered="replay-miss")
+                row.update(answered="replay-miss", miss=miss_detail(tape, row, payload, roots))
                 write(row)
                 raise gw.GatewayError(f"녹화에 없는 요청 — 키 {row['key']} · 태그 {tag}(입력이 녹화 때와 다르다)") \
                     if hasattr(gw, "GatewayError") else RuntimeError(f"녹화에 없는 요청 — 키 {row['key']}")
@@ -838,6 +883,12 @@ def replaycheck_main(a):
         bad += not ok
         print(f"{'PASS' if ok else 'FAIL'} {name:22} 재생 {hit} · 누락 {len(miss)} {sorted(set(miss))} · rc {b['rc']}/{r['rc']} · "
               f"임베딩 해시 대체 {hashed} · 그래프 같음 {d['graphs_same']} · 다른 파일 {len(d['differ'])} · 한쪽만 {len(d['only_a'])}/{len(d['only_b'])}")
+        for x in reqs:
+            if x.get("answered") == "replay-miss" and x.get("miss"):
+                m = x["miss"]
+                print(f"     누락 {x['tag']} 키 {x.get('key')} · 가장 가까운 녹화 {m['nearest']} · 다른 조각:")
+                for dd in m["differ"]:
+                    print(f"       - {dd['part']}: {dd['now']!r}")
         if ok and not a.keep:
             shutil.rmtree(out, ignore_errors=True)
     return 1 if bad else 0

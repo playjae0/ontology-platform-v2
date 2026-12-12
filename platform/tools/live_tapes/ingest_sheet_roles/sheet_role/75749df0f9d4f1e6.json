@@ -17,5 +17,11 @@
    "total_tokens": 696
   }
  },
- "chars": 3055
+ "chars": 3055,
+ "parts": {
+  "m0": "7d2f576093",
+  "m1.sheet": "a9f3c7342c",
+  "m1.head_rows": "02bd5f6d15",
+  "response_format": "55e499921a"
+ }
 }

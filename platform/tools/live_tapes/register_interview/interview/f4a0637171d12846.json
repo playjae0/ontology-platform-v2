@@ -17,5 +17,11 @@
    "total_tokens": 10509
   }
  },
- "chars": 44143
+ "chars": 44143,
+ "parts": {
+  "m0": "92484bb24c",
+  "m1.입력_패키지": "be2730b396",
+  "m1.지난_문답": "4f53cda18c",
+  "response_format": "465a95219a"
+ }
 }

@@ -17,5 +17,12 @@
    "total_tokens": 19048
   }
  },
- "chars": 72030
+ "chars": 72030,
+ "parts": {
+  "m0": "b25bd1b410",
+  "m1._읽는 법": "56bfb3b0ed",
+  "m1.human": "dd313d9ced",
+  "m1.system": "ddc4e8af84",
+  "response_format": "8a7deb8595"
+ }
 }
