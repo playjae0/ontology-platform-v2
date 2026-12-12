@@ -81,6 +81,9 @@ FLOWS = [
     {"id": "mix", "func": "인입", "label": "MIX01 — 시트 역할(여러 시트 문서)", "doc": RAW + "MIX01.xlsx",
      "steps": _auto(_gen("brfq", "process", RAW + "RFQ01.xlsx"), _confirm("brfq")) + _ask(_ing(RAW + "MIX01.xlsx", dt="brfq")),
      "sites": ["ingest.sheet_roles"]},
+    {"id": "mix_step", "func": "인입", "label": "MIX01 --step — 시트 구조 · 목차 노드화(실호출 경로에서만 묻는다 · 탐침 모드로 띄울 때)", "doc": RAW + "MIX01.xlsx",
+     "steps": _auto(_gen("brfq", "process", RAW + "RFQ01.xlsx"), _confirm("brfq")) + _ask(_ing(RAW + "MIX01.xlsx", "--step", dt="brfq")),
+     "sites": ["ingest.sheet_roles", "ingest.structure.sheet", "ingest.go.step", "ingest.go.outline_nodes", "ingest.go.write_result"]},
     {"id": "rfq", "func": "인입", "label": "RFQ01 — 산문 엑셀 인입 · 사람 후보", "doc": RAW + "RFQ01.xlsx",
      "steps": _auto(_gen("brfq", "process", RAW + "RFQ01.xlsx"), _review("brfq"), _confirm("brfq"))
      + _ask(_ing(RAW + "RFQ01.xlsx", "--step", dt="brfq")),

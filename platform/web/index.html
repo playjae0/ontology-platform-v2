@@ -78,6 +78,7 @@ table.g{border-collapse:separate;border-spacing:0;font-size:12.5px;min-width:100
 .hint{font-size:13px;color:var(--sub);margin:4px 0 10px}
 .err{color:var(--undec);font-size:13px;margin-top:6px}
 .mock{position:fixed;right:10px;bottom:10px;font-size:11px;padding:3px 8px;border-radius:6px;background:var(--undec);color:#fff;opacity:.85}
+.mock.probe{background:#7a4dbf}
 .row{display:flex;gap:6px;margin-top:6px}
 button.mini{min-height:28px;padding:2px 8px;font-size:12.5px;margin:1px}
 button.mini.on{border-color:var(--acc);color:var(--acc);font-weight:700}
@@ -212,7 +213,7 @@ svg#mg text{font-size:11px;fill:var(--ink)}svg#mg .nd{cursor:pointer}
   </section>
 </main>
 <div id="menu" class="rolemenu" hidden></div>
-<span class="mock">mock 세계</span>
+<span class="mock" id="mode" title="mock 세계 — LLM 대신 미리 넣은 답 · 고정 로직">mock 세계</span>
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
@@ -553,7 +554,11 @@ const LLM_SRC={draft:['mock: 미리 넣은 정답','mock은 이 지시문을 LLM
 const LLM_USE={generate:'어댑터 · 스키마 초안 → 기계 관문 · 열 판정 대장',instruct:'열 판정 대장 · 어댑터 구획(「방금 보낸 지시」 목록의 ✔/✗)',judge:'판정 대장 → 쓰기 전 판정 · 셀 판정 색',
  gate_judge:'골격 칸 처분 카드의 추천',gate_say:'골격 칸 처분(글로 답)',extract:'사람 후보 카드 · 그래프 후보',deck:'덱 구조 카드',outline:'목차 노드 · 파싱 결과',structure:'시트 구조 · 파싱 결과',
  reading:'쪽 판독 · 파싱 결과',interpret:'쪽 해석 카드 · 파싱 결과',embed:'판정 후보 좁히기',alias_review:'동의어 검토 큐'};
-function llmSrc(r){return r.kind==='chat'||(r.kind==='ask'&&!r.mock)?['실호출','']:(LLM_SRC[r.kind]||['mock',''])}
+function llmSrc(r){if(r.kind==='chat'||(r.kind==='ask'&&!r.mock))return probe()?['실호출 경로 · 탐침','원본 실호출 경로가 만든 요청입니다. 가짜 응답기가 보내기 직전에 받아 기록했고, 답은 답 책 · 녹화 테이프에서 왔습니다(실제 LLM 전송 0).']:['실호출',''];return LLM_SRC[r.kind]||['mock','']}
+function liveHtml(steps){const rows=(LLMX?.steps||[]).filter(st=>steps.includes(st.step)).flatMap(st=>st.live||[]);
+ if(!rows.length)return '';
+ return `<p class="small">보내기 직전 요청 ${rows.length}건 — 태그 · 부른 자리 · 녹화 키(이 키가 CLI 경로와 같으면 같은 요청이다).</p>`+rows.map(r=>`<details class="llm"><summary><b>${esc(r.tag||'(태그 없음)')}</b> <span class="tag live">${esc(r.kind)}</span> <span class="small">${esc(cleanPath(r.at||''))} · 키 ${esc(r.key||'')}${r.strict_issues?.length?' · 엄격 규칙 '+esc(r.strict_issues.join(', ')):''}${r.error?' · 오류 '+esc(r.error):''}</span></summary>`+
+  `<div class="llmk">보낸 것(전문${r.n_inputs!=null?` · 입력 ${r.n_inputs}개`:''})</div><pre>${llmShow(r.messages)}</pre><div class="llmk">받은 것(${esc(r.answered||'')})</div><pre>${llmShow(r.answer)}</pre></details>`).join('')}
 function llmShow(v){if(v==null||v==='')return '—';let t=typeof v==='string'?v:JSON.stringify(v,null,1);try{if(typeof v==='string'&&/^[\[{]/.test(v))t=JSON.stringify(JSON.parse(v),null,1)}catch(e){}return esc(cleanPath(t))}
 function llmRows(steps){
  const rows=[],cnt=[];
@@ -583,7 +588,7 @@ function llmHtml(steps){
 function dev(n,extra=[]){
  const ids=n?[{k:'id',label:'자리',html:esc(`${n.stage?.['구간']||''} · ${n.site} · 단계 ${n.stage?.['단계']||''} · 물음 ${n.id}`)}]:[];
  const b=n?(n.block||[]).join('\n'):'';
- const lx=n&&n.step!=null?[{k:'llm',label:'LLM — 보낸 것 · 받은 것 · 시스템이 반영한 것 (이 명령 줄)',html:llmHtml([n.step])}]:[];
+ const lx=n&&n.step!=null?[{k:'llm',label:'LLM — 보낸 것 · 받은 것 · 시스템이 반영한 것 (이 명령 줄)',html:llmHtml([n.step])},...(probe()?[{k:'live',label:'탐침 — 가짜 응답기가 받은 요청 전문 (이 명령 줄)',html:liveHtml([n.step])||'이 명령에서 아직 보낸 요청이 없습니다.'}]:[])]:[];
  const all=[...extra,...ids,...lx,...(b?[{k:'screen',label:'시스템 화면 줄',html:esc(cleanPath(b))}]:[])];
  return `<details class="dev"><summary>상세 보기 (개발용)</summary>${all.map((d,i)=>`<div class="dk" data-k="${esc(d.k)}">${d.no?`<b class="no">${d.no}</b>`:''}<span class="lb">${esc(d.label)}</span>\n${d.html}</div>`).join('')}</details>`;
 }
@@ -612,7 +617,7 @@ function stepSummary(n,m){
   return {kicker:kick,title:'문서를 읽었습니다',lines:[...L,{t:'왼쪽 원본에 공정 띠와 상동(〃)이 풀린 값을 겹쳐 보였습니다.'}],details:D}}
  if(m.step==='판정 예고'){const v=/값 (\d+)건/.exec(det), t=/표기 (\d+)종/.exec(det), d=/사전 히트 (\d+)건/.exec(det), llm=/LLM ≤ (\d+)회/.exec(det);
   add(`값 ${v?v[1]:'?'}개(표기 ${t?t[1]:'?'}가지)를 판정합니다. 사전으로 바로 붙는 값은 ${d?d[1]:'?'}개입니다.`,'판정 예고',det);
-  if(llm)add(`LLM 판정은 많아야 ${llm[1]}번 부릅니다 — 지금은 mock 세계라 실제 호출은 없습니다.`,'공정별 예고 (붙을 자리 · 새 노드 예정)',(m.body||[]).join('\n'));
+  if(llm)add(`LLM 판정은 많아야 ${llm[1]}번 부릅니다 — ${probe()?'실호출 경로지만 탐침이라 요청은 가짜 응답기가 받습니다(실제 전송 0).':'지금은 mock 세계라 실제 호출은 없습니다.'}`,'공정별 예고 (붙을 자리 · 새 노드 예정)',(m.body||[]).join('\n'));
   return {kicker:kick,title:'판정을 시작할까요?',lines:[...L,{t:'비용을 보고 계속하거나 여기서 멈출 수 있습니다(멈추면 아무것도 쓰지 않습니다).'}],details:D}}
  if(m.step==='부착·엣지'){const e=/엣지 \+(\d+)/.exec(det);
   add(`노드 사이 관계(엣지) ${e?e[1]:'?'}개를 붙였습니다.`,'부착 · 엣지',det);
@@ -634,6 +639,26 @@ const SUMMARY={
   return card(n,{kicker:`인입 · 공정 그룹 ${m.n}`,title:`「${m.group}」 그룹 판정이 끝났습니다`,
    lines:[{no:1,k:'g',t:`행 ${m.rows}개의 값 ${s['값']??'?'}개 — 기존 노드에 붙음 ${o['붙음']??0} · 새 노드 ${o['새로']??0}${o['보류']?` · 보류 ${o['보류']}`:''}.`},{t:'멈추면 끝난 그룹은 중간 저장되어 다시 넣을 때 LLM 없이 이어집니다.'}],
    acts:goActs(n),details:[{no:1,k:'g',label:'그룹 수치',html:esc(JSON.stringify({행:m.rows,값:s['값'],호출:s['호출'],골격밖:s['골격밖'],결과:o,누계:m.total},null,1))}]})},
+};
+// 실호출 경로에서만 서는 자리(mock은 구조 블록 · 목차 호출이 0이라 지나친다) — 자리 이름으로 고른다
+const SITE={
+ 'ingest.structure.sheet'(n){
+  const L=n.block||n.screen||[], i=L.findIndex(x=>/── 구조 확인 — 시트/.test(x)), body=i<0?L:L.slice(i);
+  const h=/구조 확인 — 시트 '([^']+)' · (.+?) · 제목 (\d+) · 청크 (\d+) · 힌트 (\d+)/.exec(body[0]||'');
+  const marks=body.filter(x=>/^\s*표시 —|경계 없음/.test(x)).map(x=>x.trim()), toc=body.slice(1).filter(x=>!/^\s*표시 —|경계 없음/.test(x)).map(x=>x.replace(/^ {3}/,''));
+  const lines=[{no:1,k:'t',t:h?`시트 「${h[1]}」의 구조를 제목 ${h[3]}개 · 청크 ${h[4]}개로 나눴습니다(${h[2].includes('LLM 호출')?'LLM이 판단':h[2]}).`:'이 시트의 구조(제목 · 청크 경계)를 판단했습니다.'}];
+  if(marks.length)lines.push({no:2,k:'m',t:`확인할 표시 ${marks.length}건 — ${marks.map(x=>x.replace(/^표시 — /,'')).join(' · ')}.`});
+  lines.push({t:'맞으면 확정합니다. 고칠 말을 적으면 이 시트만 다시 판단하고, 「R3 머리」 같은 명령은 바로 걸립니다.'});
+  return card(n,{kicker:'인입 · 시트 구조(실호출 경로)',title:h?`시트 「${h[1]}」 구조를 확정할까요?`:'시트 구조를 확정할까요?',lines,
+   body:`<div class="told">${esc(toc.join('\n'))}</div>`,acts:`<div class="acts">${BTN('continue','이 시트 확정','go')}${BTN('stop','멈춤')}</div>`+say(n,'예: R3 머리 · R1~R2 무시 · 제목은 굵은 줄만'),
+   details:[{no:1,k:'t',label:'구조 확인 줄(시스템 화면)',html:esc(cleanPath(body.join('\n')))},...(marks.length?[{no:2,k:'m',label:'표시 · 경계',html:esc(marks.join('\n'))}]:[]),...(n.hint?[{k:'hint',label:'답하는 법(시스템 도움말)',html:esc(n.hint.trim())}]:[])]})},
+ 'ingest.go.outline_nodes'(n){
+  const t=(n.block||n.screen||[]).find(x=>/목차 노드화 예고/.test(x))||'', m=/제목 ([\d,]+)\(골격 이름 ([\d,]+)[^)]*\) → LLM ≤ ([\d,]+)회/.exec(t), again=/다시 묻는다 — (.+)$/.exec(t);
+  return card(n,{kicker:'인입 · 목차 노드화(실호출 경로)',title:'목차를 노드로 만들까요?',
+   lines:[{no:1,k:'o',t:m?`목차 제목 ${m[1]}개를 대상 · 주제 · 버림으로 가릅니다. 골격 이름과 같은 제목 ${m[2]}개는 묻지 않습니다.`:'목차 제목을 대상 · 주제 · 버림으로 가릅니다.'},
+    {no:2,k:'o',t:`LLM을 많아야 ${m?m[3]:'?'}번 부릅니다(목차와 항목 아래 청크 수만 보내고 본문은 보내지 않습니다)${probe()?' — 탐침이라 요청은 가짜 응답기가 받습니다':''}.`},
+    ...(again?[{t:`다시 묻는 까닭: ${again[1]}`}]:[]),{t:'멈추면 LLM 0 · 그래프 쓰기 0으로 여기서 끝납니다.'}],
+   acts:goActs(n),details:[{no:1,k:'o',label:'목차 노드화 예고 줄',html:esc(cleanPath(t.trim()))}]})},
 };
 // 골격 칸 처분(ingest.gate_table) — 원본 행 빨강 + 오른쪽 나무 클릭 = 같은 것으로 · + 아래에 새로
 function judgeRow(n){
@@ -828,6 +853,7 @@ function renderJudge(){
   if(m?.row)h=judgeRow(n); else if(m?.tally!==undefined&&m?.rows)h=judgeSummary(n);
   else if(m&&SUMMARY[m.kind])h=SUMMARY[m.kind](n,m);
   else if(m&&CARD[m.kind])h=`<div class="need now">${CARD[m.kind](n,m)}${tail(n)}</div>`;
+  else if(SITE[n.site])h=SITE[n.site](n);
   else h=judgeFallback(n);
   if(SEL&&CELLS?.cells?.[SEL])h+=cellPane();
  } else if(!ST.running&&regOn()){h=regPane()+(err?`<p class="err">${esc(err)}</p>`:'')}
@@ -899,7 +925,11 @@ function renderSkel(){
   <p class="hint">골격 칸 처분 · 문서 좌표 물음이 뜨면 고를 수 있는 골격 노드가 여기 나무로 뜬다.</p>${f.sites?`<p class="small">이 흐름의 판단 자리 — ${esc(f.sites.join(' · '))}</p>`:''}`;
 }
 
-function render(){const mn=$('menu');if(mn)mn.hidden=true;renderHead();renderGuide();renderLeft();renderJudge();renderSkel()}
+const probe=()=>ST?.mode==='probe';
+function renderMode(){const b=$('mode');if(!b)return;const on=probe();b.classList.toggle('probe',on);
+ b.textContent=on?'실호출 경로 · 탐침(전송 0)':'mock 세계';
+ b.title=on?'USE_MOCK=0 — 원본 CLI의 실호출 경로를 그대로 돈다. 보내기 직전 요청은 가짜 응답기가 받아 기록하고 답 책 · 녹화 테이프로 답한다(실제 LLM 전송 0건)'+(ST.notes?.length?'\n'+ST.notes.join('\n'):''):'mock 세계 — LLM 대신 미리 넣은 답 · 고정 로직'}
+function render(){const mn=$('menu');if(mn)mn.hidden=true;renderMode();renderHead();renderGuide();renderLeft();renderJudge();renderSkel()}
 $('reset').onclick=async()=>{err='';await api('/api/reset',{})};
 $('home').onclick=()=>{home=!home;render()};
 (async()=>{FLOWS=(await api('/api/flows')).flows;render();poll()})();

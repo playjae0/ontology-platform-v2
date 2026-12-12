@@ -1,0 +1,51 @@
+{
+ "what": "MIX01 여러 시트 인입 — 실호출 경로 · 시트 역할(sheet_role) · 목차(outline) · 추출(extract) — 준비 줄(RFQ01 생성 — 기본 답이면 고정 어댑터라 생성 호출 없음 · 확정)",
+ "flow": "mix",
+ "probe": true,
+ "stages": [
+  {
+   "name": "준비+인입",
+   "screen": {
+    "start": true
+   },
+   "cli": [
+    {
+     "argv": [
+      "register",
+      "generate",
+      "brfq",
+      "process",
+      "tests/fixtures/raw/RFQ01.xlsx",
+      "--allow-mock"
+     ],
+     "auto": true
+    },
+    {
+     "argv": [
+      "register",
+      "confirm",
+      "brfq",
+      "--by",
+      "작업대",
+      "--allow-mock"
+     ],
+     "auto": true
+    },
+    {
+     "argv": [
+      "ingest-file",
+      "tests/fixtures/raw/MIX01.xlsx",
+      "--doc-type",
+      "brfq",
+      "--allow-mock"
+     ]
+    }
+   ],
+   "expect_tags": [
+    "sheet_role",
+    "outline",
+    "extract"
+   ]
+  }
+ ]
+}

@@ -87,13 +87,14 @@ IPQC01은 33행이 모두 골격에 맞아 처분 카드가 뜨지 않으므로 
 | pfmea | PFMEA01.xlsx | 단계 · 골격 칸 처분 · 보류 노드(모두에?) · 쓰기 전 판정 |
 | coord | 노칭_CP01.xlsx | 문서 좌표 제안 |
 | mix | MIX01.xlsx | 시트 역할 |
+| mix_step | MIX01.xlsx `--step` | 시트 역할 · 시트 구조 · 목차 노드화(뒤 둘은 실호출 경로에서만 선다 — `--probe`로 띄울 때) |
 | rfq | RFQ01.xlsx | 단계 · 사람 후보 · 쓰기 전 판정 |
 | doc01 · doc02 | DOC01/02.docx | 단계 · 추출 예고(doc02) · 사람 후보 · 쓰기 전 판정 |
 | ppt | PPT_basic.pptx | 단계 · 사람 후보 · 쓰기 전 판정 |
 | deck · interpret | 시험 덱(pptx, `tests/fixtures/make_ppt`) | 덱 구조 고치기 · 추출 예고 · 쪽 해석 확인 |
 | toc · toc_cap | TOC01.xlsx | 렌즈 예고 · 렌즈 호출 상한 |
 
-mock으로 닿지 않는 인입 자리 넷(구조 시트 · 구조 펼침 · 읽기 확인 · 개요 노드)은 카드만 있고 흐름이 없다.
+mock으로 닿지 않는 인입 자리 넷(구조 시트 · 구조 펼침 · 읽기 확인 · 개요 노드) 가운데 **구조 시트 · 개요 노드**는 실호출 탐침(아래)으로 `mix_step` 흐름에서 서고 자리 전용 카드가 있다. 구조 펼침(구조 시트에서 명령을 친 뒤)과 읽기 확인(쪽 캡처 — PyMuPDF 필요)은 아직 흐름이 없다.
 
 ### 흐름 — 등록
 
@@ -149,6 +150,22 @@ API(화면이 쓰는 것): `GET /api/flows` · `POST /api/flow {"id"}` · `GET /
 `python platform/tools/path_compare.py` — **화면 경로와 CLI 경로가 단계마다 같은지**(같은 시나리오를 작업대 서버 API로 한 번, `run.py --io json`으로
 한 번 돌려 단계마다 열 판정 · 등록 대장 · 스키마 · 인입 기록 · 판정표 · 층 그래프 정규형을 대조). 시나리오는 `platform/tools/path_scenarios/`
 (IPQC01 생성 → 지시 → 확정 → 인입 · CP01 인입 · 덱 · 쪽 해석). CI: `.github/workflows/platform_checks.yml`.
+
+### 실호출 탐침 — 화면을 원본 실호출 경로로 띄우기(전송 0)
+
+`python platform/backend/system_server.py --probe [--book <답 책.json>] [--tape <테이프 폴더>]`
+
+- 화면 서버가 `USE_MOCK=0`으로 원본 CLI의 **실호출 경로**를 그대로 돈다. 실호출은 모두 `core/llm/gateway._post`로 모이므로
+  `platform/tools/live_site/sitecustomize.py`가 그 한 곳을 가짜 응답기(`http://llm-live-probe.invalid/v1` — 이름이 풀리지 않음)로 바꾼다.
+  **실제 LLM 전송 0건.** 답은 답 책(기본 `platform/tools/live_books/mock_equiv.json` — mock과 같은 뜻의 답) 또는 녹화 테이프(`--tape`)에서 온다.
+- 세계 준비: 층 자산 복사 → `init --fresh --all --yes` → `bootstrap` → 내장 doc_type 대신 `cp_live` · `pfmea_live` 등록·확정
+  (실호출 모드는 내장 이름 등록을 거부한다 — 원본 안건). 명령에서 `--allow-mock`을 떼고, PyMuPDF가 없으면 pptx · pdf 인입에 `--no-capture`를 붙인다(화면 줄에 남김).
+- 명령 줄마다 보내기 직전 요청 전문이 작업 자리 `live/step<N>/requests.jsonl`에 남고 `GET /api/llm`의 `live`로 읽힌다.
+  화면 오른쪽 아래 배지가 「실호출 경로 · 탐침(전송 0)」으로 바뀌고, 「상세 보기 → 탐침 — 가짜 응답기가 받은 요청 전문」에 태그 · 부른 자리 · 녹화 키 · 전문이 보인다.
+
+`python platform/tools/path_compare.py`는 `"probe": true` 시나리오(`path_scenarios/probe_*.json`)에서 화면 경로와 CLI 경로를 **둘 다 탐침으로** 돌려
+단계마다 rc · 물은 자리 · 산출물에 더해 **보내기 직전 요청**을 태그마다 순서대로 대조한다(녹화 키 = 모델 이름 뺀 요청 전문의 해시 ·
+시각 · ULID · 임시 경로만 지움 + 부른 자리). `expect_tags`는 그 단계에서 불려야 할 태그, `expect_sites`는 화면에 서야 할 판단 자리다.
 
 ### LLM 지점
 

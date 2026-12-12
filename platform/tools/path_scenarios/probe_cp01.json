@@ -1,0 +1,13 @@
+{
+ "what": "CP01 관리계획서 인입 한 걸음씩 — 실호출 경로(가짜 응답기 · 실제 전송 0건) · 판정(judge) · 골격 칸 처분 추천(gate_judge) · 임베딩",
+ "flow": "wb_ing",
+ "probe": true,
+ "stages": [
+  {
+   "name": "인입",
+   "screen": {"start": true},
+   "cli": ["ingest-file", "tests/fixtures/raw/CP01.xlsx", "--allow-mock", "--step"],
+   "expect_tags": ["judge", "gate_judge"]
+  }
+ ]
+}

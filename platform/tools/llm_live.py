@@ -247,7 +247,8 @@ def install(lazy=False, gw=None):
     bad = dict(x.split(":", 1) for x in filter(None, os.environ.get("ONTO_LIVE_BAD", "").split(",")))
     book = json.loads(Path(os.environ["ONTO_LIVE_BOOK"]).read_text(encoding="utf-8")) if os.environ.get("ONTO_LIVE_BOOK") else []
     roots = tuple(filter(None, os.environ.get("ONTO_LIVE_ROOTS", "").split(os.pathsep))) + (str(ROOT),)
-    skip = {str(HERE), gw.__file__}
+    # 부른 자리(`at`)를 셀 때 건너뛸 파일 — 이 파일 · 게이트웨이 · 작업대의 LLM 관측(llm_tap — 화면 경로에서 chat을 한 겹 더 감싼다)
+    skip = {str(HERE), gw.__file__, str(ROOT / "platform" / "backend" / "llm_tap.py")}
     chat0, post0 = gw.chat, gw._post
     tape = Path(os.environ["ONTO_LIVE_TAPE"]) if os.environ.get("ONTO_LIVE_TAPE") else None
     # 녹화(record)의 진짜 호출 수 상한 — 태그마다 cap건만 진짜로 보내고 나머지는 답 책 답(테이프에도 남김 · 재생이 같게)

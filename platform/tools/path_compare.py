@@ -18,6 +18,14 @@
 그리고 화면 경로에서만: 그 단계에 LLM 지점 기록(tap)이 시나리오가 기대한 대로 남았는가(`expect_llm`).
 
 다르면 rc 1. 같으면 rc 0. 화면이 시스템을 다르게 부르거나(명령 · 지시 글 · 답), tap이 동작을 바꾸면 여기서 걸린다.
+
+**실호출 탐침 시나리오**(`"probe": true`): 두 길 모두 원본 실호출 경로(`USE_MOCK=0`)로 돈다 — 서버는 `--probe`, CLI 세계는
+`World(..., probe=…)`. 게이트웨이 HTTP 한 자리(`gateway._post`)만 가짜 응답기(`llm_live.py` · 실제 전송 0건)가 받고, 보내기 직전
+요청을 남긴다. 위의 대조에 더해 **LLM 입력 동치**를 잰다: 단계마다 두 길이 보낸 요청(지시문 · 메시지 전문 · 구조화 출력 스키마 ·
+온도 · 임베딩 입력)이 태그별로 같은가. 비교는 녹화 키(`llm_live.rec_key` — 모델 이름을 뺀 요청 정규형 · 그 세계의 작업 자리 ·
+시각 · ULID만 지움)로 하고, 다르면 첫 어긋난 메시지 글을 보인다. `expect_tags`의 태그가 그 단계에서 불리지 않으면 실패다.
+`expect_sites`의 판단 자리가 그 단계 화면 경로에 서지 않아도 실패다(실호출 경로에서만 서는 자리를 화면이 받는지).
+끝에 합격 9줄(11 보고) 태그별 동치 요약을 낸다.
 """
 from __future__ import annotations
 
@@ -40,6 +48,8 @@ import views  # noqa: E402 — 층 그래프 읽기(GraphStore.for_layer 한 입
 import system_server  # noqa: E402 — 세계 준비(fixture 사본 · init · bootstrap · pre)를 화면과 같은 코드로
 
 SCEN = Path(__file__).resolve().parent / "path_scenarios"
+#: 11 보고 합격 9줄의 태그 — 실호출 탐침 요약 표의 줄
+PASS9 = ("interview", "generate", "coord_tag", "sheet_role", "deck", "outline", "extract", "judge", "gate_judge")
 # 두 길 모두 .pyc를 쓰지 않는다 — 등록 관문은 어댑터 파일을 같은 초 안에 같은 길이로 다시 쓰고(판 번호 "1.1" → "1.2")
 # 곧바로 다시 읽는다. 파이썬 바이트코드 캐시는 (초 단위 수정 시각, 크기)로 낡음을 가리므로 그때 옛 판을 읽을 수 있다
 # (실측: 8번 중 1번 view.json adapter_version 1.2 ≠ 1.1). 길 차이가 아닌 시각 우연이라 두 길에 똑같이 끈다(서버 · 자식이 물려받는다).
@@ -130,21 +140,46 @@ def cli_run(argv, stage, env):
     return {"rc": rc if rc is not None else got, "needs": needs}
 
 
+def _probe(sc):
+    """시나리오의 탐침 설정 — 없으면 None(mock)."""
+    if not sc.get("probe"):
+        return None
+    return {"book": str(ROOT / sc["book"]) if sc.get("book") else None, "tape": str(ROOT / sc["tape"]) if sc.get("tape") else None}
+
+
+def read_reqs(dirs):
+    """가짜 응답기 기록(requests.jsonl) — 요청 줄(chat · embed)과 오류 줄만, 폴더 순서 · 기록 순서대로."""
+    rows = []
+    for d in dirs:
+        f = Path(d) / "requests.jsonl"
+        for ln in f.read_text(encoding="utf-8").splitlines() if f.exists() else []:
+            if ln.strip():
+                r = json.loads(ln)
+                if r.get("kind") in ("chat", "embed", "error"):
+                    rows.append(r)
+    return rows
+
+
 def cli_path(sc):
-    w = system_server.World(sc["flow"], BY)
+    w = system_server.World(sc["flow"], BY, _probe(sc))
     out = []
     try:
-        for st in sc["stages"]:
+        for i, st in enumerate(sc["stages"]):
             # 한 단계 = 명령 한 줄, 또는 여러 줄([{"argv", "auto"}] — 흐름의 준비 줄은 auto: 서버처럼 기본 답)
             cmds = st["cli"] if isinstance(st["cli"][0], dict) else [{"argv": st["cli"]}]
-            needs, r = [], {"rc": 0}
-            for c in cmds:
-                r = cli_run(w._argv(c["argv"]), {} if c.get("auto") else st, w.env)
+            needs, r, dirs = [], {"rc": 0}, []
+            for j, c in enumerate(cmds):
+                env = w.env
+                if w.probe is not None:                    # 탐침 — 이 명령의 보내기 직전 요청은 이 명령의 폴더에
+                    d = w.work / "live" / f"cli{i}_{j}"
+                    d.mkdir(parents=True, exist_ok=True)
+                    env, dirs = {**w.env, "ONTO_LIVE_OUT": str(d)}, dirs + [d]
+                r = cli_run(w._argv(c["argv"]), {} if c.get("auto") else st, env)
                 needs += [] if c.get("auto") else r["needs"]
                 if r["rc"] != 0 and not c.get("keep"):
                     break
             r = {"rc": r["rc"], "needs": needs}
-            out.append({**r, "snap": snap(w.home(), w.work), "llm": None})
+            out.append({**r, "snap": snap(w.home(), w.work), "llm": None, "reqs": read_reqs(dirs) if w.probe is not None else None})
             if r["rc"] != 0 and not st.get("may_fail"):
                 break
     finally:
@@ -181,8 +216,10 @@ def _port():
 
 def screen_path(sc):
     port = _port()
+    pr = _probe(sc)
+    extra = [] if pr is None else ["--probe"] + (["--book", pr["book"]] if pr["book"] else []) + (["--tape", pr["tape"]] if pr["tape"] else [])
     srv = subprocess.Popen([sys.executable, str(ROOT / "platform" / "backend" / "system_server.py"), "--port", str(port),
-                            "--flow", sc["flow"], "--by", BY], cwd=str(ROOT), stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+                            "--flow", sc["flow"], "--by", BY, *extra], cwd=str(ROOT), stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     api, out, work = Api(port), [], None
     try:
         t0 = time.time()
@@ -224,7 +261,8 @@ def screen_path(sc):
                     raise RuntimeError(f"단계 {st['name']} 기다림 초과")
             rc = next((x["rc"] for x in s["steps"][step0:] if x["rc"] not in (None, 0)), 0)
             llm = [x for x in api.get("/api/llm")["steps"] if x["step"] >= step0]
-            out.append({"rc": rc, "needs": needs, "snap": snap(s["home"], work), "llm": llm})
+            reqs = read_reqs([work / "live" / f"step{k}" for k in range(step0, len(s["steps"]))]) if pr is not None else None
+            out.append({"rc": rc, "needs": needs, "snap": snap(s["home"], work), "llm": llm, "reqs": reqs})
             if rc != 0 and not st.get("may_fail"):
                 break
     finally:
@@ -234,6 +272,51 @@ def screen_path(sc):
 
 
 # ---------------------------------------------------------------- 대조
+def _req_text(r):
+    """요청 한 건의 비교 글 — 메시지 전문 · 스키마 · 온도(임베딩은 입력 표본)."""
+    return json.dumps({k: r.get(k) for k in ("messages", "schema", "temperature", "n_inputs", "sample")}, ensure_ascii=False, sort_keys=True)
+
+
+def req_compare(a, b, work_a, work_b):
+    """두 길의 요청 목록 → 태그별 `{화면, CLI, 같음, 첫 차이}` · 전체 같음. 같음 = 태그마다 녹화 키의 **차례까지** 같다."""
+    import llm_live
+    tags, out, ok = [], {}, True
+    for r in a + b:
+        t = r.get("tag")
+        if r.get("kind") in ("chat", "embed") and t not in tags:
+            tags.append(t)
+    for t in tags:
+        # 같음 = 녹화 키(요청 정규형) + 부른 자리(원본 코드의 파일:줄 함수)가 차례까지 같다
+        ka = [(r["key"], r.get("at")) for r in a if r.get("tag") == t and r.get("kind") in ("chat", "embed")]
+        kb = [(r["key"], r.get("at")) for r in b if r.get("tag") == t and r.get("kind") in ("chat", "embed")]
+        same = ka == kb
+        first = None
+        if not same:
+            ra = [r for r in a if r.get("tag") == t and r.get("kind") in ("chat", "embed")]
+            rb = [r for r in b if r.get("tag") == t and r.get("kind") in ("chat", "embed")]
+            for i in range(max(len(ra), len(rb))):
+                if i >= len(ra) or i >= len(rb):
+                    first = f"{i + 1}번째 요청이 {'화면' if i >= len(ra) else 'CLI'} 쪽에 없다"
+                    break
+                if ra[i].get("at") != rb[i].get("at"):
+                    first = f"{i + 1}번째 요청을 부른 자리가 다르다 — 화면 {ra[i].get('at')} / CLI {rb[i].get('at')}"
+                    break
+                xa = llm_live.norm_text(_req_text(ra[i]), (str(work_a), str(ROOT)))
+                xb = llm_live.norm_text(_req_text(rb[i]), (str(work_b), str(ROOT)))
+                if xa != xb:
+                    k = next((j for j in range(min(len(xa), len(xb))) if xa[j] != xb[j]), min(len(xa), len(xb)))
+                    first = f"{i + 1}번째 요청 {k}자째부터 — 화면 …{xa[max(0, k - 60):k + 80]}… / CLI …{xb[max(0, k - 60):k + 80]}…"
+                    break
+            if first is None:
+                first = "녹화 키가 다르나 비교 글은 같다(모델 이름 밖의 칸 — 직접 볼 것)"
+        ok = ok and same
+        out[t] = {"screen": len(ka), "cli": len(kb), "same": same, "first": first}
+    errs = [(r.get("tag"), r.get("error")) for r in a if r.get("kind") == "error"], [(r.get("tag"), r.get("error")) for r in b if r.get("kind") == "error"]
+    if [e[0] for e in errs[0]] != [e[0] for e in errs[1]]:
+        ok = False                                         # 요청 뒤 예외가 한 길에만 — 받는 쪽 처리가 갈렸다
+    return out, ok, errs
+
+
 def _llm_keys(llm):
     keys = set()
     for x in llm or []:
@@ -254,8 +337,8 @@ def _llm_line(llm):
     return " · ".join(f"{k} {v}" for k, v in sorted(c.items())) or "없음"
 
 
-def compare(name, sc, scr, cli):
-    lines, ok = [f"■ {name} — {sc.get('what', '')}"], True
+def compare(name, sc, scr, cli, works=(None, None), tagsum=None):
+    lines, ok = [f"■ {name} — {sc.get('what', '')}" + (" [실호출 탐침]" if sc.get("probe") else "")], True
     for i, st in enumerate(sc["stages"]):
         a = scr[i] if i < len(scr) else None
         b = cli[i] if i < len(cli) else None
@@ -273,12 +356,40 @@ def compare(name, sc, scr, cli):
         miss = sorted(want - got)
         good = same_rc and sa == sb and not d and not miss
         ok = ok and good
+        head = len(lines)
         lines.append(f"  [{i + 1}] {st['name']}: {'같음' if good else '다름'} — rc 화면 {a['rc']} / CLI {b['rc']} · "
                      f"물음 {len(sa)} / {len(sb)} · 산출물 {'같음' if not d else '다름(' + ', '.join(kinds) + ')'}")
         lines.append(f"       물은 자리: {' · '.join(s for s, _ in sa) or '없음'}")
         if sa != sb:
             lines.append(f"       CLI 쪽 자리: {' · '.join(s for s, _ in sb) or '없음'}")
         lines.append(f"       LLM 기록(화면 경로): {_llm_line(a['llm'])}" + (f" — 기대했는데 없음 {miss}" if miss else ""))
+        nosite = [x for x in st.get("expect_sites") or [] if x not in {s for s, _ in sa}]
+        if nosite:                               # 이 단계에서 서야 할 판단 자리(실호출 전용 자리 등)가 화면 경로에 서지 않았다
+            good = ok = False
+            lines[head] = lines[head].replace(": 같음 —", ": 다름 —")
+            lines.append(f"       기대한 판단 자리가 서지 않음: {nosite}")
+        if sc.get("probe"):
+            rq, rok, errs = req_compare(a.get("reqs") or [], b.get("reqs") or [], works[0], works[1])
+            want_t = list(st.get("expect_tags") or [])
+            gone = [t for t in want_t if t not in rq or not rq[t]["screen"]]
+            if not rok or gone:
+                good = False
+                ok = False
+                lines[head] = lines[head].replace(": 같음 —", ": 다름 —")
+            lines.append(f"       LLM 입력(보내기 직전 요청 · 화면 / CLI): "
+                         + (" · ".join(f"{t} {v['screen']}/{v['cli']} {'같음' if v['same'] else '다름'}" for t, v in rq.items()) or "없음")
+                         + (f" — 기대한 태그가 불리지 않음 {gone}" if gone else ""))
+            for t, v in rq.items():
+                if not v["same"]:
+                    lines.append(f"         {t}: {v['first']}")
+            if errs[0] or errs[1]:
+                lines.append(f"       요청 뒤 오류(화면 {len(errs[0])} / CLI {len(errs[1])}): {(errs[0] or errs[1])[:2]}")
+            if tagsum is not None:
+                for t, v in rq.items():
+                    s_ = tagsum.setdefault(t, {"n": 0, "same": True, "where": []})
+                    s_["n"] += v["screen"]
+                    s_["same"] = s_["same"] and v["same"]
+                    s_["where"].append(f"{name}/{st['name']}")
         lines += [f"     {x}" for x in d[:12]]
         files = a["snap"].get("files") or {}
         cnt = a["snap"].get("counts") or {}
@@ -301,12 +412,12 @@ def main(argv=None):
     scs = sorted(SCEN.glob("*.json"))
     if a.only:
         scs = [p for p in scs if p.stem in a.only]
-    all_ok = True
+    all_ok, tagsum = True, {}
     for p in scs:
         sc = json.loads(p.read_text(encoding="utf-8"))
         scr, w1 = screen_path(sc)
         cli, w2 = cli_path(sc)
-        lines, ok = compare(p.stem, sc, scr, cli)
+        lines, ok = compare(p.stem, sc, scr, cli, (w1, w2), tagsum)
         print("\n".join(lines), flush=True)
         all_ok = all_ok and ok
         if a.keep:
@@ -315,6 +426,14 @@ def main(argv=None):
             for w in (w1, w2):
                 if w:
                     shutil.rmtree(w, ignore_errors=True)
+    if tagsum:
+        print("\n[실호출 탐침] 합격 9줄 — 화면 경로와 CLI 경로가 보낸 요청(보내기 직전 전문)")
+        for t in PASS9:
+            v = tagsum.get(t)
+            print(f"  {t:11} " + (f"{'같음' if v['same'] else '다름'} · 화면 요청 {v['n']}건 · {', '.join(v['where'])}" if v else "닿지 않음"))
+        rest = sorted(set(tagsum) - set(PASS9))
+        if rest:
+            print("  (그 밖 태그) " + " · ".join(f"{t} {'같음' if tagsum[t]['same'] else '다름'} {tagsum[t]['n']}건" for t in rest))
     print(f"\n[path_compare] {'통과 — 화면 경로와 CLI 경로가 단계마다 같다' if all_ok else '다름 있음'} ({len(scs)} 시나리오)")
     return 0 if all_ok else 1
 
