@@ -1,0 +1,53 @@
+{
+ "what": "인입 — DOC02(docx) 추출 예고 · 사람 후보",
+ "setup": [
+  [
+   "register",
+   "generate",
+   "bdoc2",
+   "process",
+   "tests/fixtures/raw/DOC02.docx",
+   "--allow-mock"
+  ],
+  [
+   "register",
+   "confirm",
+   "bdoc2",
+   "--by",
+   "작업대",
+   "--allow-mock"
+  ]
+ ],
+ "run": [
+  "ingest-file",
+  "tests/fixtures/raw/DOC02.docx",
+  "--doc-type",
+  "bdoc2",
+  "--allow-mock",
+  "--step"
+ ],
+ "say": [
+  "c",
+  "c",
+  "c",
+  "c",
+  "c",
+  "c",
+  "c",
+  "c"
+ ],
+ "pick": [
+  null,
+  null,
+  null,
+  {
+   "verb": "continue"
+  },
+  {
+   "verb": "continue"
+  },
+  null,
+  null,
+  null
+ ]
+}

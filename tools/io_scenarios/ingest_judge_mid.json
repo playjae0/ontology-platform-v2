@@ -1,0 +1,19 @@
+{
+ "what": "인입 — CP01 판정 중간 멈춤(10호출마다)",
+ "setup": [],
+ "run": [
+  "ingest-file",
+  "tests/fixtures/raw/CP01.xlsx",
+  "--allow-mock",
+  "--step-every",
+  "10"
+ ],
+ "say": [
+  "c"
+ ],
+ "pick": [
+  {
+   "verb": "continue"
+  }
+ ]
+}

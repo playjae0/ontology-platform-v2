@@ -1,0 +1,68 @@
+{
+ "what": "인입 — TOC01 렌즈 둘 · 렌즈 호출 상한 1 넘음",
+ "pre": [
+  {
+   "knobs": {
+    "lens_call_cap": 1
+   }
+  }
+ ],
+ "setup": [
+  [
+   "register",
+   "generate",
+   "btoc",
+   "process",
+   "tests/fixtures/raw/TOC01.xlsx",
+   "--allow-mock"
+  ],
+  [
+   "register",
+   "confirm",
+   "btoc",
+   "--by",
+   "작업대",
+   "--allow-mock"
+  ],
+  [
+   "register",
+   "lenses",
+   "btoc",
+   "process,quality"
+  ]
+ ],
+ "run": [
+  "ingest-file",
+  "tests/fixtures/raw/TOC01.xlsx",
+  "--doc-type",
+  "btoc",
+  "--allow-mock",
+  "--step"
+ ],
+ "say": [
+  "c",
+  "c",
+  "c",
+  "c",
+  "y",
+  "c",
+  "c",
+  "c",
+  "c",
+  "c"
+ ],
+ "pick": [
+  null,
+  null,
+  null,
+  null,
+  {
+   "verb": "yes"
+  },
+  null,
+  null,
+  null,
+  null,
+  null
+ ]
+}
