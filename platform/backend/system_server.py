@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
-"""작업대 첫 데모 서버 — 시스템 명령을 자식 프로세스로 `--io json` 실행하고 need · 이벤트를 화면에 중계한다.
+"""작업대 서버 — 흐름(`flows.py` — 인입 · 등록 · 준비 명령 묶음)의 시스템 명령을 자식 프로세스로 `--io json` 실행하고 need · 이벤트를 화면에 중계한다.
 
 사용:
-    python platform/backend/system_server.py [--port 8765] [--by 이름] [--doc tests/fixtures/raw/CP01.xlsx]
+    python platform/backend/system_server.py [--port 8765] [--by 이름] [--flow cp01] [--open]
     → http://127.0.0.1:8765
 
 지키는 것 (SYSTEM_BASE.md · 요청문 P6):
@@ -26,6 +26,9 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import flows  # noqa: E402 — 같은 폴더의 흐름 목록
 
 ROOT = Path(__file__).resolve().parents[2]          # 레포 루트 = 시스템 사본
 WEB = ROOT / "platform" / "web"
@@ -52,24 +55,56 @@ def system(args, env, timeout=300):
 
 
 class World:
-    """mock 세계 하나와 그 위에서 도는 명령 하나 — need · 이벤트 · 화면 줄을 모아 둔다."""
+    """mock 세계 하나와 그 위에서 도는 흐름 하나(명령 줄 여럿) — need · 이벤트 · 화면 줄을 모아 둔다."""
 
-    def __init__(self, doc, by):
-        self.doc, self.by = doc, by
+    def __init__(self, flow, by):
+        self.by, self.flow = by, flows.BY_ID[flow]
         self.lock, self.cond = threading.Lock(), threading.Condition(threading.Lock())
-        self.proc, self.ver = None, 0
+        self.proc, self.ver, self.gen = None, 0, 0
         self.fresh()
 
     # ---------------------------------------------------------------- 세계
-    def fresh(self):
+    def fresh(self, flow=None):
         self.stop()
+        if flow:
+            self.flow = flows.BY_ID[flow]
         self.work = Path(tempfile.mkdtemp(prefix="workbench_"))
         shutil.copytree(ROOT / "tests" / "fixtures", self.work / "fixtures", ignore=shutil.ignore_patterns("__pycache__"))
+        (self.work / "gen").mkdir()
         self.env = mock_env(self.work)
         self.setup = [(a, system(a, self.env)[0]) for a in (["init", "--fresh", "--all"], ["bootstrap"])]
+        self.setup += [(["준비", json.dumps(x, ensure_ascii=False)], self._pre(x)) for x in self.flow.get("pre", [])]
         self.needs, self.events, self.screen, self.answers, self.rejected = [], [], [], {}, {}
         self.rc, self.cmd = None, None
+        self.gen += 1
+        self.steps = [{"cmd": self._argv(s["cmd"]), "ask": s["ask"], "rc": None} for s in self.flow["steps"]]
+        self.at = -1
+        self._grid = None
         self._bump()
+
+    def _argv(self, cmd):
+        return [c.replace("{GEN}", str(self.work / "gen")) for c in cmd]
+
+    def doc(self):
+        return self._argv([self.flow["doc"]])[0]
+
+    def _pre(self, x):
+        """흐름의 준비 한 가지 — 파일 사본 · 시험 덱(레포 `tests/fixtures/make_ppt`) · 손잡이(`knobs.json`) · 돌려주는 것 0/1."""
+        try:
+            if "copy" in x:
+                shutil.copy(ROOT / x["copy"], self.work / "gen" / x["to"])
+            elif "ppt" in x:
+                code = ("import sys;sys.path.insert(0,'tests');from fixtures.make_ppt import build_interpret;"
+                        f"build_interpret(sys.argv[1])")
+                subprocess.run([sys.executable, "-c", code, str(self.work / "gen" / x["ppt"])], cwd=str(ROOT), env=self.env,
+                               check=True, capture_output=True, timeout=120)
+            elif "knobs" in x:
+                home = Path(self.env["ONTO_MOCK_HOME"])
+                home.mkdir(parents=True, exist_ok=True)
+                (home / "knobs.json").write_text(json.dumps(x["knobs"]), encoding="utf-8")
+            return 0
+        except Exception:                                  # noqa: BLE001 — 준비 실패는 화면에 rc 1로
+            return 1
 
     def log(self, **rec):
         """작업 기록(요청문 P6 — 명령 · 문서 · 사람 · need→답 쌍) — 작업 자리의 JSONL 한 줄."""
@@ -82,22 +117,49 @@ class World:
             self.ver += 1
             self.cond.notify_all()
 
-    # ---------------------------------------------------------------- 명령
+    # ---------------------------------------------------------------- 흐름
     def start(self):
-        if self.proc and self.proc.poll() is None:
-            return False, "이미 돌고 있다"
         if self.cmd:
+            if self.running():
+                return False, "이미 돌고 있다"
             self.fresh()
-        self.cmd = ["ingest-file", self.doc, "--allow-mock", "--step", "--io", "json", "--by", self.by]
-        self.log(cmd=self.cmd, doc=self.doc, by=self.by)
-        self.proc = subprocess.Popen([sys.executable, str(ROOT / "run.py"), *self.cmd], cwd=str(ROOT), env=self.env,
-                                     stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-        threading.Thread(target=self._pump, args=(self.proc,), daemon=True).start()
+        self.cmd = [s["cmd"] for s in self.steps]
+        self.log(flow=self.flow["id"], cmds=self.cmd, by=self.by)
+        threading.Thread(target=self._run, args=(self.gen,), daemon=True).start()
         self._bump()
         return True, None
 
-    def _pump(self, p):
-        buf = b""
+    def running(self):
+        return self.at >= 0 and self.rc is None
+
+    def _run(self, gen):
+        for i, st in enumerate(self.steps):
+            if gen != self.gen:                        # 그 사이 새 세계 — 옛 흐름은 끝낸다
+                return
+            with self.lock:
+                self.at = i
+            p = subprocess.Popen([sys.executable, str(ROOT / "run.py"), *st["cmd"], "--io", "json", "--by", self.by], cwd=str(ROOT),
+                                 env=self.env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            with self.lock:
+                self.proc = p
+            self.screen.append(f"$ python run.py {' '.join(st['cmd'])}")
+            self._bump()
+            rc = self._pump(p, i, st["ask"])
+            if gen != self.gen:
+                return
+            with self.lock:
+                st["rc"] = rc
+            self.log(step=i, end=rc)
+            self._bump()
+            if rc != 0:
+                break
+        with self.lock:
+            self.rc = next((s["rc"] for s in self.steps if s["rc"] not in (None, 0)), 0)
+            self.at = len(self.steps) if self.rc == 0 else self.at
+        self._bump()
+
+    def _pump(self, p, step, ask):
+        buf, rc = b"", None
         while True:
             ch = p.stdout.read1(65536)
             if not ch:
@@ -105,16 +167,14 @@ class World:
             buf += ch
             while b"\n" in buf:
                 line, buf = buf.split(b"\n", 1)
-                self._line(line)
+                rc = self._line(line, p, step, ask, rc)
         if buf:
-            self._line(buf)
-        rc = p.wait()
-        with self.lock:
-            self.rc = rc if self.rc is None else self.rc
-        self.log(end=self.rc)
-        self._bump()
+            rc = self._line(buf, p, step, ask, rc)
+        got = p.wait()
+        return rc if rc is not None else got
 
-    def _line(self, line):
+    def _line(self, line, p, step, ask, rc):
+        auto = None
         with self.lock:
             if not line.startswith(RS):
                 self.screen.append(line.decode("utf-8", "replace"))
@@ -123,38 +183,56 @@ class World:
                     msg = json.loads(line[1:].decode("utf-8"))
                 except ValueError:
                     self.screen.append(line[1:].decode("utf-8", "replace"))
-                    return
+                    return rc
+                msg["step"] = step
                 if msg.get("t") == "need":
+                    msg["auto"] = not ask
                     self.needs.append(msg)
+                    if not ask:                        # 준비 단계 — 그 묻는 줄의 기본(Enter · 계속은 c)
+                        auto = {"say": "c" if msg.get("kind") == "go" else ""}
                 elif msg.get("t") == "end":
-                    self.rc = msg.get("rc")
+                    rc = msg.get("rc")
                 else:
                     self.events.append(msg)
                     if msg.get("ev") == "통로 오류" and msg.get("need") in self.answers:
                         # 시스템이 그 답을 거부했다 — 같은 need를 다시 묻고 있다(화면에 다시 연다)
                         self.rejected[msg["need"]] = {"answer": self.answers.pop(msg["need"]), "why": msg.get("why")}
+        if auto is not None:
+            self._send(msg, auto, "자동")
         self._bump()
+        return rc
+
+    def _send(self, need, ans, by):
+        line = json.dumps({"need": need["id"], "by": self.by, **ans}, ensure_ascii=False) + "\n"
+        try:
+            self.proc.stdin.write(line.encode("utf-8"))
+            self.proc.stdin.flush()
+        except (BrokenPipeError, OSError) as e:
+            return False, f"보내지 못했다 — {e}"
+        with self.lock:
+            self.answers[(need["step"], need["id"])] = {**ans, **({"auto": True} if by == "자동" else {})}
+            self.rejected.pop((need["step"], need["id"]), None)
+        self.log(step=need["step"], need=need["id"], site=need.get("site"), by=by, answer=ans)
+        return True, None
+
+    def open_need(self):
+        n = self.needs[-1] if self.needs else None
+        if not n or (n["step"], n["id"]) in self.answers or n["step"] != self.at or not self.proc or self.proc.poll() is not None:
+            return None
+        return n
 
     def answer(self, body):
         """화면의 답 하나를 자식에게 — `{"need", "say"}` 또는 `{"need", "pick"}`(사람 이름은 서버의 `--by`)."""
         with self.lock:
-            open_need = self.needs[-1] if self.needs and self.needs[-1]["id"] not in self.answers else None
-            if not self.proc or self.proc.poll() is not None or open_need is None:
+            n = self.open_need()
+            if n is None:
                 return False, "지금 묻는 need가 없다"
-            if body.get("need") != open_need["id"]:
-                return False, f"지금 묻는 need는 {open_need['id']}"
-            ans = {"pick": body["pick"]} if "pick" in body else {"say": str(body.get("say", ""))}
-            line = json.dumps({"need": open_need["id"], "by": self.by, **ans}, ensure_ascii=False) + "\n"
-            try:
-                self.proc.stdin.write(line.encode("utf-8"))
-                self.proc.stdin.flush()
-            except (BrokenPipeError, OSError) as e:
-                return False, f"보내지 못했다 — {e}"
-            self.answers[open_need["id"]] = ans
-            self.rejected.pop(open_need["id"], None)
-        self.log(need=open_need["id"], site=open_need.get("site"), by=self.by, answer=ans)
+            if body.get("need") != n["id"] or body.get("step", n["step"]) != n["step"]:
+                return False, f"지금 묻는 need는 {n['step']}·{n['id']}"
+        ans = {"pick": body["pick"]} if "pick" in body else {"say": str(body.get("say", ""))}
+        ok, why = self._send(n, ans, self.by)
         self._bump()
-        return True, None
+        return ok, why
 
     def stop(self):
         p = getattr(self, "proc", None)
@@ -170,18 +248,18 @@ class World:
                 self.cond.wait(wait)
             ver = self.ver
         with self.lock:
-            running = bool(self.proc and self.proc.poll() is None)
-            return {"ver": ver, "doc": self.doc, "by": self.by, "cmd": self.cmd, "running": running, "rc": self.rc,
-                    "setup": self.setup, "needs": self.needs, "answers": {str(k): v for k, v in self.answers.items()},
-                    "rejected": {str(k): v for k, v in self.rejected.items()},
-                    "events": self.events, "screen": self.screen[-400:]}
+            return {"ver": ver, "flow": self.flow["id"], "doc": self.doc(), "by": self.by, "cmd": self.cmd, "running": self.running(),
+                    "rc": self.rc, "at": self.at, "steps": self.steps, "setup": self.setup, "needs": self.needs,
+                    "answers": {f"{k[0]}:{k[1]}": v for k, v in self.answers.items()},
+                    "rejected": {f"{k[0]}:{k[1]}": v for k, v in self.rejected.items()},
+                    "events": self.events, "screen": self.screen[-600:]}
 
     def grid(self):
-        rc, out = system(["show", "grid", self.doc, "--json"], self.env)
-        for ln in out.splitlines():
-            if ln.startswith("{"):
-                return json.loads(ln)
-        return {"error": f"show grid rc {rc}", "out": out[-2000:]}
+        if self._grid is None:
+            rc, out = system(["show", "grid", self.doc(), "--json"], self.env)
+            self._grid = next((json.loads(ln) for ln in out.splitlines() if ln.startswith("{")),
+                              {"error": f"show grid rc {rc}", "out": out[-2000:]})
+        return self._grid
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -209,6 +287,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, self.world.state(since, wait=min(float(qs.get("wait", "0") or 0), 25.0)))
         if path == "/api/grid":
             return self._send(200, self.world.grid())
+        if path == "/api/flows":
+            return self._send(200, {"flows": flows.public(), "now": self.world.flow["id"]})
         return self._send(404, {"error": "없는 자리"})
 
     def do_POST(self):
@@ -224,6 +304,11 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path == "/api/reset":
             self.world.fresh()
             ok, why = True, None
+        elif self.path == "/api/flow":
+            if body.get("flow") not in flows.BY_ID:
+                return self._send(404, {"ok": False, "why": "없는 흐름"})
+            self.world.fresh(body["flow"])
+            ok, why = True, None
         else:
             return self._send(404, {"error": "없는 자리"})
         return self._send(200 if ok else 409, {"ok": ok, "why": why})
@@ -234,14 +319,14 @@ def main(argv=None):
     ap.add_argument("--port", type=int, default=8765)
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--by", default="작업대")
-    ap.add_argument("--doc", default="tests/fixtures/raw/CP01.xlsx")
+    ap.add_argument("--flow", default="cp01", choices=sorted(flows.BY_ID), help="처음 고른 흐름(화면 문서함에서 바꾼다)")
     ap.add_argument("--open", action="store_true", help="준비되면 기본 브라우저로 연다")
     a = ap.parse_args(argv)
     for f in (sys.stdout, sys.stderr):              # Windows 콘솔(cp949)에서도 한글 줄이 깨져 멈추지 않게
         if hasattr(f, "reconfigure"):
             f.reconfigure(encoding="utf-8", errors="replace")
-    print(f"[작업대] mock 세계 준비 중 — {a.doc}")
-    Handler.world = World(a.doc, a.by)
+    print(f"[작업대] mock 세계 준비 중 — {a.flow}")
+    Handler.world = World(a.flow, a.by)
     print(f"[작업대] 준비됨 — {Handler.world.setup} · 작업 자리 {Handler.world.work}")
     srv = ThreadingHTTPServer((a.host, a.port), Handler)
     print(f"[작업대] http://{a.host}:{a.port} 에서 연다 (끝내려면 Ctrl-C)")

@@ -39,6 +39,18 @@ COMMAND = ""
 CTX = {}
 #: 그 need 직전 화면 줄(폴백 need의 `screen`)
 SCREEN = collections.deque(maxlen=12)
+#: 앞 need 이후 화면 줄(모든 need의 `block` — 화면 카드의 본문 · S2 공통) — 길면 끝 `BLOCK_MAX`줄만
+BLOCK = collections.deque(maxlen=200)
+BLOCK_MAX = 200
+#: 갈래(`_screen.answer`의 kind)마다 저절로 붙는 선택지 — 자리가 제 options를 안 줄 때(S2 공통 · 친 글과 같은 글 · 해석 0)
+KIND_OPTIONS = {
+    "go": [{"verb": "continue", "say": "c", "label": "계속"}, {"verb": "stop", "say": "q", "label": "멈춤"}],
+    "yes": [{"verb": "yes", "say": "y", "label": "예"}, {"verb": "no", "say": "n", "label": "아니오"}],
+    "Yes": [{"verb": "yes", "say": "y", "label": "예"}, {"verb": "no", "say": "n", "label": "아니오"}],
+    "text": [{"verb": "enter", "say": "", "label": "그대로(Enter)"}],
+}
+#: 글 답을 받는 자리의 「말로」 선택지 — kind text · 또는 go에 `other`(고침 글)가 있는 자리
+FREE = {"verb": "text", "say": "{text}", "text": "text", "label": "글로 답"}
 _ST = {"n": 0, "out": None, "raw": None, "inp": None}
 
 
@@ -98,6 +110,7 @@ def note(line):
     """화면 한 줄(색 벗김) — 폴백 need의 `screen` 재료."""
     if on():
         SCREEN.append(line)
+        BLOCK.append(line)
 
 
 def emit(obj):
@@ -140,9 +153,18 @@ def _need(prompt, need):
     _ST["n"] += 1
     need = dict(need or {})
     stage = {**CTX, **(need.pop("stage", None) or {})}
+    free = need.pop("free", False)
     body = {"t": "need", "id": _ST["n"], "site": need.pop("site", "?"), "stage": stage, **need}
-    if not body.get("options") and not body.get("material"):
+    if not body.get("options") and not body.get("material"):     # 자리 고유 재료 없음 — 화면 줄 · 갈래 선택지로 카드를 그린다
         body.update(fallback=True, screen=list(SCREEN))
+    if not body.get("options"):
+        opts = [dict(o) for o in KIND_OPTIONS.get(body.get("kind"), [])]
+        if body.get("kind") == "text" or free:
+            opts.append(dict(FREE))
+        if opts:
+            body["options"] = opts
+    body["block"] = list(BLOCK)[-BLOCK_MAX:]
+    BLOCK.clear()
     body["prompt"] = prompt.strip("\n")
     return body
 

@@ -15,7 +15,7 @@
 """
 from __future__ import annotations
 
-from cli import _screen
+from cli import _screen, need_material
 from core import paths
 
 PROMPT = "[승격 p / 합침 m [이름] / 그대로 k / 건너뜀 Enter] "
@@ -51,7 +51,7 @@ def share(target, surface, indent="  ", note=True):
         return []
     tty = _screen.interactive()
     if tty and _screen.answer(f"{indent}같은 짧은 이름 노드 {len(others) + 1}곳({' · '.join([target, *others])}) — 이 표기를 모두에 넣을까"
-                              "(골격 팩 §6 ③) [Y/n] > ", "Yes", eof=False, need=_screen.need("ingest.provisional", "같은 짧은 이름")):
+                              "(골격 팩 §6 ③) [Y/n] > ", "Yes", eof=False, need=_screen.need("ingest.provisional", "같은 짧은 이름", material=need_material.lines(f"표기 '{surface}'를 같은 짧은 이름 노드 모두에 넣을까", [target, *others]))):
         return others
     if note:
         print(f"{indent}다른 공정 문서의 이 표기는 이 노드로 간다 — 범위 밖이면 어긋남으로 보류"
@@ -192,7 +192,7 @@ def gate(env):
     from core.build import skeleton_review
     rows = rows_of(rv := skeleton_review.review(env))
     if not rows:
-        return _screen.answer("   [계속 c / 멈춤 q] ", "go", eof=True, need=_screen.need("ingest.go.step", "좌표"))
+        return _screen.answer("   [계속 c / 멈춤 q] ", "go", eof=True, need=_screen.need("ingest.go.step", "좌표", material=dict(need_material.LAST) or None))
     from cli import gate_table
     g, p = sum(1 for r in rows if r["kind"] == "gate"), sum(1 for r in rows if r["kind"] == "pair")
     md = write_md(env.get("doc_id"), [r for r in rows if r["kind"] == "pair"], rv) if p or rv["lowres"] else None

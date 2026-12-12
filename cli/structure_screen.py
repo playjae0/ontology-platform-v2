@@ -15,7 +15,7 @@
 """
 from __future__ import annotations
 
-from cli import _screen
+from cli import _screen, need_material
 from core.build import structure as ST
 from core.llm import gateway
 
@@ -179,7 +179,7 @@ def _deck_gate(res, doc_id, dk, reparse):
     while True:
         print_deck(dk.get("표") or [], (res.envelope or {}).get("deck"))
         _screen.say("   " + _screen.branch_line("덱", doc_id), "aux")      # 덱 갈래의 사용량 · 누계 (B139 ⑤)
-        got = _screen.answer(DECK_PROMPT, "go", eof=True, need=_screen.need("ingest.deck", "덱 구조"), other=lambda a: parse_deck_fix(a, dk.get("표") or [], text),
+        got = _screen.answer(DECK_PROMPT, "go", eof=True, need=_screen.need("ingest.deck", "덱 구조", **need_material.deck(dk.get("표") or [])), other=lambda a: parse_deck_fix(a, dk.get("표") or [], text),
                              hint=DECK_HELP)
         if got is True or got is False:
             if got is False:

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from cli import _screen
+from cli import _screen, need_material
 from core import paths
 
 # ── 시트 역할 관문 (B83 ②③ · 칸 2.2 · 3.1) ──────────────────────────────────
@@ -120,7 +120,7 @@ def sheet_gate(rows, *, file, doc_id, rec=None):
     print(sheet_table_block(rows, file=file, rec=rec, pend=pend))
     while True:
         ans = _screen.answer("\n   역할 — 번호:역할 (예 2-3:read 4:ref *:ref · Enter=제안대로 · q=중단): ", "text",
-                             need=_screen.need(("register" if _screen._chan.COMMAND == "register" else "ingest") + ".sheet_roles", "시트 역할", doc_id=doc_id))
+                             need=_screen.need(("register" if _screen._chan.COMMAND == "register" else "ingest") + ".sheet_roles", "시트 역할", doc_id=doc_id, **need_material.roles(rows, roles, pend)))
         if ans is None:
             return None                       # 비대화형 · Ctrl-C — 같은 처분(조용히 넘기지 않는다)
         if ans.lower() in ("q", "ㅂ", "quit"):

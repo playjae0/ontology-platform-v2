@@ -1,0 +1,99 @@
+# -*- coding: utf-8 -*-
+"""작업대 흐름 목록 — 화면의 「문서함」에서 고르는 시스템 명령 묶음(인입 · 등록 · 준비).
+
+흐름 하나 = 준비(`pre` — 작업 자리에 파일 사본 · 시험용 덱 만들기 · 손잡이) + 명령 줄들(`steps`).
+명령 줄마다 `ask`가 참이면 **사람이 화면에서 답한다**(판단 자리마다 카드), 거짓이면 **준비 단계**라 서버가 그 자리의 기본 답
+(그 묻는 줄의 Enter — [Y/n]은 예 · [y/N]은 아니오 · 글은 제안 그대로 · 계속/멈춤은 계속)을 자동으로 보낸다(작업 기록에 「자동」으로 남는다).
+
+여기 적는 명령 · 인자는 `tools/io_scenarios` · 레포의 시험이 이미 쓰는 길 그대로다 — 새 표본을 만들지 않는다(덱은 레포의
+`tests/fixtures/make_ppt.build_interpret`가 만드는 시험 덱). 경로의 `{GEN}`은 작업 자리의 `gen/` 폴더다.
+`sites`는 그 흐름에서 화면 카드로 나오는 판단 자리(조사 실측 — mock · 기본 답 기준)다.
+"""
+from __future__ import annotations
+
+RAW = "tests/fixtures/raw/"
+
+
+def _ing(doc, *extra, dt=None):
+    return ["ingest-file", doc, *(["--doc-type", dt] if dt else []), "--allow-mock", *extra]
+
+
+def _gen(dt, layer, doc, *extra):
+    return ["register", "generate", dt, layer, doc, "--allow-mock", *extra]
+
+
+def _confirm(dt):
+    return ["register", "confirm", dt, "--by", "작업대", "--allow-mock"]
+
+
+def _review(dt):
+    return ["register", "review", dt, "--allow-mock"]
+
+
+def _auto(*cmds):
+    return [{"cmd": c, "ask": False} for c in cmds]
+
+
+def _ask(*cmds):
+    return [{"cmd": c, "ask": True} for c in cmds]
+
+
+DECK = {"ppt": "B233S.pptx"}
+
+FLOWS = [
+    # ---------------------------------------------------------------- 인입
+    {"id": "cp01", "func": "인입", "label": "CP01 관리계획서 — 표 인입 한 걸음씩", "doc": RAW + "CP01.xlsx",
+     "steps": _ask(_ing(RAW + "CP01.xlsx", "--step")),
+     "sites": ["ingest.go.step", "ingest.gate_table", "ingest.go.judge_preview", "ingest.go.process_group", "ingest.go.write_result"]},
+    {"id": "cp01_mid", "func": "인입", "label": "CP01 — 판정 중간 멈춤 자리(10호출마다)", "doc": RAW + "CP01.xlsx",
+     "steps": _ask(_ing(RAW + "CP01.xlsx", "--step-every", "10")), "sites": ["ingest.go.judge_mid"]},
+    {"id": "pfmea", "func": "인입", "label": "PFMEA01 — 골격 칸 처분 · 같은 짧은 이름", "doc": RAW + "PFMEA01.xlsx",
+     "steps": _ask(_ing(RAW + "PFMEA01.xlsx", "--step")),
+     "hint": "골격 칸에서 「스태킹::비전검사」를 누르면 같은 짧은 이름(노칭::비전검사) 물음이 뜬다.",
+     "sites": ["ingest.go.step", "ingest.gate_table", "ingest.provisional", "ingest.go.write_result"]},
+    {"id": "coord", "func": "인입", "label": "노칭_CP01 — 파일명으로 문서 좌표 제안", "doc": "{GEN}/노칭_CP01.xlsx",
+     "pre": [{"copy": RAW + "CP01.xlsx", "to": "노칭_CP01.xlsx"}],
+     "steps": _ask(_ing("{GEN}/노칭_CP01.xlsx")), "sites": ["ingest.doc_coord"]},
+    {"id": "mix", "func": "인입", "label": "MIX01 — 시트 역할(여러 시트 문서)", "doc": RAW + "MIX01.xlsx",
+     "steps": _auto(_gen("brfq", "process", RAW + "RFQ01.xlsx"), _confirm("brfq")) + _ask(_ing(RAW + "MIX01.xlsx", dt="brfq")),
+     "sites": ["ingest.sheet_roles"]},
+    {"id": "rfq", "func": "인입", "label": "RFQ01 — 산문 엑셀 인입 · 사람 후보", "doc": RAW + "RFQ01.xlsx",
+     "steps": _auto(_gen("brfq", "process", RAW + "RFQ01.xlsx"), _review("brfq"), _confirm("brfq"))
+     + _ask(_ing(RAW + "RFQ01.xlsx", "--step", dt="brfq")),
+     "sites": ["ingest.go.step", "ingest.human_gate", "ingest.go.write_result"]},
+    {"id": "doc01", "func": "인입", "label": "DOC01 사양서(docx) — 산문 인입", "doc": RAW + "DOC01.docx",
+     "steps": _auto(_gen("bdoc", "process", RAW + "DOC01.docx"), _review("bdoc"), _confirm("bdoc"))
+     + _ask(_ing(RAW + "DOC01.docx", "--step", dt="bdoc")),
+     "sites": ["ingest.go.step", "ingest.human_gate", "ingest.go.write_result"]},
+    {"id": "doc02", "func": "인입", "label": "DOC02(docx) — 추출 예고 · 사람 후보", "doc": RAW + "DOC02.docx",
+     "steps": _auto(_gen("bdoc2", "process", RAW + "DOC02.docx"), _confirm("bdoc2")) + _ask(_ing(RAW + "DOC02.docx", "--step", dt="bdoc2")),
+     "sites": ["ingest.go.step", "ingest.go.extract", "ingest.human_gate", "ingest.go.write_result"]},
+    {"id": "ppt", "func": "인입", "label": "PPT_basic 설비 현황(pptx) — 산문 인입", "doc": RAW + "PPT_basic.pptx",
+     "steps": _auto(_gen("bppt", "process", RAW + "PPT_basic.pptx"), _review("bppt"), _confirm("bppt"))
+     + _ask(_ing(RAW + "PPT_basic.pptx", "--step", dt="bppt")),
+     "sites": ["ingest.go.step", "ingest.human_gate", "ingest.go.write_result"]},
+    {"id": "deck", "func": "인입", "label": "시험 덱(pptx) — 덱 구조 고치기", "doc": "{GEN}/B233S.pptx", "pre": [DECK],
+     "steps": _auto(_gen("bppt", "process", "{GEN}/B233S.pptx"), _confirm("bppt")) + _ask(_ing("{GEN}/B233S.pptx", "--step", dt="bppt")),
+     "sites": ["ingest.go.step", "ingest.deck", "ingest.go.extract", "ingest.human_gate", "ingest.go.write_result"]},
+    {"id": "interpret", "func": "인입", "label": "시험 덱(pptx) — 쪽 해석 확인", "doc": "{GEN}/B233S.pptx", "pre": [DECK],
+     "steps": _auto(_gen("bppt", "process", "{GEN}/B233S.pptx"), _confirm("bppt"))
+     + _ask(_ing("{GEN}/B233S.pptx", "--split-only", "--step", "--interpret", dt="bppt")),
+     "sites": ["ingest.go.step", "ingest.deck", "ingest.interpret"]},
+    {"id": "toc", "func": "인입", "label": "TOC01 — 렌즈 둘(공정 · 품질) 예고", "doc": RAW + "TOC01.xlsx",
+     "steps": _auto(_gen("btoc", "process", RAW + "TOC01.xlsx"), _confirm("btoc"), ["register", "lenses", "btoc", "process,quality"])
+     + _ask(_ing(RAW + "TOC01.xlsx", "--step", dt="btoc")),
+     "sites": ["ingest.go.step", "ingest.go.lens_preview", "ingest.human_gate", "ingest.go.write_result"]},
+    {"id": "toc_cap", "func": "인입", "label": "TOC01 — 렌즈 호출 상한(1) 넘음", "doc": RAW + "TOC01.xlsx",
+     "pre": [{"knobs": {"lens_call_cap": 1}}],
+     "steps": _auto(_gen("btoc", "process", RAW + "TOC01.xlsx"), _confirm("btoc"), ["register", "lenses", "btoc", "process,quality"])
+     + _ask(_ing(RAW + "TOC01.xlsx", "--step", dt="btoc")),
+     "sites": ["ingest.go.step", "ingest.go.lens_preview", "ingest.go.lens_cap"]},
+]
+
+BY_ID = {f["id"]: f for f in FLOWS}
+
+
+def public():
+    """화면에 내는 목록 — 명령은 글로(사람이 무엇이 도는지 본다)."""
+    return [{"id": f["id"], "func": f["func"], "label": f["label"], "doc": f["doc"], "hint": f.get("hint"), "sites": f.get("sites", []),
+             "steps": [{"cmd": " ".join(s["cmd"]), "ask": s["ask"]} for s in f["steps"]], "pre": f.get("pre", [])} for f in FLOWS]

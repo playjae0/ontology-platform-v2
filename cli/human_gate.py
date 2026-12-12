@@ -10,7 +10,7 @@
 """
 from __future__ import annotations
 
-from cli import _screen
+from cli import _screen, need_material
 from core.build import human
 from core.state import human_candidates as HC
 
@@ -70,11 +70,11 @@ def _cmd(a):
 def ask(board):
     """`--step`의 물음 — 계속(True) · 멈춤(False) · 더하기 · 같은 것 · 지우기(그 뒤 목록을 다시 센다)."""
     while True:
-        got = _screen.answer(PROMPT, "go", eof=True, other=_cmd, hint=HELP, need=_screen.need("ingest.human_gate", "사람 후보"))
+        rows, _tail = board.rows()
+        got = _screen.answer(PROMPT, "go", eof=True, other=_cmd, hint=HELP, need=_screen.need("ingest.human_gate", "사람 후보", **need_material.board(rows, HC.of(board.doc_id), _rec_line)))
         if got is True or got is False:
             return got
         k, i = got
-        rows, _tail = board.rows()
         if k == "d":
             gone = HC.drop(board.doc_id, i)
             print(f"   지움 — {_rec_line(i, gone).strip()}" if gone else f"   기록 {i}번이 없다")
@@ -118,7 +118,7 @@ def _pick(title, items, label, rec):
     print(f"     {title}")
     for j, x in enumerate(items, 1):
         print(f"       {j}. {label(x)}" + ("  ← 추천" if x == rec else ""))
-    a = _screen.answer("     번호(Enter = 추천 · 직접은 이름): ", "text", eof="", need=_screen.need("ingest.human_gate", "사람 후보 — 위 노드"))
+    a = _screen.answer("     번호(Enter = 추천 · 직접은 이름): ", "text", eof="", need=_screen.need("ingest.human_gate", "사람 후보 — 위 노드", **need_material.choices(title, [label(x) for x in items], items.index(rec) + 1 if rec in items else None)))
     if not a:
         return rec, None
     if a.isdigit() and 1 <= int(a) <= len(items):
@@ -131,7 +131,7 @@ def _add(board, it):
     up, cat = board.recommend(it)
     while True:
         why = _detail(board, it, up, cat)
-        k, _rest = _key(_screen.answer(DETAIL, "text", eof="x", need=_screen.need("ingest.human_gate", "사람 후보 — 노드 추가")))
+        k, _rest = _key(_screen.answer(DETAIL, "text", eof="x", need=_screen.need("ingest.human_gate", "사람 후보 — 노드 추가", **need_material.keys(f"노드 추가 — {it['name']}", (("o", "OK"), ("p", "위 노드 바꾸기"), ("k", "카테고리 바꾸기"), ("x", "취소"))))))
         if k == "o" and not why:
             HC.add(board.doc_id, {"kind": HC.NEW, "name": it["name"], "category": cat,
                                   "upper": {"name": up["name"], "category": up["category"], "kind": up["kind"]}})
@@ -178,7 +178,7 @@ def _same(board, it):
         print(f"     ✗ {why} — 기록 0(합칠 것이면 ops merge)")
         return
     k, _rest = _key(_screen.answer(f"     같은 것 — '{it['name']}' → '{got['name']}' [OK o / 취소 x] ", "text", eof="x",
-                                    need=_screen.need("ingest.human_gate", "사람 후보 — 같은 것")))
+                                    need=_screen.need("ingest.human_gate", "사람 후보 — 같은 것", **need_material.keys(f"같은 것 — {it['name']} → {got['name']}", (("o", "OK"), ("x", "취소"))))))
     if k != "o":
         print("   취소 — 기록 0")
         return

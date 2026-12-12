@@ -1,0 +1,79 @@
+# -*- coding: utf-8 -*-
+"""칸 0.3 곁 — **need 재료**(S2 화면화) — 묻는 자리가 need에 싣는 구조 재료를 만든다(값은 그 자리의 화면 줄 · core 값 그대로 · 새 계산 0).
+
+화면(TTY)은 바꾸지 않는다 — 여기서 만든 dict는 `--io json` 통로의 need `material`로만 나간다(`_io.at`).
+재료마다 `kind`가 화면 카드의 꼴을 가른다(platform/web): step(단계 막대) · cap(상한) · group(공정 그룹) · progress(판정 중간) ·
+verdicts(쓰기 전 판정) · candidates(사람 후보) · nodes(문서 좌표) · roles(시트 역할) · deck(덱 구조) · lines(그 밖 — 화면 줄).
+"""
+from __future__ import annotations
+
+#: 마지막 단계 머리 재료 — 단계 머리 뒤 묻는 자리가 따로인 곳(`ask_fn` — 좌표 · 사람 후보)이 need에 같은 막대를 싣는다
+LAST = {}
+
+
+def step(name, steps, order, detail="", why="", body=None, saved=False):
+    """단계 머리 — 순서표 · 지금 단계 · 머리 줄 · 머리 아래 표."""
+    LAST.clear()
+    LAST.update({"kind": "step", "step": name, "steps": list(steps), "order": order, "total": len(steps), "detail": detail,
+            "why": why, "body": [str(b) for b in body or []], "saved": bool(saved)})
+    return dict(LAST)
+
+
+def lines(title, rows):
+    """그 밖 — 제목 한 줄 + 화면 줄(카드 본문)."""
+    return {"kind": "lines", "title": title, "lines": [str(r) for r in rows or []]}
+
+
+def choices(title, labels, rec=None):
+    """번호 고르기(Enter = 추천 · 번호 · 직접은 글) — need 키워드(`material` · `options`)."""
+    return {"material": {"kind": "choices", "title": title, "items": list(labels), "rec": rec},
+            "options": [{"verb": "enter", "say": "", "label": "추천 그대로" if rec else "그대로(Enter)"},
+                        {"verb": "num", "say": "{n}", "n": "int", "label": "번호"},
+                        {"verb": "text", "say": "{text}", "text": "text", "label": "직접(이름)"}]}
+
+
+def keys(title, pairs):
+    """글쇠 하나 고르기 — `pairs` = ((글쇠, 이름), …) · need 키워드."""
+    return {"material": {"kind": "keys", "title": title, "keys": [{"key": k, "label": v} for k, v in pairs]},
+            "options": [{"verb": k, "say": k, "label": v} for k, v in pairs]}
+
+
+def board(rows, recs, rec_line):
+    """사람 후보 관문 — 이름 없는 대상 · 지난 기록 · 글쇠(c · q · n · s · d <번호>) · need 키워드."""
+    items = [{"i": i, "name": it["name"], "belongs": it["소속"], "lost": it["소실"], "relations": it["관계"],
+              "orphans": sum(it["고아"].values()), "chunks": len(it["청크"]), "rec": bool(it["rec"])} for i, it in enumerate(rows, 1)]
+    return {"material": {"kind": "candidates", "rows": items, "records": [rec_line(i, r).strip() for i, r in enumerate(recs, 1)]},
+            "options": [{"verb": "continue", "say": "c", "label": "계속"}, {"verb": "stop", "say": "q", "label": "멈춤"},
+                        {"verb": "add", "say": "n {n}", "n": "int", "label": "노드 추가"},
+                        {"verb": "same", "say": "s {n}", "n": "int", "label": "같은 것"},
+                        {"verb": "drop", "say": "d {n}", "n": "int", "label": "기록 지우기"}]}
+
+
+def coord(nodes, sug, part, none):
+    """문서 좌표 — 골격 노드 나무(이름 · 위) · 제안 · 글쇠(Enter = 제안 수락 · 이름 · 없음) · need 키워드."""
+    tree = [{"name": n["canonical"], "parent": n.get("parent"), "depth": n.get("depth")} for n in nodes]
+    opts = [{"verb": "enter", "say": "", "label": f"제안 수락 — {sug}" if sug else "없음(Enter)"},
+            {"verb": "node", "say": "{text}", "text": "text", "label": "이 노드"}]
+    if sug:
+        opts.append({"verb": "none", "say": none[1], "label": "없음"})
+    return {"material": {"kind": "nodes", "nodes": tree, "suggest": sug, "part": part}, "options": opts}
+
+
+def roles(rows, known, pend):
+    """시트 역할 — 시트마다 번호 · 이름 · 행 · 열 · 상태 · 머리 · 제안 · 기록 · 미결 · 글쇠(Enter = 제안 · 번호:역할 · q) · need 키워드."""
+    from parser.form import SHEET_ROLES
+    sheets = [{"no": r["no"], "name": r["name"], "rows": r.get("rows"), "cols": r.get("cols"), "state": r.get("state", "visible"),
+               "head": r.get("head"), "suggest": r.get("suggest"), "role": (known or {}).get(r["name"]),
+               "pending": r["name"] in (pend or ())} for r in rows]
+    return {"material": {"kind": "roles", "sheets": sheets, "roles": list(SHEET_ROLES)},
+            "options": [{"verb": "enter", "say": "", "label": "제안대로(미결만)"},
+                        {"verb": "set", "say": "{text}", "text": "text", "label": "번호:역할"},
+                        {"verb": "stop", "say": "q", "label": "중단"}]}
+
+
+def deck(table):
+    """덱 구조 — 슬라이드 표(화면 표 그대로) · 글쇠(c · q · 고침 글) · need 키워드."""
+    return {"material": {"kind": "deck", "rows": [{k: v for k, v in r.items() if isinstance(v, (str, int, float, bool, list, type(None)))}
+                                                  for r in table or []]},
+            "options": [{"verb": "continue", "say": "c", "label": "계속"}, {"verb": "stop", "say": "q", "label": "멈춤"},
+                        {"verb": "fix", "say": "{text}", "text": "text", "label": "고침(<슬라이드> 제목|이어짐|공정 …)"}]}

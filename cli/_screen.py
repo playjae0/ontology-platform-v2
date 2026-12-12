@@ -375,7 +375,8 @@ def answer(prompt, kind="text", eof=None, other=None, hint=None, need=None):
     """
     from core.state import store
     store.queue_flush()
-    need = {**(need or {}), "kind": kind, "default": eof}
+    need = {**(need or {}), "kind": kind, "default": eof, **({"free": True} if other is not None else {}),
+            **({"hint": hint} if hint else {})}
     while True:
         try:
             raw = ask(prompt, need) if _chan.on() else ask(prompt)        # 터미널은 지금 꼴 그대로(시험의 대역이 한 인자)
