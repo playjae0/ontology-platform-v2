@@ -57,8 +57,8 @@ LLM에 무엇을 보내고 무엇을 받는지, mock에서는 무엇이 대신 �
 |---|---|---|---|---|---|---|---|---|---|
 | I1 | structure → outline | core/build/sheet_tree.py:221 (mock 203) | 2.4_sheet_tree | 시트 재료 · 힌트 | 머리 · 무시 · 제목 행(JSON) | 미리 넣은 정답(힌트) | 단계 카드 상세 보기 | io 5개(힌트) | 녹화 재생 |
 | I2 | deck → outline | core/build/deck.py:175 (힌트 191) | 2.4_deck | 슬라이드 제목 · 본문 | 슬라이드별 제목 · 이어짐 · 공정(JSON) | 미리 넣은 정답(힌트) | 덱 카드 상세 보기 | io 2개 · path_compare deck · interpret | 녹화 재생 |
-| I3 | outline | core/build/outline.py:222 (mock 230) | 3.3_outline | 제목 경로 | 제목별 이름 · 범주 | 미리 넣은 정답(힌트) | 단계 카드 상세 보기 | io 5개 · path_compare deck | 녹화 재생 |
-| I4 | reading → image_summary | core/build/reading.py:164 (힌트 168) | 2.4_reading | 쪽 재료 · 그림 | 쪽 판독(JSON) | 미리 넣은 정답(힌트) | 판독 카드 상세 보기 | io 1개(ingest_deck) · path_compare deck | 녹화 재생 |
+| I3 | outline | core/build/outline.py:222 (mock 230) | 3.3_outline | 제목 경로 | 제목별 이름 · 범주 | 미리 넣은 정답(힌트) | 단계 카드 상세 보기 | io 5개 | 녹화 재생 |
+| I4 | reading → image_summary | core/build/reading.py:164 (힌트 168) | 2.4_reading | 쪽 재료 · 그림 | 쪽 판독(JSON) | 미리 넣은 정답(힌트) | 판독 카드 상세 보기 | io 1개(ingest_deck) | 녹화 재생 |
 | I5 | interpret → image_summary | core/build/interpret.py:211 · 266 (mock 220) | 2.4_interpret | 쪽 그림 · 글 | 쪽 해석 블록 | 미리 넣은 정답(힌트) | 해석 카드 상세 보기 | io 1개 · path_compare interpret | 녹화 재생 |
 | I6 | image_summary | core/llm/points.py:41 | 2.8_image_summary | 그림 1장 | 요약 글 | 꺼짐 | 없음 | 없음 | 사내 소량 실호출 |
 | I7 | struct_map | core/llm/struct_map_pass.py:96 | 2.4_struct_map | 문서 구조 | 구조 대응 | 꺼짐 | 없음 | 없음 | 사내 소량 실호출 |
@@ -128,7 +128,7 @@ LLM에 무엇을 보내고 무엇을 받는지, mock에서는 무엇이 대신 �
 | ingest.human_gate | cli/human_gate.py:74 · 121 · 181 | 사람 후보 — 노드 추가 · 같은 것 | 번호 · 이름 | I8 extract | 닿음 | rfq · doc01 · doc02 · ppt · deck · toc | io 4개 · **path deck** | — |
 | ingest.go.step | cli/ingest_screen.py:211 · cli/provisional_ask.py:195 | 다음 단계로 | 계속 · 멈춤 | 없음(단계 예고) | 닿음 | 거의 모든 인입 흐름 | io 다수 · **path 3개** | — |
 | ingest.go.judge_preview | cli/ingest_screen.py:131 | 판정 예고 — 계속할까 | 계속 · 멈춤 | I9 judge | 닿음 | wb_reg · wb_ing · cp01 | io 3개 · **path cp01 · wb_reg** | — |
-| ingest.go.extract | cli/ingest_screen.py:131 | 추출 예고 | 계속 · 멈춤 | I8 extract | 닿음 | doc02 · deck | io 4개 · **path deck** | — |
+| ingest.go.extract | cli/ingest_screen.py:131 | 추출 예고 | 계속 · 멈춤 | I8 extract | 닿음 | doc02 · deck | io 3개 · **path deck** | — |
 | ingest.go.lens_preview | cli/ingest_screen.py:541 | 렌즈 예고 | 계속 · 멈춤 | I8 extract | 닿음 | toc · toc_cap | io ingest_lens_cap | path 추가 |
 | ingest.go.lens_cap | cli/ingest_screen.py:549 | 렌즈 호출 상한 넘음 — 그래도 | 예 · 아니오 | I8 extract | 닿음 | toc_cap | io ingest_lens_cap | path 추가 |
 | ingest.go.outline_nodes | cli/extract_screen.py:113 | 목차 노드화 계속 | 계속 · 멈춤 | I3 outline | **안 닿음**(mock 호출 0이면 묻지 않음) | 카드만 | 없음 | mock 흐름 필요 |
