@@ -132,17 +132,28 @@ class World:
     """mock 세계 하나와 그 위에서 도는 흐름 하나(명령 줄 여럿) — need · 이벤트 · 화면 줄을 모아 둔다."""
 
     def __init__(self, flow, by, probe=None):
-        """`probe` — 없으면 mock 세계 · `{"book": 답 책, "tape": 녹화 폴더}`면 실호출 탐침 세계(위 `probe_env`)."""
-        self.by, self.flow, self.probe = by, flows.BY_ID[flow], probe
+        """`probe` — 없으면 mock 세계 · `{"book": 답 책, "tape": 녹화 폴더}`면 실호출 탐침 세계(위 `probe_env`).
+        흐름이 `probe`를 지니면(실호출 경로에서만 서는 판단 자리 — flows.PRECARD) 서버가 mock이어도 그 흐름만 탐침 세계로 돈다(`_probe_of`)."""
+        self.by, self.flow, self.server_probe = by, flows.BY_ID[flow], probe
+        self.probe = self._probe_of(self.flow)
         self.lock, self.cond = threading.Lock(), threading.Condition(threading.Lock())
         self.proc, self.ver, self.gen = None, 0, 0
         self.fresh()
 
     # ---------------------------------------------------------------- 세계
+    def _probe_of(self, flow):
+        """그 흐름의 세계 — 흐름의 `probe`(답 책 · 레포 상대 경로)가 있으면 탐침(서버의 테이프는 그대로 쓴다) · 없으면 서버가 띄운 그대로."""
+        own = flow.get("probe")
+        if own is None:
+            return self.server_probe
+        return {"book": str(ROOT / own["book"]) if own.get("book") else (self.server_probe or {}).get("book"),
+                "tape": (self.server_probe or {}).get("tape")}
+
     def fresh(self, flow=None):
         self.stop()
         if flow:
             self.flow = flows.BY_ID[flow]
+            self.probe = self._probe_of(self.flow)
         self.work = Path(tempfile.mkdtemp(prefix="workbench_"))
         (self.work / "gen").mkdir()
         self.notes = []                                   # 탐침 세계가 명령에 손댄 것(화면 줄 · 보고에 남긴다)
@@ -533,7 +544,8 @@ def main(argv=None):
     for f in (sys.stdout, sys.stderr):              # Windows 콘솔(cp949)에서도 한글 줄이 깨져 멈추지 않게
         if hasattr(f, "reconfigure"):
             f.reconfigure(encoding="utf-8", errors="replace")
-    print(f"[작업대] {'실호출 탐침' if probe else 'mock'} 세계 준비 중 — {a.flow}")
+    own = flows.BY_ID.get(a.flow, {}).get("probe")          # 흐름이 탐침 답 책을 가지면(14 회차 미리 카드) 서버 옵션 없이도 탐침
+    print(f"[작업대] {'실호출 탐침' if probe or own else 'mock'} 세계 준비 중 — {a.flow}")
     Handler.world = World(a.flow, a.by, probe)
     print(f"[작업대] 준비됨 — {Handler.world.setup} · 작업 자리 {Handler.world.work}")
     srv = ThreadingHTTPServer((a.host, a.port), Handler)

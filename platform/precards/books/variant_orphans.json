@@ -1,0 +1,50 @@
+[
+ {
+  "tag": "generate",
+  "contains": "doc_type\\\": \\\"ipqc",
+  "$note": "가짜 답(녹화 뒤 진짜 답으로 재확인) — ipqc 생성 · 재생성은 레포 참조 어댑터(kit/참조어댑터/ipqc) 그대로: 「비고」 열을 읽지 않는다 → 남는 열",
+  "answer": {
+   "$py": "generate",
+   "args": {
+    "first": [
+     "kit/참조어댑터/ipqc.py",
+     "kit/참조어댑터/ipqc.json"
+    ],
+    "regen": [
+     "kit/참조어댑터/ipqc.py",
+     "kit/참조어댑터/ipqc.json"
+    ]
+   }
+  }
+ },
+ {
+  "tag": "generate",
+  "$note": "mock 갈래가 고르는 fixture(<이름>_rev<n> → <이름> · 내장 포함)를 실응답 꼴로 · pfmea_live는 어댑터가 읽지 않는 스키마 필드(effect_detail)를 뺀다 — 내장 자산이 현 관문 G4G를 못 넘기 때문(원본 안건)",
+  "answer": {
+   "$py": "generate_mock",
+   "args": {
+    "alias": {
+     "cp_live": "cp",
+     "pfmea_live": "pfmea"
+    },
+    "drop_unread": [
+     "pfmea_live"
+    ]
+   }
+  }
+ },
+ {
+  "tag": "judge",
+  "$note": "mock 고정 로직(core/matcher.py mock 갈래) — 2차 판정은 uncertain(=1차 그대로)",
+  "answer": {
+   "$py": "judge"
+  }
+ },
+ {
+  "tag": "extract",
+  "$note": "mock 문형 규칙을 그 호출의 재료로(호출 단위는 실호출 그대로 — 슬라이드 묶음)",
+  "answer": {
+   "$py": "extract"
+  }
+ }
+]

@@ -111,7 +111,8 @@ def _kind(path):
 
 
 # ---------------------------------------------------------------- CLI 경로
-def cli_run(argv, stage, env):
+def cli_run(argv, stage, env, k0=0):
+    """k0 — 한 단계에 묻는 명령이 여럿일 때 앞 명령들이 받은 답 수(답 목록은 화면 경로처럼 단계 하나로 센다)."""
     p = subprocess.Popen([sys.executable, str(ROOT / "run.py"), *argv, "--io", "json", "--by", BY], cwd=str(ROOT), env=env,
                          stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     needs, buf, rc, t0 = [], b"", None, time.time()
@@ -129,7 +130,7 @@ def cli_run(argv, stage, env):
                 rc = msg.get("rc")
             if msg.get("t") != "need":
                 continue
-            ans = _ans(stage, len(needs), msg)
+            ans = _ans(stage, k0 + len(needs), msg)
             needs.append({"site": msg.get("site"), "kind": msg.get("kind"), "answer": ans})
             p.stdin.write((json.dumps({"need": msg["id"], "by": BY, **ans}, ensure_ascii=False) + "\n").encode("utf-8"))
             p.stdin.flush()
@@ -174,7 +175,7 @@ def cli_path(sc):
                     d = w.work / "live" / f"cli{i}_{j}"
                     d.mkdir(parents=True, exist_ok=True)
                     env, dirs = {**w.env, "ONTO_LIVE_OUT": str(d)}, dirs + [d]
-                r = cli_run(w._argv(c["argv"]), {} if c.get("auto") else st, env)
+                r = cli_run(w._argv(c["argv"]), {} if c.get("auto") else st, env, 0 if c.get("auto") else len(needs))
                 needs += [] if c.get("auto") else r["needs"]
                 if r["rc"] != 0 and not c.get("keep"):
                     break

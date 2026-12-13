@@ -1,0 +1,49 @@
+{
+ "what": "IPQC02 — 이미 있는 양식과 헤더가 같다(register.variant 「그 새 판으로 고칠까」) · mock",
+ "flow": "reg_variant",
+ "stages": [
+  {
+   "name": "준비+생성",
+   "screen": {
+    "start": true
+   },
+   "cli": [
+    {
+     "argv": [
+      "register",
+      "generate",
+      "ipqc",
+      "process",
+      "tests/fixtures/raw/IPQC01.xlsx",
+      "--allow-mock"
+     ],
+     "auto": true
+    },
+    {
+     "argv": [
+      "register",
+      "confirm",
+      "ipqc",
+      "--by",
+      "작업대",
+      "--allow-mock"
+     ],
+     "auto": true
+    },
+    {
+     "argv": [
+      "register",
+      "generate",
+      "ipqc",
+      "process",
+      "tests/fixtures/raw/IPQC02.xlsx",
+      "--allow-mock"
+     ]
+    }
+   ],
+   "answers": [
+    "y"
+   ]
+  }
+ ]
+}

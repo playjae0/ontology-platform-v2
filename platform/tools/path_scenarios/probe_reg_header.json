@@ -1,0 +1,36 @@
+{
+ "what": "IPQC01_2head — 헤더 2행 · 관문 G26 뒤 헤더 끝 · 데이터 첫 행 고르기(가짜 답 — 녹화 뒤 재확인)",
+ "flow": "reg_header",
+ "probe": true,
+ "book": "platform/precards/books/header_range.json",
+ "stages": [
+  {
+   "name": "생성",
+   "screen": {
+    "start": true
+   },
+   "cli": [
+    {
+     "argv": [
+      "register",
+      "generate",
+      "ipqc",
+      "process",
+      "{GEN}/IPQC01_2head.xlsx",
+      "--allow-mock"
+     ]
+    }
+   ],
+   "answers": [
+    "4",
+    "5"
+   ],
+   "expect_tags": [
+    "generate"
+   ],
+   "expect_sites": [
+    "register.header_range"
+   ]
+  }
+ ]
+}

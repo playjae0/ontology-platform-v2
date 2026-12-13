@@ -1,0 +1,22 @@
+{
+ "what": "노칭_CP01 --step — 문서 좌표(골격 나무 클릭 자리 ingest.doc_coord)가 인입 한 걸음 흐름에서 선다 · mock",
+ "flow": "wb_coord",
+ "stages": [
+  {
+   "name": "인입",
+   "screen": {
+    "start": true
+   },
+   "cli": [
+    {
+     "argv": [
+      "ingest-file",
+      "{GEN}/노칭_CP01.xlsx",
+      "--allow-mock",
+      "--step"
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,63 @@
+{
+ "what": "MIX01_twin --step — 시트 「사양」 힌트가 같은 줄의 시트 「사양(2)」로 번질지(ingest.structure.spread · 가짜 답 — 녹화 뒤 재확인)",
+ "flow": "ing_spread",
+ "probe": true,
+ "book": "platform/precards/books/structure_spread.json",
+ "stages": [
+  {
+   "name": "준비+인입",
+   "screen": {
+    "start": true
+   },
+   "cli": [
+    {
+     "argv": [
+      "register",
+      "generate",
+      "brfq",
+      "process",
+      "tests/fixtures/raw/RFQ01.xlsx",
+      "--allow-mock"
+     ],
+     "auto": true
+    },
+    {
+     "argv": [
+      "register",
+      "confirm",
+      "brfq",
+      "--by",
+      "작업대",
+      "--allow-mock"
+     ],
+     "auto": true
+    },
+    {
+     "argv": [
+      "ingest-file",
+      "{GEN}/MIX01_twin.xlsx",
+      "--doc-type",
+      "brfq",
+      "--allow-mock",
+      "--step"
+     ]
+    }
+   ],
+   "answers": [
+    "c",
+    "",
+    "개요 본문 1~2는 무시",
+    "y"
+   ],
+   "expect_tags": [
+    "sheet_role",
+    "structure"
+   ],
+   "expect_sites": [
+    "ingest.structure.sheet",
+    "ingest.structure.spread",
+    "ingest.go.outline_nodes"
+   ]
+  }
+ ]
+}
