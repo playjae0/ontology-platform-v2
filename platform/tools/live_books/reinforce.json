@@ -1,5 +1,19 @@
 [
  {
+  "tag": "interview",
+  "answer": {
+   "$py": "interview"
+  },
+  "$note": "문답 요청의 point는 generate다(같은 모델 설정) — generate 줄보다 앞에 둔다"
+ },
+ {
+  "tag": "structure",
+  "answer": {
+   "$py": "structure"
+  },
+  "$note": "구조 요청의 point는 outline이다 — outline 줄보다 앞에 둔다"
+ },
+ {
   "tag": "generate",
   "$note": "mock 갈래가 고르는 fixture(<이름>_rev<n> → <이름> · 내장 포함)를 실응답 꼴로 · pfmea_live는 어댑터가 읽지 않는 스키마 필드(effect_detail)를 뺀다 — 내장 자산이 현 관문 G4G를 못 넘기 때문(원본 안건)",
   "answer": {
@@ -67,6 +81,24 @@
      }
     ]
    }
+  }
+ },
+ {
+  "tag": "outline",
+  "answer": {
+   "$py": "outline"
+  }
+ },
+ {
+  "tag": "image_summary",
+  "answer": {
+   "$py": "image_summary"
+  }
+ },
+ {
+  "tag": "sheet_role",
+  "answer": {
+   "$py": "sheet_role"
   }
  }
 ]

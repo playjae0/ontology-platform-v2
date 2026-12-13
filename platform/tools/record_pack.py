@@ -147,15 +147,16 @@ def record_main(a):
     for name, tags, hide in plan:
         tape, out, out_r = pack / "tapes" / name, outs / name, outs / f"{name}.replay"
         base = ["run", name, "--tape", str(tape), "--out", str(out), "--tail", "0"] + (["--hide", hide] if hide else [])
+        sys.path.insert(0, str(HERE))
+        import llm_live
+        book = llm_live.find(name).get("book") or "platform/tools/live_books/mock_equiv.json"   # 녹화하지 않는 태그 · 상한 밖은 mock 같은 답
         if a.dry:                                   # 장치 시험 — 진짜 호출 0 · 답 책 답을 녹화 꼴로(녹화의 상한 밖 답과 같은 책)
-            sys.path.insert(0, str(HERE))
-            import llm_live
-            book = llm_live.find(name).get("book") or "platform/tools/live_books/mock_equiv.json"
             argv = base + ["--answer", "book", "--book", str(ROOT / book), "--tape-write", "--prep"]
         else:
             if "embed" in tags and info.get("embed_backend") == "local":
                 tags = [t for t in tags if t != "embed"]   # 사내 임베딩이 로컬 모델 — 게이트웨이로 녹화할 것이 없다(해시 벡터로 채운다)
-            argv = base + ["--answer", "record", "--config", str(Path(a.config).resolve()), "--record-only", *tags]
+            argv = base + ["--answer", "record", "--config", str(Path(a.config).resolve()), "--book", str(ROOT / book),
+                           "--record-only", *tags]
         print(f"[{name}] {'장치 시험' if a.dry else '녹화'} — 진짜로 보낼 태그 {tags if not a.dry else '없음'}", flush=True)
         summ, rc, sec = _run(argv, outs / f"{name}.log")
         reqs = _reqs(out)

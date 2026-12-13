@@ -1,23 +1,23 @@
 {
  "tag": "extract",
- "key": "ac68abba8502e463",
+ "key": "4502b18265324633",
  "ids": [],
  "res": {
   "choices": [
    {
     "message": {
      "role": "assistant",
-     "content": "{\"entities\": [{\"surface\": \"노칭\", \"category\": \"Process\"}], \"relations\": [], \"attach\": []}"
+     "content": "{\"entities\": [], \"relations\": [], \"attach\": []}"
     }
    }
   ],
   "usage": {
-   "prompt_tokens": 1931,
-   "completion_tokens": 21,
-   "total_tokens": 1952
+   "prompt_tokens": 1875,
+   "completion_tokens": 11,
+   "total_tokens": 1887
   }
  },
- "chars": 8973,
+ "chars": 8751,
  "parts": {
   "m0": "aa12743e9d",
   "m1.categories": "e373378b1a",
@@ -26,8 +26,8 @@
   "m1.attach_candidates": "b69b812c57",
   "m1.parent_candidates": "b69b812c57",
   "m1.heading_candidates": "4f53cda18c",
-  "m1.structure_chain": "4f53cda18c",
-  "m1.chunk": "446376d8ef",
+  "m1.structure_chain": "201dfd087f",
+  "m1.chunk": "f1acf91a6b",
   "response_format": "773c5377eb"
  }
 }

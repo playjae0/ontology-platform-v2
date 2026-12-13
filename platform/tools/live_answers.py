@@ -193,6 +193,8 @@ class _MockShim:
 def _as_mock(fn, **swap):
     import types
     from core.llm import gateway as gw
+    while (getattr(fn, "__kwdefaults__", None) or {}).get("_f0"):   # 화면 경로는 mock 함수를 기록 탭으로 감싼다(platform/backend/llm_tap) — 원래 함수로
+        fn = fn.__kwdefaults__["_f0"]
     g = dict(fn.__globals__)
     g["gateway"] = _MockShim(gw)
     g.update(swap)
@@ -325,3 +327,91 @@ def deck(row, schema, text, payload, *, doc):
     base = synth(schema) or {}
     base.update(out)
     return base
+
+
+# ---------------------------------------------------------------- 13 회차 보완 — 녹화 대상인데 답 책에 없던 줄(⑪ 목차 · 구조 · 문답 · ④ 그림 · ⑩ 시트 역할)
+def _caller(fname, file_end):
+    """그 요청을 낸 원본 함수의 지역 변수 — mock 갈래가 쓰는 재료(요청 글에 다 안 실리는 것)를 같은 자리에서 읽는다. 없으면 None."""
+    import sys
+    f = sys._getframe(1)
+    while f is not None:
+        if f.f_code.co_name == fname and f.f_code.co_filename.replace("\\", "/").endswith(file_end):
+            return f.f_locals
+        f = f.f_back
+    return None
+
+
+def outline(row, schema, text, payload, **_):
+    """지점 ⑪ 목차 노드화 — mock 힌트(`<doc>@outline.json` · 경로 또는 제목 글자 → `{name?, category}`)를 실응답 꼴
+    (`headings[{id, role, name, category}]`)로. 옛 꼴 힌트는 역할이 없다 → `role: null`(원본 `_role_target`이 둘을 같게 읽는다)."""
+    if row.get("tag") != "outline":                 # 같은 지점 이름을 쓰는 다른 태그(gateway.CALL_TAGS)는 이 줄이 아니다
+        return None
+    from core.build import outline as ol
+    loc = _caller("run", "core/build/outline.py") or {}
+    doc_id, rest = loc.get("doc_id"), loc.get("rest") or []          # 묻는 제목 = 그 자리의 `rest`(요청 toc는 글자를 자른다)
+    if not doc_id:
+        return {"headings": []}
+    got = _as_mock(ol._mock)(doc_id, rest) or {}
+    out = []
+    for h in rest:
+        v = got.get(h["id"])
+        if isinstance(v, dict):
+            out.append({"id": h["id"], "role": v.get("role"), "name": v.get("name"), "category": v.get("category")})
+    return {"headings": out}
+
+
+def structure(row, schema, text, payload, **_):
+    """시트 구조 판정 — mock은 힌트 `<doc>@sheet_tree.json`만 읽고 없으면 판정 없음(None). 같은 답을 실호출 꼴로 — 없으면 JSON `null`
+    (게이트웨이가 None으로 돌려주고 원본은 「판정 없음」으로 읽는다 · 실 모델이 낼 답은 아니다)."""
+    if row.get("tag") != "structure":                 # 같은 지점 이름을 쓰는 다른 태그(gateway.CALL_TAGS)는 이 줄이 아니다
+        return None
+    from core.build import sheet_tree as st
+    loc = _caller("ask", "core/build/sheet_tree.py")
+    if not loc:
+        return "null"
+    got = _as_mock(st._mock)(loc["doc_id"], loc["mat"]["sheet"], loc.get("k", 0), bool(loc.get("hints")))
+    return "null" if got is None else got
+
+
+def interview(row, schema, text, payload, **_):
+    """지점 ② 문답 — 라운드(`_interview_round`) · 확정 요약(`_summarize`) 둘 다 mock 갈래가 **같은 자리의 재료**(패키지 · 이력 ·
+    기억 · 관문 실패)에서 규칙으로 만든다. 그 함수를 mock으로 다시 불러 같은 답을 낸다(보낼 크기 줄은 이미 한 번 찍혔으니 숨긴다)."""
+    if row.get("tag") != "interview":                 # 같은 지점 이름을 쓰는 다른 태그(gateway.CALL_TAGS)는 이 줄이 아니다
+        return None
+    import contextlib
+    import io
+    from cli import interview as iv
+    for fn, args in (("_interview_round", ("pkg", "history", "context", "memory")), ("_summarize", ("pkg", "history", "context"))):
+        loc = _caller(fn, "cli/interview.py")
+        if loc is None:
+            continue
+        with contextlib.redirect_stdout(io.StringIO()):
+            got = _as_mock(getattr(iv, fn))(*[loc.get(a) for a in args])
+        return {"decisions": got} if fn == "_summarize" else got
+    return None
+
+
+def image_summary(row, schema, text, payload, **_):
+    """지점 ④ 그림 요약 — mock은 파서 안 고정 문자열(`parser.tagger.MOCK_IMAGE_SUMMARY`). 같은 글을 답으로(출처 표시는 live로 남는다)."""
+    from parser.tagger import MOCK_IMAGE_SUMMARY
+    if row.get("tag") != "image_summary":        # 같은 지점(④)의 쪽 판독(reading)은 이 줄이 아니다 — 책에 없음(스키마 최소 답)으로
+        return None
+    parts = (payload.get("messages") or [{}, {}])[1].get("content") or []
+    body = " ".join(p.get("text") or "" for p in parts if isinstance(p, dict)) if isinstance(parts, list) else str(parts)
+    m = re.search(r"\[그림\]\s*(\S+)", body)
+    return MOCK_IMAGE_SUMMARY.format(image_ref=m.group(1) if m else "")
+
+
+def sheet_role(row, schema, text, payload, **_):
+    """지점 ⑩ 시트 역할 — mock은 「로직과 같은 답(호출 0)」. 같은 행의 로직 판정을 실응답 꼴(`{role, reason}`)로."""
+    if row.get("tag") != "sheet_role":                 # 같은 지점 이름을 쓰는 다른 태그(gateway.CALL_TAGS)는 이 줄이 아니다
+        return None
+    loc = _caller("judge", "cli/sheet_gate.py")
+    r = (loc or {}).get("r") or {}
+    return {"role": r.get("logic") or "ref", "reason": "mock — 로직과 같은 답(호출 0)"}
+
+
+def schema_min(row, schema, text, payload, **_):
+    """스키마 최소 답(`llm_live.synth`) — 「책에 없음」과 같은 답을 책 줄로 앞세울 때(탐침에서 mock 같은 답이 판단 자리를 세우지 않는 줄)."""
+    from llm_live import synth                                   # noqa: E402 — 같은 폴더
+    return synth(schema) if schema else ""

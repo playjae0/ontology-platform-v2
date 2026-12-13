@@ -7,14 +7,14 @@
    {
     "message": {
      "role": "assistant",
-     "content": "{\"head\": {\"row\": 0, \"why\": \"\"}, \"ignore\": [], \"headings\": [], \"hint_status\": [], \"unsure\": []}"
+     "content": "null"
     }
    }
   ],
   "usage": {
    "prompt_tokens": 867,
-   "completion_tokens": 23,
-   "total_tokens": 891
+   "completion_tokens": 1,
+   "total_tokens": 868
   }
  },
  "chars": 4981,

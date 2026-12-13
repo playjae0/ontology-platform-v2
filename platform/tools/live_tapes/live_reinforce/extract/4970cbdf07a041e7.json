@@ -1,0 +1,33 @@
+{
+ "tag": "extract",
+ "key": "4970cbdf07a041e7",
+ "ids": [],
+ "res": {
+  "choices": [
+   {
+    "message": {
+     "role": "assistant",
+     "content": "{\"entities\": [], \"relations\": [], \"attach\": []}"
+    }
+   }
+  ],
+  "usage": {
+   "prompt_tokens": 1913,
+   "completion_tokens": 11,
+   "total_tokens": 1924
+  }
+ },
+ "chars": 8901,
+ "parts": {
+  "m0": "aa12743e9d",
+  "m1.categories": "e373378b1a",
+  "m1.relations": "972350f3b7",
+  "m1.value_categories": "09dffaa95b",
+  "m1.attach_candidates": "3758855997",
+  "m1.parent_candidates": "3758855997",
+  "m1.heading_candidates": "4f53cda18c",
+  "m1.structure_chain": "341302f94b",
+  "m1.chunk": "1b4c675aaf",
+  "response_format": "773c5377eb"
+ }
+}

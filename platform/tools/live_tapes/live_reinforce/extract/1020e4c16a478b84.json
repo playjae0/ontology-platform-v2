@@ -1,0 +1,33 @@
+{
+ "tag": "extract",
+ "key": "1020e4c16a478b84",
+ "ids": [],
+ "res": {
+  "choices": [
+   {
+    "message": {
+     "role": "assistant",
+     "content": "{\"entities\": [{\"surface\": \"노칭\", \"category\": \"Process\"}, {\"surface\": \"노칭 프레스\", \"category\": \"Unit\"}, {\"surface\": \"가압력\", \"category\": \"Property\"}], \"relations\": [], \"attach\": []}"
+    }
+   }
+  ],
+  "usage": {
+   "prompt_tokens": 1928,
+   "completion_tokens": 43,
+   "total_tokens": 1971
+  }
+ },
+ "chars": 8961,
+ "parts": {
+  "m0": "aa12743e9d",
+  "m1.categories": "e373378b1a",
+  "m1.relations": "972350f3b7",
+  "m1.value_categories": "09dffaa95b",
+  "m1.attach_candidates": "3758855997",
+  "m1.parent_candidates": "3758855997",
+  "m1.heading_candidates": "4f53cda18c",
+  "m1.structure_chain": "e96e6ab336",
+  "m1.chunk": "c3491f53dc",
+  "response_format": "773c5377eb"
+ }
+}

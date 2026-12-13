@@ -1,6 +1,6 @@
 {
  "tag": "extract",
- "key": "fc91d321e7d24a86",
+ "key": "77563050a133b785",
  "ids": [],
  "res": {
   "choices": [
@@ -12,22 +12,22 @@
    }
   ],
   "usage": {
-   "prompt_tokens": 1854,
+   "prompt_tokens": 1914,
    "completion_tokens": 11,
-   "total_tokens": 1865
+   "total_tokens": 1926
   }
  },
- "chars": 8665,
+ "chars": 8906,
  "parts": {
   "m0": "aa12743e9d",
   "m1.categories": "e373378b1a",
   "m1.relations": "972350f3b7",
   "m1.value_categories": "09dffaa95b",
-  "m1.attach_candidates": "b69b812c57",
-  "m1.parent_candidates": "b69b812c57",
+  "m1.attach_candidates": "3758855997",
+  "m1.parent_candidates": "3758855997",
   "m1.heading_candidates": "4f53cda18c",
-  "m1.structure_chain": "4f53cda18c",
-  "m1.chunk": "da958aadca",
+  "m1.structure_chain": "2db5b6878d",
+  "m1.chunk": "6c690ea697",
   "response_format": "773c5377eb"
  }
 }

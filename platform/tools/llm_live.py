@@ -149,8 +149,14 @@ def bad_answer(kind, schema):
 
 
 def _book_answer(book, point, tag, text):
-    """답 책에서 그 요청의 답 — `[{"tag", "contains"?, "answer"}]` 중 태그가 같고 `contains`가 요청 글에 있는 첫 줄."""
+    """답 책에서 그 요청의 답 — `[{"tag", "contains"?, "answer"}]` 중 태그가 같고 `contains`가 요청 글에 있는 첫 줄 ·
+    `{"$include": "<레포 경로>"}` 줄은 그 자리에서 다른 책을 이어 찾는다(앞 줄이 먼저)."""
     for row in book:
+        if row.get("$include"):
+            got = _book_answer(json.loads((ROOT / row["$include"]).read_text(encoding="utf-8")), point, tag, text)
+            if got is not None:
+                return got
+            continue
         if row.get("tag") not in (tag, point):
             continue
         c = row.get("contains")

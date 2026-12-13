@@ -1,0 +1,12 @@
+[
+ {
+  "tag": "structure",
+  "$note": "탐침 전용 — mock 같은 답(힌트 없음 → 판정 없음)이면 시트 구조 판단 자리(ingest.structure.sheet)가 서지 않는다. 자리를 세우려고 스키마 최소 답을 앞세운다(내용은 판정 근거가 아니다)",
+  "answer": {
+   "$py": "schema_min"
+  }
+ },
+ {
+  "$include": "platform/tools/live_books/mock_equiv.json"
+ }
+]

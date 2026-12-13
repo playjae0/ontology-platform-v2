@@ -1,5 +1,19 @@
 [
  {
+  "tag": "interview",
+  "answer": {
+   "$py": "interview"
+  },
+  "$note": "문답 요청의 point는 generate다(같은 모델 설정) — generate 줄보다 앞에 둔다"
+ },
+ {
+  "tag": "structure",
+  "answer": {
+   "$py": "structure"
+  },
+  "$note": "구조 요청의 point는 outline이다 — outline 줄보다 앞에 둔다"
+ },
+ {
   "tag": "interpret",
   "$note": "mock 힌트 B233S@interpret.json을 실응답 꼴로(쪽 · 파일 요약)",
   "answer": {
@@ -75,6 +89,24 @@
   "$note": "mock 문형 규칙을 그 호출의 재료로(호출 단위는 실호출 그대로 — 슬라이드 묶음)",
   "answer": {
    "$py": "extract"
+  }
+ },
+ {
+  "tag": "outline",
+  "answer": {
+   "$py": "outline"
+  }
+ },
+ {
+  "tag": "image_summary",
+  "answer": {
+   "$py": "image_summary"
+  }
+ },
+ {
+  "tag": "sheet_role",
+  "answer": {
+   "$py": "sheet_role"
   }
  }
 ]
