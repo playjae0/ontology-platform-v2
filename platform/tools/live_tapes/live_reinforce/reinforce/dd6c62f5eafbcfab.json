@@ -1,0 +1,31 @@
+{
+ "tag": "reinforce",
+ "key": "dd6c62f5eafbcfab",
+ "ids": [],
+ "res": {
+  "choices": [
+   {
+    "message": {
+     "role": "assistant",
+     "content": "{\"pick\": {\"id\": \"c1\", \"rel\": null, \"evidence\": \"노칭 프레스와 그 부속 이송 장치, 금형 교환 설비에 적용한다.\"}}"
+    }
+   }
+  ],
+  "usage": {
+   "prompt_tokens": 624,
+   "completion_tokens": 21,
+   "total_tokens": 646
+  }
+ },
+ "chars": 2922,
+ "parts": {
+  "m0": "86570396f8",
+  "m1.entity": "875fa20e59",
+  "m1.chunk": "ea545c7b66",
+  "m1.headings": "4f53cda18c",
+  "m1.structure": "db269d53bb",
+  "m1.candidates": "256111535b",
+  "m1.relations": "972350f3b7",
+  "response_format": "9fe43ad9d7"
+ }
+}

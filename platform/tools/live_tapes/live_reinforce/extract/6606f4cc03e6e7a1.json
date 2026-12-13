@@ -1,0 +1,33 @@
+{
+ "tag": "extract",
+ "key": "6606f4cc03e6e7a1",
+ "ids": [],
+ "res": {
+  "choices": [
+   {
+    "message": {
+     "role": "assistant",
+     "content": "{\"entities\": [{\"surface\": \"스태킹\", \"category\": \"Process\"}, {\"surface\": \"적층\", \"category\": \"Process\"}], \"relations\": [], \"attach\": []}"
+    }
+   }
+  ],
+  "usage": {
+   "prompt_tokens": 1936,
+   "completion_tokens": 32,
+   "total_tokens": 1969
+  }
+ },
+ "chars": 8995,
+ "parts": {
+  "m0": "aa12743e9d",
+  "m1.categories": "e373378b1a",
+  "m1.relations": "972350f3b7",
+  "m1.value_categories": "09dffaa95b",
+  "m1.attach_candidates": "3758855997",
+  "m1.parent_candidates": "eebdd083ff",
+  "m1.heading_candidates": "4f53cda18c",
+  "m1.structure_chain": "d77e1ad934",
+  "m1.chunk": "76877bc46b",
+  "response_format": "773c5377eb"
+ }
+}

@@ -27,7 +27,7 @@
 from __future__ import annotations
 
 import argparse
-import select
+import queue
 import contextlib
 import hashlib
 import json
@@ -82,9 +82,12 @@ def _where(skip_files):
 
 
 def norm_text(s, roots=()):
-    """녹화 키용 정규형 — 임시 경로 · 시각 · ULID를 지운다."""
+    """녹화 키용 정규형 — 임시 경로 · 시각 · ULID를 지운다. 줄끝(CRLF)과 JSON 속 역슬래시 경로(Windows)도 같은 꼴로."""
+    s = s.replace("\r\n", "\n").replace("\\r\\n", "\\n")
     for r in sorted({str(x) for x in roots if x}, key=len, reverse=True):
         s = s.replace(r, "<ROOT>")
+        if "\\" in r:
+            s = s.replace(r.replace("\\", "\\\\"), "<ROOT>")
     s = ULID.sub("<ULID>", s)
     return ISO.sub("<T>", s)
 
@@ -245,6 +248,14 @@ def install(lazy=False, gw=None):
     out = Path(os.environ["ONTO_LIVE_OUT"])
     mode = os.environ.get("ONTO_LIVE_ANSWER", "synth")
     bad = dict(x.split(":", 1) for x in filter(None, os.environ.get("ONTO_LIVE_BAD", "").split(",")))
+    # `태그:꼴@n` — 그 태그의 n번째 호출부터만 틀린 꼴(예: embed:empty@3 — 사전 점검 · 첫 호출은 지나 본 단계에서 깨지는지)
+    bad_from = {t: int(k.split("@", 1)[1]) for t, k in bad.items() if "@" in k}
+    bad = {t: k.split("@", 1)[0] for t, k in bad.items()}
+    seen_n = {}
+
+    def is_bad(t):
+        seen_n[t] = seen_n.get(t, 0) + 1
+        return t in bad and seen_n[t] >= bad_from.get(t, 1)
     book = json.loads(Path(os.environ["ONTO_LIVE_BOOK"]).read_text(encoding="utf-8")) if os.environ.get("ONTO_LIVE_BOOK") else []
     roots = tuple(filter(None, os.environ.get("ONTO_LIVE_ROOTS", "").split(os.pathsep))) + (str(ROOT),)
     # 부른 자리(`at`)를 셀 때 건너뛸 파일 — 이 파일 · 게이트웨이 · 작업대의 LLM 관측(llm_tap — 화면 경로에서 chat을 한 겹 더 감싼다)
@@ -312,6 +323,16 @@ def install(lazy=False, gw=None):
             inp = payload.get("input") or []
             inp = [inp] if isinstance(inp, str) else inp
             row.update(n_inputs=len(inp), sample=inp[:3])
+            if is_bad("embed"):                                      # 받는 쪽 시험 — 임베딩 응답의 틀린 꼴(13 회차 · 지점 ③)
+                kind = bad["embed"]
+                row.update(answered=f"bad:{kind}")
+                write(row)
+                if kind == "notjson":                                # 진짜 `_post`는 본문을 json.loads 한다 — 그 자리의 예외 그대로
+                    raise json.JSONDecodeError("Expecting value", "<html>gateway error</html>", 0)
+                return {"empty": {"data": [], "usage": {"prompt_tokens": 0, "total_tokens": 0}},
+                        "nokeys": {},
+                        "wrongtype": {"data": [{"embedding": "벡터 아님", "index": 0}],
+                                      "usage": {"prompt_tokens": 0, "total_tokens": 0}}}[kind]
             if mode == "record" and may_record("embed"):          # 진짜 게이트웨이 — 받은 그대로 녹화
                 try:
                     res = post0(url, payload, key, timeout)
@@ -343,7 +364,7 @@ def install(lazy=False, gw=None):
                 tape_put(tape, row, payload, res, roots)
             write(row)
             return res
-        if tag in bad:
+        if is_bad(tag):
             content, how = bad_answer(bad[tag], schema), f"bad:{bad[tag]}"
         elif mode == "record" and may_record(tag):                   # 진짜 게이트웨이 — 받은 응답 그대로 녹화 · 돌려준다
             try:
@@ -455,6 +476,8 @@ def after_import(name, fn):
 
 
 def child_main(argv):
+    if os.environ.get("ONTO_LIVE_HIDE"):
+        hide_tools(os.environ["ONTO_LIVE_HIDE"].split(","))
     sys.path.insert(0, str(ROOT))
     os.chdir(ROOT)
     install()
@@ -482,6 +505,10 @@ def live_env(home, out, *, answer="synth", book=None, bad=None, extra_roots=(), 
         env["ONTO_CONFIG"] = str(real_config)
         for k in ("LLM_GATEWAY_URL", "CHAT_MODEL", "EMBED_MODEL", "LLM_RETRY", "LLM_TIMEOUT"):
             env.pop(k, None)
+        if "embed" not in (record_only or ()):
+            # 임베딩을 녹화하지 않으면 **이 장치의 해시 벡터**로 — 사내 설정이 로컬 모델(EMBED_BACKEND=local)이어도.
+            # 로컬 모델 벡터는 테이프에 남지 않아 다른 기계의 재생(해시 벡터)과 후보 좁힘이 갈라진다.
+            env["EMBED_BACKEND"] = "gateway"
     if record_cap:
         env["ONTO_LIVE_RECORD_CAP"] = str(record_cap)
     if record_only:
@@ -525,18 +552,33 @@ def _wchan(pid):
         return "?"
 
 
+def _pump(stream, q):
+    while True:
+        try:
+            ch = stream.read1(65536)
+        except (OSError, ValueError):
+            ch = b""
+        q.put(ch)
+        if not ch:
+            return
+
+
 def drive(argv, answers, picks, env, wait=600, idle=90, expect=None):
     """`--io json`으로 돌리며 need마다 시나리오 답 · 다 쓰면 첫 선택지(실호출 전용 표시)."""
     p = subprocess.Popen(_child([*argv, "--io", "json", "--by", BY]), cwd=str(ROOT), env=env, stdin=subprocess.PIPE,
                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     screen, needs, events, buf, t0 = [], [], [], b"", time.time()
     last, cur, j = time.time(), None, [0]
+    # 출력은 읽는 실 하나가 큐로 넘긴다 — select는 Windows에서 파이프를 못 기다린다(사내 PC 녹화 · 리눅스와 같은 한 길)
+    q, ended = queue.Queue(), None
+    threading.Thread(target=_pump, args=(p.stdout, q), daemon=True).start()
     while True:
-        r, _w, _x = select.select([p.stdout], [], [], 1.0)
-        if not r:
+        try:
+            ch = q.get(timeout=1.0)
+        except queue.Empty:
             if p.poll() is not None:
-                ch = p.stdout.read1(65536)
-                if not ch:
+                ended = ended or time.time()
+                if time.time() - ended > 10:        # 끝났는데 파이프가 안 닫힌다(손자 프로세스) — 더 기다리지 않는다
                     break
             elif time.time() - last > idle:
                 # 출력 없이 오래 멈췄다 — need를 내지 않고 표준 입력을 기다리면 이렇게 된다(판단 통로 밖의 물음 · 발견으로 남긴다)
@@ -548,7 +590,6 @@ def drive(argv, answers, picks, env, wait=600, idle=90, expect=None):
                 screen.append("[llm_live] 기다림 초과 — 끝냈다")
                 break
             continue
-        ch = p.stdout.read1(65536)
         if not ch:
             break
         last = time.time()
@@ -632,8 +673,11 @@ PREP_BUILTIN = (("cp_live", "process", "tests/fixtures/raw/CP01.xlsx"), ("pfmea_
 
 
 def run_one(name, *, out=None, answer="synth", book=None, bad=None, keep=True, mock=False, prep_builtin=False, expect=None,
-            tape=None, tape_write=False, real_config=None, record_cap=0, record_only=()):
+            tape=None, tape_write=False, real_config=None, record_cap=0, record_only=(), hide=None):
     sc = find(name)
+    if hide is None and answer == "replay" and tape:
+        hide = tape_hide(tape)                             # 녹화한 기계에 없던 도구(PyMuPDF · soffice)는 가리고 재생한다(캡처 · 쪽 그림이 같아야 같은 요청)
+    hide = tuple(hide or ())
     out = Path(out or tempfile.mkdtemp(prefix=f"live_{name}_"))
     out.mkdir(parents=True, exist_ok=True)
     (out / "requests.jsonl").write_text("", encoding="utf-8")
@@ -641,6 +685,12 @@ def run_one(name, *, out=None, answer="synth", book=None, bad=None, keep=True, m
     env = mock_twin_env(home, out, out / "fixtures") if mock else live_env(home, out, answer=answer, book=book, bad=bad,
                                                                           tape=tape, tape_write=tape_write, real_config=real_config,
                                                                           record_cap=record_cap, record_only=record_only)
+    if hide and not mock:
+        env["ONTO_LIVE_HIDE"] = ",".join(hide)
+    if answer == "replay" and tape and (Path(tape) / "machine.json").exists():
+        # 원본은 모델 이름을 상태에 남긴다(예: 표기 검토 기록) — 녹화 때 이름으로 재생해야 상태가 같다
+        m = json.loads((Path(tape) / "machine.json").read_text(encoding="utf-8"))
+        env.update({k: m[n] for k, n in (("CHAT_MODEL", "chat_model"), ("EMBED_MODEL", "embed_model")) if m.get(n)})
     sub = lambda argv: [a.replace("{GEN}", str(gen)) for a in argv]          # noqa: E731
     setup = []
     # 실호출 루트는 레포 seed를 덮지 않는다(운영과 같다 — B79 ①) · 사내는 사람이 층 자산을 놓는다(런북 단계 1 `cp -r`).
@@ -672,9 +722,11 @@ def run_one(name, *, out=None, answer="synth", book=None, bad=None, keep=True, m
             f.write(json.dumps({"kind": "step", "step": i, "run": st["run"]}, ensure_ascii=False) + "\n")
         argv_ = [a for a in sub(st["run"]) if not (a == "--allow-mock" and not mock)] + \
             (["--allow-mock"] if mock and "--allow-mock" not in st["run"] and st["run"][:1] in (["ingest-file"], ["register"]) else [])   # mock 산출 허락(cli/_gate.py — 화면 서버와 같다 · ops는 받지 않는다)
-        if not mock and _no_capture_needed(argv_):
-            argv_ += ["--no-capture"]       # 이 기계에 캡처 길(PyMuPDF)이 없다 — 원본이 안내하는 대체 손잡이(기록에 남는다)
-            subst.append({"step": i, "add": "--no-capture", "why": "캡처 길 없음(PyMuPDF 미설치) — 사전 점검이 파싱 전에 멈춘다"})
+        if not mock and _no_capture_needed(argv_, hide):
+            argv_ += ["--no-capture"]       # 이 기계(또는 테이프 조건)에 캡처 길이 없다 — 원본이 안내하는 대체 손잡이(기록에 남는다)
+            subst.append({"step": i, "add": "--no-capture",
+                          "why": "캡처 길 없음(" + (f"테이프 조건으로 {'·'.join(hide)} 가림" if hide else "PyMuPDF · soffice/옆 PDF") +
+                                 ") — 사전 점검이 파싱 전에 멈춘다"})
         ex_ = None if expect is None else [n["site"] for n in expect if n.get("step") == i and not n.get("extra")]
         sc_, nd, _ev, rc_ = drive(argv_, st.get("say", []), st.get("pick"), env, expect=ex_)
         screen += f"\n===== [{i}] {' '.join(st['run'])} → rc {rc_}\n" + sc_
@@ -698,19 +750,74 @@ def run_one(name, *, out=None, answer="synth", book=None, bad=None, keep=True, m
             "strict_bad": [r["tag"] for r in reqs if r.get("strict_issues")],
             "answered": sorted({f"{r['tag']}={r.get('answered')}" for r in reqs if r.get("answered")}), "subst": subst, "out": str(out)}
     (out / "summary.json").write_text(json.dumps(summ, ensure_ascii=False, indent=1), encoding="utf-8")
+    if tape and (tape_write or answer == "record"):
+        Path(tape).mkdir(parents=True, exist_ok=True)       # 녹화한 기계 조건을 테이프에 남긴다(재생이 같은 조건을 고른다)
+        names = {"chat_model": env.get("CHAT_MODEL"), "embed_model": env.get("EMBED_MODEL")}
+        if real_config:                                     # 녹화 — 모델 이름은 사람이 둔 설정 파일에서(열쇠는 적지 않는다)
+            with contextlib.suppress(Exception):
+                cfg = json.loads(Path(real_config).read_text(encoding="utf-8-sig"))
+                names = {"chat_model": cfg.get("CHAT_MODEL"), "embed_model": cfg.get("EMBED_MODEL")}
+        (Path(tape) / "machine.json").write_text(json.dumps({**machine(hide), **names, "platform": sys.platform},
+                                                            ensure_ascii=False), encoding="utf-8")
     (out / "setup.json").write_text(json.dumps(setup, ensure_ascii=False, indent=1), encoding="utf-8")
     return summ, screen
 
 
-def _no_capture_needed(argv):
-    """실호출 PPT · PDF 인입에 캡처 길이 이 기계에 없는가 — 있으면 원본 그대로(캡처 붙여) 돈다."""
-    if not argv or argv[0] != "ingest-file" or "--no-capture" in argv:
-        return False
-    if not any(str(a).lower().endswith((".pptx", ".ppt", ".pdf")) for a in argv[1:]):
+def _captures(argv):
+    """PPT · PDF 인입 — 캡처 길(PyMuPDF)이 끼는 줄인가."""
+    return bool(argv) and argv[0] == "ingest-file" and "--no-capture" not in argv and \
+        any(str(a).lower().endswith((".pptx", ".ppt", ".pdf")) for a in argv[1:])
+
+
+def machine(hide=()):
+    """캡처에 끼는 이 기계의 도구 — PyMuPDF · soffice(원본 parser/render.py의 판정 그대로 · 가린 것은 없음으로)."""
+    sys.path.insert(0, str(ROOT))
+    from parser import render
+    return {"pymupdf": "pymupdf" not in hide and render.pymupdf() is not None,
+            "soffice": "soffice" not in hide and render.find_soffice()[0] is not None}
+
+
+def tape_hide(tape):
+    """테이프를 녹화한 기계에 없던 도구 중 여기에 있는 것 — 재생에서 가린다(machine.json이 없으면 가리지 않는다)."""
+    f = Path(tape) / "machine.json"
+    if not f.exists():
+        return ()
+    m, here = json.loads(f.read_text(encoding="utf-8")), machine()
+    return tuple(k for k in ("pymupdf", "soffice") if m.get(k) is False and here[k])
+
+
+PYMUPDF_MODS = ("pymupdf", "fitz", "pymupdf4llm", "pymupdf_layout")
+
+
+def hide_tools(hide):
+    """이 프로세스에서 도구를 없는 것처럼 — 그 도구 없이 녹화한 테이프를 같은 조건으로 재생(원본 코드는 그대로 · 찾기만 막는다)."""
+    import importlib.abc
+    if "pymupdf" in hide:
+        class _Hide(importlib.abc.MetaPathFinder):
+            def find_spec(self, fullname, path=None, target=None):
+                if fullname.split(".")[0] in PYMUPDF_MODS:
+                    raise ModuleNotFoundError(f"No module named '{fullname}' (llm_live: 테이프 조건으로 가림)", name=fullname)
+                return None
+        for m in [m for m in sys.modules if m.split(".")[0] in PYMUPDF_MODS]:
+            del sys.modules[m]
+        sys.meta_path.insert(0, _Hide())
+    if "soffice" in hide:
+        after_import("parser.render", lambda m: setattr(m, "find_soffice", lambda: (None, None, "llm_live: 테이프 조건으로 가림")))
+
+
+def _no_capture_needed(argv, hide=()):
+    """실호출 PPT · PDF 인입에 캡처 길이 이 기계에 없는가 — 원본 판정(parser/render.capture_path) 그대로 · 가린 도구는 없음으로.
+    있으면 원본 그대로(캡처 붙여) 돈다."""
+    if not _captures(argv):
         return False
     try:
-        import importlib.util
-        return importlib.util.find_spec("pymupdf") is None and importlib.util.find_spec("fitz") is None
+        sys.path.insert(0, str(ROOT))
+        from parser import render
+        f = next(a for a in argv[1:] if str(a).lower().endswith((".pptx", ".ppt", ".pdf")))
+        if "pymupdf" in hide:
+            return True
+        ok, route, _why = render.capture_path(f)
+        return not ok or ("soffice" in hide and route == render.SOFFICE)
     except Exception:
         return True
 
@@ -809,8 +916,25 @@ BAD_PLAN = {
     "structure": "ingest_sheet_roles", "outline": "ingest_sheet_roles", "extract": "ingest_sheet_roles",
     "image_summary": "register_rehearsal", "deck": "ingest_interpret", "judge": "ingest_table", "gate_judge": "ingest_table",
     "coord_tag": "ingest_provisional",
+    # 13 회차 — 미검증 줄(시나리오는 platform/tools/live_scenarios · 제 답 책이 있으면 그것으로)
+    "struct_map": "live_struct_map", "gate_say": "live_gate_say", "reinforce": "live_reinforce",
+    "alias_review": "live_alias_review", "embed": "ingest_table", "interpret": "live_interpret", "reading": "live_struct_map",
 }
 BAD_KINDS = ("notjson", "empty", "nokeys", "wrongtype")
+#: 틀린 꼴을 그 태그의 n번째 호출부터 — 첫 호출이 사전 점검인 태그(임베딩)는 본 단계에서 깨질 때를 따로 본다
+BAD_FROM = {"embed": 3}
+
+
+def _parsed_chunks(run):
+    """`work/parsed/*.json`의 청크(자리 · 글) — 문서마다."""
+    out = {}
+    for f in sorted((Path(run) / "home" / "work" / "parsed").glob("*.json")):
+        try:
+            j = json.loads(f.read_text(encoding="utf-8"))
+        except Exception:                                    # noqa: BLE001
+            continue
+        out[f.name] = [(c.get("locator"), c.get("text")) for c in j.get("chunks") or []]
+    return out
 
 
 def _classify(run, good):
@@ -819,6 +943,9 @@ def _classify(run, good):
     tb = "Traceback (most recent call last)" in scr
     d = diff_snaps(snap_of(good), snap_of(run))
     tail = [l for l in scr.splitlines() if l.strip()][-4:]
+    pc = _parsed_chunks(good) != _parsed_chunks(run)          # 그래프를 안 만드는 실행(--split-only)도 나뉜 청크가 다르면 다른 결과다
+    if pc:
+        d = {**d, "differ": {**(d.get("differ") or {}), "work/parsed (청크)": [("청크 목록", "good", "이번")]}}
     if tb:
         how = "Traceback(처리 안 된 예외)"
     elif sm["rc"] != 0:
@@ -839,10 +966,14 @@ def badsweep_main(a):
     plan = {t: s for t, s in BAD_PLAN.items() if not a.only or t in a.only}
     scens = sorted(set(plan.values()))
 
+    def book_of(name):                                  # 시나리오가 제 답 책을 정했으면 그것(예: live_reinforce — 추출에 개체를 더한 책)
+        b = find(name).get("book")
+        return str(ROOT / b) if b else bk
+
     def good(name):
         mk, _ = run_one(name, out=out / f"{name}__mock", mock=True)
         exp = [json.loads(l) for l in (out / f"{name}__mock" / "needs.jsonl").read_text(encoding="utf-8").splitlines() if l.strip()]
-        run_one(name, out=out / f"{name}__good", answer="book", book=bk, prep_builtin=True, expect=exp)
+        run_one(name, out=out / f"{name}__good", answer="book", book=book_of(name), prep_builtin=True, expect=exp)
         return name, exp
     with ThreadPoolExecutor(a.jobs) as ex:
         exps = dict(ex.map(good, scens))
@@ -851,7 +982,8 @@ def badsweep_main(a):
         tag, kind = job
         name = plan[tag]
         o = out / f"{name}__{re.sub(r'[^a-z_]', 'Q', tag)}__{kind}"
-        run_one(name, out=o, answer="book", book=bk, bad=[f"{tag}:{kind}"], prep_builtin=True, expect=exps[name])
+        at = f"@{BAD_FROM[tag]}" if tag in BAD_FROM else ""
+        run_one(name, out=o, answer="book", book=book_of(name), bad=[f"{tag}:{kind}{at}"], prep_builtin=True, expect=exps[name])
         hit = sum(1 for l in (o / "requests.jsonl").read_text(encoding="utf-8").splitlines()
                   if l.strip() and json.loads(l).get("answered", "").startswith("bad:"))
         return {"tag": tag, "kind": kind, "scenario": name, "bad_sent": hit, **_classify(o, out / f"{name}__good")}
@@ -873,7 +1005,9 @@ def replaycheck_main(a):
     for name in names:
         out = Path(tempfile.mkdtemp(prefix=f"replay_{name}_"))
         tape = TAPES / name
-        b, _ = run_one(name, out=out / "book", answer="book", book=str(ROOT / a.book), prep_builtin=True)
+        own = find(name).get("book")                       # 시나리오가 제 답 책을 정했으면 그것(테이프를 만든 책과 같아야 한다)
+        hide = tape_hide(tape)                              # 녹화 조건(캡처 도구 유무)을 두 실행에 똑같이
+        b, _ = run_one(name, out=out / "book", answer="book", book=str(ROOT / (own or a.book)), prep_builtin=True, hide=hide)
         r, _ = run_one(name, out=out / "replay", answer="replay", tape=tape, prep_builtin=True)
         reqs = [json.loads(l) for l in (out / "replay" / "requests.jsonl").read_text(encoding="utf-8").splitlines() if l.strip()]
         miss = [x["tag"] for x in reqs if x.get("answered") == "replay-miss"]
@@ -897,6 +1031,9 @@ def replaycheck_main(a):
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
+    for st in (sys.stdout, sys.stderr):                    # Windows 콘솔(cp949)에서도 한글 · 기호가 깨져 멈추지 않게
+        with contextlib.suppress(Exception):
+            st.reconfigure(encoding="utf-8", errors="replace")
     if argv and argv[0] == "child":
         return child_main(argv[1:])
     ap = argparse.ArgumentParser()
@@ -916,6 +1053,7 @@ def main(argv=None):
     r.add_argument("--bad", action="append", default=[])
     r.add_argument("--tail", type=int, default=25)
     r.add_argument("--mock", action="store_true", help="같은 시나리오를 mock 갈래로(대조용 쌍둥이)")
+    r.add_argument("--hide", default="", help="이 실행에서 없는 것처럼 둘 캡처 도구(pymupdf,soffice) — 녹화 조건 고정 · 테이프에 남는다")
     d = sp.add_parser("diff", help="두 실행(out 폴더)의 상태 스냅샷 대조 — io_compare.snapshot 규칙")
     d.add_argument("a")
     d.add_argument("b")
@@ -961,7 +1099,8 @@ def main(argv=None):
     summ, screen = run_one(a.name, out=a.out, answer=answer, book=book, bad=a.bad, mock=a.mock,
                            tape=a.tape, tape_write=a.tape_write, real_config=a.config,
                            record_cap=a.record_cap if answer == "record" else 0, record_only=a.record_only if answer == "record" else (),
-                           prep_builtin=a.prep or answer in ("record", "replay"))
+                           prep_builtin=a.prep or answer in ("record", "replay"),
+                           hide=tuple(filter(None, a.hide.split(","))) or None)
     print(json.dumps(summ, ensure_ascii=False, indent=1))
     if a.tail:
         print("\n".join(screen.splitlines()[-a.tail:]))

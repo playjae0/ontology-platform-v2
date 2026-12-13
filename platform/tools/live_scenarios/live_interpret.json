@@ -1,0 +1,49 @@
+{
+ "what": "인입 — 시험 덱(B233S) 쪽 해석(④ interpret) · 답 책 interpret_b233s.json(mock 힌트 B233S@deck · @interpret를 실응답 꼴로) — mock과 쪽 해석 · 덱 · 청크가 같아야 한다",
+ "pre": [
+  {
+   "ppt": "B233S.pptx"
+  }
+ ],
+ "setup": [
+  [
+   "register",
+   "generate",
+   "bppt",
+   "process",
+   "{GEN}/B233S.pptx",
+   "--allow-mock"
+  ],
+  [
+   "register",
+   "confirm",
+   "bppt",
+   "--by",
+   "작업대",
+   "--allow-mock"
+  ]
+ ],
+ "run": [
+  "ingest-file",
+  "{GEN}/B233S.pptx",
+  "--doc-type",
+  "bppt",
+  "--allow-mock",
+  "--split-only",
+  "--step",
+  "--interpret"
+ ],
+ "say": [
+  "c",
+  "c",
+  "c"
+ ],
+ "pick": [
+  null,
+  null,
+  {
+   "verb": "continue"
+  }
+ ],
+ "book": "platform/tools/live_books/interpret_b233s.json"
+}

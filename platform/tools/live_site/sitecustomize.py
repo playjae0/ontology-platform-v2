@@ -17,6 +17,8 @@ if os.environ.get("ONTO_LIVE_OUT") and os.environ.get("USE_MOCK") == "0":
             sys.path.insert(0, _p)
     try:
         import llm_live as _ll
+        if os.environ.get("ONTO_LIVE_HIDE"):
+            _ll.hide_tools(os.environ["ONTO_LIVE_HIDE"].split(","))   # 테이프 조건(그 도구 없이 녹화)을 자식 프로세스에도
         # 그 프로세스가 게이트웨이를 스스로 적재할 때만 설치한다 — 미리 적재하면 「관문은 LLM을 부르지 않는다」(G54)가 깨진다
         _ll.after_import("core.llm.gateway", lambda m: _ll.install(lazy=True, gw=m))
     except Exception as _e:                      # noqa: BLE001 — 설치 실패는 기록하고 원본을 그대로 돈다

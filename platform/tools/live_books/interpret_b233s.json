@@ -1,0 +1,80 @@
+[
+ {
+  "tag": "interpret",
+  "$note": "mock 힌트 B233S@interpret.json을 실응답 꼴로(쪽 · 파일 요약)",
+  "answer": {
+   "$py": "interpret",
+   "args": {
+    "doc": "B233S"
+   }
+  }
+ },
+ {
+  "tag": "deck",
+  "$note": "mock 힌트 B233S@deck.json을 실응답 꼴로",
+  "answer": {
+   "$py": "deck",
+   "args": {
+    "doc": "B233S"
+   }
+  }
+ },
+ {
+  "tag": "generate",
+  "$note": "mock 갈래가 고르는 fixture(<이름>_rev<n> → <이름> · 내장 포함)를 실응답 꼴로 · pfmea_live는 어댑터가 읽지 않는 스키마 필드(effect_detail)를 뺀다 — 내장 자산이 현 관문 G4G를 못 넘기 때문(원본 안건)",
+  "answer": {
+   "$py": "generate_mock",
+   "args": {
+    "alias": {
+     "cp_live": "cp",
+     "pfmea_live": "pfmea"
+    },
+    "drop_unread": [
+     "pfmea_live"
+    ]
+   }
+  }
+ },
+ {
+  "tag": "alias_review",
+  "$note": "mock 픽스처 창작 답(tests/fixtures/alias_review.json) · 그 밖은 맞음 · 후보는 애매 — judge 줄보다 앞(지점 이름이 judge라 그 줄로 떨어지지 않게)",
+  "answer": {
+   "$py": "alias_review"
+  }
+ },
+ {
+  "tag": "gate_say",
+  "$note": "mock 픽스처(tests/fixtures/gate_say.json) 말 → 답을 엄격 꼴로 — judge 줄보다 앞",
+  "answer": {
+   "$py": "gate_say"
+  }
+ },
+ {
+  "tag": "struct_map",
+  "$note": "mock 갈래 없음 → 파서 휴리스틱(HEADING_RE)과 같은 제목을 실응답 꼴로",
+  "answer": {
+   "$py": "struct_map"
+  }
+ },
+ {
+  "tag": "reinforce",
+  "$note": "mock 갈래 없음 → 받는 쪽 검사를 지나는 꼴(첫 후보 · 관계 null · 원문 근거)",
+  "answer": {
+   "$py": "reinforce"
+  }
+ },
+ {
+  "tag": "judge",
+  "$note": "mock 고정 로직(core/matcher.py mock 갈래) — 2차 판정은 uncertain(=1차 그대로)",
+  "answer": {
+   "$py": "judge"
+  }
+ },
+ {
+  "tag": "extract",
+  "$note": "mock 문형 규칙을 그 호출의 재료로(호출 단위는 실호출 그대로 — 슬라이드 묶음)",
+  "answer": {
+   "$py": "extract"
+  }
+ }
+]

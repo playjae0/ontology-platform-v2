@@ -1,0 +1,32 @@
+{
+ "tag": "structure",
+ "key": "539261c60346266c",
+ "ids": [],
+ "res": {
+  "choices": [
+   {
+    "message": {
+     "role": "assistant",
+     "content": "{\"head\": {\"row\": 0, \"why\": \"\"}, \"ignore\": [], \"headings\": [], \"hint_status\": [], \"unsure\": []}"
+    }
+   }
+  ],
+  "usage": {
+   "prompt_tokens": 796,
+   "completion_tokens": 23,
+   "total_tokens": 820
+  }
+ },
+ "chars": 4697,
+ "parts": {
+  "m0": "06d7351fe9",
+  "m1.task": "bb4dd8a188",
+  "m1.sheet": "de64f590a2",
+  "m1.view": "1f4b0f3f2e",
+  "m1.facts": "373755c71f",
+  "m1.ref": "4f53cda18c",
+  "m1.hints": "4f53cda18c",
+  "m1.retry": "c638fe290e",
+  "response_format": "ce0a6ec853"
+ }
+}

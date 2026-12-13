@@ -16,6 +16,34 @@
   }
  },
  {
+  "tag": "alias_review",
+  "$note": "mock 픽스처 창작 답(tests/fixtures/alias_review.json) · 그 밖은 맞음 · 후보는 애매 — judge 줄보다 앞(지점 이름이 judge라 그 줄로 떨어지지 않게)",
+  "answer": {
+   "$py": "alias_review"
+  }
+ },
+ {
+  "tag": "gate_say",
+  "$note": "mock 픽스처(tests/fixtures/gate_say.json) 말 → 답을 엄격 꼴로 — judge 줄보다 앞",
+  "answer": {
+   "$py": "gate_say"
+  }
+ },
+ {
+  "tag": "struct_map",
+  "$note": "mock 갈래 없음 → 파서 휴리스틱(HEADING_RE)과 같은 제목을 실응답 꼴로",
+  "answer": {
+   "$py": "struct_map"
+  }
+ },
+ {
+  "tag": "reinforce",
+  "$note": "mock 갈래 없음 → 받는 쪽 검사를 지나는 꼴(첫 후보 · 관계 null · 원문 근거)",
+  "answer": {
+   "$py": "reinforce"
+  }
+ },
+ {
   "tag": "judge",
   "$note": "mock 고정 로직(core/matcher.py mock 갈래) — 2차 판정은 uncertain(=1차 그대로)",
   "answer": {

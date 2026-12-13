@@ -1,0 +1,6 @@
+{
+ "what": "인입 — 표 문서(CP01) 골격 칸 한 줄을 사람 말로 처분(⑪ 말 해석 gate_say): 글쇠가 아닌 말 → 해석 보이기 → Enter로 확정",
+ "setup": [],
+ "run": ["ingest-file", "tests/fixtures/raw/CP01.xlsx", "--allow-mock", "--step"],
+ "say": ["c", "c", "사이드 실링이랑 같은 거", "", "c", "c", "c", "c", "c", "c", "c", "c"]
+}

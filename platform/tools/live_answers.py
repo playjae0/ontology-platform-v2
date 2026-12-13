@@ -211,3 +211,117 @@ def extract(row, schema, text, payload):
     cid, chunk, cfg, vocab = ctx
     out = _as_mock(ex._mock_candidates)(cid, chunk.get("text", ""), cfg, vocab)
     return {k: v for k, v in out.items() if k != "chunk_id"}
+
+
+# ---------------------------------------------------------------- 13 회차 — 미검증 줄(⑦ · ⑪ 말 해석 · ⑫ · ② 동의어 검토)
+def _user_json(payload):
+    return json.loads((payload.get("messages") or [{}, {}])[1].get("content") or "null")
+
+
+def struct_map(row, schema, text, payload, **_):
+    """지점 ⑦ 구조 지도 — mock 갈래가 없다(`struct_mapper()`가 mock에서 None → 파서 휴리스틱). 그 휴리스틱(`parser.struct_map.HEADING_RE`)이
+    낼 제목을 실응답 꼴(`headings[{row, level}]`)로 — 같은 답이면 실호출 지도 = 휴리스틱 지도여야 한다."""
+    from parser.struct_map import HEADING_RE
+    body = (payload.get("messages") or [{}, {}])[1].get("content") or ""
+    heads = []
+    for line in body.splitlines():
+        n, _, t = line.partition("\t")
+        m = HEADING_RE.match(t.strip())
+        if m and n.strip().isdigit():
+            heads.append({"row": int(n), "level": len(m.group(1).split("."))})
+    return {"headings": heads, "note": None}
+
+
+def gate_say(row, schema, text, payload, **_):
+    """지점 ⑪ 사람 말 해석 — mock 픽스처(`tests/fixtures/gate_say.json` · 말 → 답 · 없으면 「모름」)를 **엄격 스키마 꼴**(쓰지 않는 칸 null)로."""
+    from core.state import fixtures
+    from core.state import gate_say as GS
+    said = str((_user_json(payload) or {}).get("사람 말") or "").strip()
+    a = fixtures.answers("gate_say").get(said) or {"kind": GS.UNKNOWN, "confidence": 0.0, "why": "mock — 창작 답 없음"}
+    out = {k: None for k in GS.SCHEMA["required"]}
+    out.update(a)
+    return out
+
+
+def alias_review(row, schema, text, payload, **_):
+    """지점 ② 동의어 검토 — mock 갈래(`core/state/alias_review._mock` — 픽스처 창작 답 · 그 밖은 맞음 · 후보는 애매)를 그 요청의 짝 목록으로."""
+    from core.state import fixtures
+    book = fixtures.answers("alias_review")
+    out = []
+    for it in _user_json(payload) or []:
+        hit = None
+        for verdict in ("틀림", "애매", "후보"):
+            for e in book.get(verdict) or []:
+                if e.get("표기") == it.get("표기") and (verdict == "후보" or e.get("canonical") == it.get("canonical")):
+                    hit = (verdict, e)
+        if hit is None:
+            out.append({"id": it["id"], "verdict": "맞음" if it.get("종류") == "짝" else "애매",
+                        "why": "mock — 창작 답 없음", "suggest": None})
+        else:
+            v, e = hit
+            out.append({"id": it["id"], "verdict": "애매" if v == "후보" else v, "why": e.get("까닭") or "mock",
+                        "suggest": e.get("제안")})
+    return {"answers": out}
+
+
+def reinforce(row, schema, text, payload, **_):
+    """지점 ⑫ 연결 보강 — mock 갈래가 없다(`SELECT` None → 호출 0). 받는 쪽 검사(`_check`)를 통과하는 꼴의 답:
+    첫 후보 · 관계 null(카테고리쌍 매핑) · 근거 = 청크 원문에서 개체 이름이 든 줄. 판정의 옳고 그름은 보지 않는다(조립 · 받기 시험)."""
+    body = _user_json(payload) or {}
+    cands = body.get("candidates") or []
+    if not cands:
+        return {"pick": None}
+    ch = body.get("chunk")
+    txt = ch.get("text", "") if isinstance(ch, dict) else str(ch or "")
+    name = ((body.get("entity") or {}).get("name") or "").split("::")[-1].strip()     # canonical `공정::이름` — 원문에는 이름만
+    lines = [ln.strip() for ln in txt.splitlines() if ln.strip() and not ln.startswith("[문서:")]   # 맥락 줄(with_context)은 원문이 아니다
+    ev = next((ln for ln in lines if name and name in ln), lines[0] if lines else "")
+    return {"pick": {"id": cands[0]["id"], "rel": None, "evidence": ev}}
+
+
+def extract_plus(row, schema, text, payload, *, add=()):
+    """지점 ⑧ 추출 + **덧붙인 개체**(청크 원문에 있는 것만) — 보강(⑫)의 대상(엣지 없는 · 좌표 아닌 개체)을 만들기 위한 시험 답.
+    `add` = `[{"surface", "category"}]` · 원문에 없는 것은 넣지 않는다(지어낸 개체는 구축이 버린다)."""
+    base = extract(row, schema, text, payload) or {"entities": [], "relations": []}
+    from core.llm import gateway as gw
+    ctx = getattr(getattr(gw, "_LIVE_CTX", None), "extract", None)
+    body = (ctx[1].get("text", "") if ctx else "") or ""
+    have = {e.get("surface") for e in base.get("entities") or []}
+    for e in add:
+        if e["surface"] in body and e["surface"] not in have:
+            base.setdefault("entities", []).append(dict(e))
+    return base
+
+
+def interpret(row, schema, text, payload, *, doc):
+    """지점 ④ 쪽 해석 — mock 힌트(`tests/fixtures/extract_hints/<doc>@interpret.json` — `core/build/interpret._mock`과 같은 고르기)를 실응답 꼴로.
+    쪽 요청(사용자 글이 목록 — 첫 글 조각이 `{"page": 입력, "hint"?, "draft"?}`)이면 그 쪽 답(초안이 붙은 둘째 요청은 `final`) ·
+    파일 요약 요청(사용자 글이 `{"file": …}`)이면 힌트의 `file`. 힌트에 없는 쪽은 None(mock은 해석 없음 — 실호출은 최소 답이 나간다)."""
+    h = json.loads((FX / "extract_hints" / f"{doc}@interpret.json").read_text(encoding="utf-8"))
+    um = (payload.get("messages") or [{}, {}])[1].get("content")
+    if isinstance(um, str):
+        return h.get("file") if "file" in (json.loads(um or "{}") or {}) else None
+    data = json.loads(next((p["text"] for p in um if p.get("type") == "text"), "{}"))
+    got = (h.get("pages") or {}).get(str((data.get("page") or {}).get("page")))
+    if got is None:
+        return None
+    if "first" in got or "again" in got:
+        got = (got.get("again") or got) if data.get("hint") else got
+        got = got.get("final" if data.get("draft") else "first", got) if "first" in got else got
+    from llm_live import synth                                   # noqa: E402 — 같은 폴더
+    base = synth(schema) or {}
+    base.update(got)
+    return base
+
+
+def deck(row, schema, text, payload, *, doc):
+    """지점 ⑪ 덱 구조 — mock 힌트(`<doc>@deck.json` — `core/build/deck.hint_answer`)를 실응답 꼴로. 묶음 요청이면 그 묶음의 슬라이드만."""
+    h = json.loads((FX / "extract_hints" / f"{doc}@deck.json").read_text(encoding="utf-8"))
+    nums = {int(n) for n in re.findall(r'"slide":\s*(\d+)', (payload.get("messages") or [{}, {}])[1].get("content") or "")}
+    out = dict(h)
+    if nums:
+        out["slides"] = [s for s in h.get("slides") or [] if s.get("slide") in nums]
+    from llm_live import synth                                   # noqa: E402
+    base = synth(schema) or {}
+    base.update(out)
+    return base

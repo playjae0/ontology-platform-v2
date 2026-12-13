@@ -1,0 +1,27 @@
+{
+ "tag": "sheet_role",
+ "key": "8db048bf0741a86e",
+ "ids": [],
+ "res": {
+  "choices": [
+   {
+    "message": {
+     "role": "assistant",
+     "content": "{\"role\": \"read\", \"reason\": \"\"}"
+    }
+   }
+  ],
+  "usage": {
+   "prompt_tokens": 380,
+   "completion_tokens": 7,
+   "total_tokens": 388
+  }
+ },
+ "chars": 1821,
+ "parts": {
+  "m0": "7d2f576093",
+  "m1.sheet": "ff75f399e4",
+  "m1.head_rows": "bc2f3d8bb6",
+  "response_format": "55e499921a"
+ }
+}
