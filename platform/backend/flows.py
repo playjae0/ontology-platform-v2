@@ -46,6 +46,14 @@ DECK = {"ppt": "B233S.pptx"}
 #: 레포 · core · 원본 사본은 건드리지 않는다(사본은 매 세계 tests/fixtures에서 새로 뜬다). 첫 초안은 그대로라 관문 FAIL → 자동 재생성 → PASS가 화면에 보인다.
 MOCK_REGEN = {"regen": "ipqc", "src": "kit/참조어댑터/ipqc", "upto": 30}
 
+#: **실호출 경로에서만 서는 판단 자리**(PRECARD — 녹화 전 카드 미리 만들기) — 흐름이 `probe`를 지니면 서버가 mock이어도 그 흐름만
+#: 실호출 탐침 세계(`system_server.World._probe_of` — USE_MOCK=0 · 가짜 응답기 · 실전송 0)로 돈다. 답 책은 레포 상대 경로다.
+#: `platform/precards/books/`의 답은 **가짜 답**이다(원본이 받는 꼴 그대로 · 녹화 뒤 진짜 답으로 재확인) — 정답으로 읽지 않는다.
+#: 표본 사본은 `platform/precards/make_docs.py`(레포 표본을 한 군데만 바꾼 것). 쪽 판독(deck_read)은 쪽 캡처 길(PyMuPDF)이 있는
+#: 기계에서만 선다 — 없으면 원본이 안내하는 --no-capture가 붙고 판독은 건너뛴다(화면 줄에 이유).
+EQUIV = "platform/tools/live_books/mock_equiv.json"
+PC = "platform/precards/"
+
 FLOWS = [
     # ---------------------------------------------------------------- 작업대(03 시안 흐름 — ① 올리기 ② 등록 ③ 인입 ④ 결과)
     # 등록은 새 형식이어야 보인다 — mock에서 생성 초안(fixture)이 있는 표 형식은 ipqc뿐이라 IPQC01이다. CP01의 형식 cp는
@@ -78,11 +86,20 @@ FLOWS = [
     {"id": "coord", "func": "인입", "label": "노칭_CP01 — 파일명으로 문서 좌표 제안", "doc": "{GEN}/노칭_CP01.xlsx",
      "pre": [{"copy": RAW + "CP01.xlsx", "to": "노칭_CP01.xlsx"}],
      "steps": _ask(_ing("{GEN}/노칭_CP01.xlsx")), "sites": ["ingest.doc_coord"]},
+    {"id": "wb_coord", "func": "작업대", "stage": "ing",
+     "label": "문서 좌표 예시 — 노칭_CP01(파일명에 공정 이름) 인입 · 골격 나무 클릭", "doc": "{GEN}/노칭_CP01.xlsx",
+     "pre": [{"copy": RAW + "CP01.xlsx", "to": "노칭_CP01.xlsx"}],
+     "steps": _ask(_ing("{GEN}/노칭_CP01.xlsx", "--step")),
+     "hint": "원본은 파일명 조각이 골격 이름에 맞거나(제안) 골격 1단이 둘 이상일 때만 문서 좌표를 묻는다 — 그래서 파일명에 공정 이름을 붙인 "
+             "사본이다. 물음이 뜨면 오른쪽 골격 나무에서 노드를 누른다(누른 노드 = 문서 좌표 · 제안은 굵게). 그 뒤는 CP01 인입과 같다.",
+     "sites": ["ingest.doc_coord", "ingest.go.step", "ingest.gate_table", "ingest.go.judge_preview", "ingest.go.process_group",
+               "ingest.go.write_result"]},
     {"id": "mix", "func": "인입", "label": "MIX01 — 시트 역할(여러 시트 문서)", "doc": RAW + "MIX01.xlsx",
      "steps": _auto(_gen("brfq", "process", RAW + "RFQ01.xlsx"), _confirm("brfq")) + _ask(_ing(RAW + "MIX01.xlsx", dt="brfq")),
      "sites": ["ingest.sheet_roles"]},
     {"id": "mix_step", "func": "인입", "label": "MIX01 --step — 시트 구조 · 목차 노드화(실호출 경로에서만 묻는다 · 탐침 모드로 띄울 때)", "doc": RAW + "MIX01.xlsx",
      "steps": _auto(_gen("brfq", "process", RAW + "RFQ01.xlsx"), _confirm("brfq")) + _ask(_ing(RAW + "MIX01.xlsx", "--step", dt="brfq")),
+     "probe": {},                                  # 탐침만 고정 · 답은 서버 기본(책 없음 = 합성 답) — 답 책을 바꿔도 이 흐름이 묻는 자리는 그대로
      "sites": ["ingest.sheet_roles", "ingest.structure.sheet", "ingest.go.step", "ingest.go.outline_nodes", "ingest.go.write_result"]},
     {"id": "rfq", "func": "인입", "label": "RFQ01 — 산문 엑셀 인입 · 사람 후보", "doc": RAW + "RFQ01.xlsx",
      "steps": _auto(_gen("brfq", "process", RAW + "RFQ01.xlsx"), _review("brfq"), _confirm("brfq"))
@@ -106,6 +123,20 @@ FLOWS = [
      "steps": _auto(_gen("bppt", "process", "{GEN}/B233S.pptx"), _confirm("bppt"))
      + _ask(_ing("{GEN}/B233S.pptx", "--split-only", "--step", "--interpret", dt="bppt")),
      "sites": ["ingest.go.step", "ingest.deck", "ingest.interpret"]},
+    {"id": "ing_spread", "func": "인입", "label": "MIX01_twin --step — 시트 힌트가 뒤 시트로 번질지(실호출 경로 · 가짜 답)",
+     "doc": "{GEN}/MIX01_twin.xlsx", "pre": [{"copy": PC + "docs/MIX01_twin.xlsx", "to": "MIX01_twin.xlsx"}],
+     "steps": _auto(_gen("brfq", "process", RAW + "RFQ01.xlsx"), _confirm("brfq")) + _ask(_ing("{GEN}/MIX01_twin.xlsx", "--step", dt="brfq")),
+     "probe": {"book": PC + "books/structure_spread.json"},
+     "hint": "첫 시트 「사양」 구조 카드에서 힌트 「개요 본문 1~2는 무시」를 보내면 가짜 답이 R2~R3을 무시로 바꾸고, 같은 글 줄이 있는 "
+             "「사양(2)」로 번질지 묻는다. 답은 가짜(녹화 뒤 진짜 답으로 재확인).",
+     "sites": ["ingest.sheet_roles", "ingest.structure.sheet", "ingest.structure.spread", "ingest.go.step", "ingest.go.outline_nodes",
+               "ingest.go.write_result"]},
+    {"id": "deck_read", "func": "인입", "label": "시험 덱(pptx) — 덱 구조 뒤 쪽 판독 표(실호출 경로 · 쪽 캡처 필요)", "doc": "{GEN}/B233S.pptx",
+     "pre": [DECK], "probe": {"book": EQUIV},
+     "steps": _auto(_gen("bppt", "process", "{GEN}/B233S.pptx"), _confirm("bppt")) + _ask(_ing("{GEN}/B233S.pptx", "--step", dt="bppt")),
+     "hint": "쪽 판독은 쪽 캡처(PyMuPDF)가 있어야 선다. 판독 답은 가짜(최소 답)라 요약 · 상자는 비어 있다 — 녹화 뒤 진짜 답으로 재확인.",
+     "sites": ["ingest.go.step", "ingest.deck", "ingest.reading", "ingest.go.outline_nodes", "ingest.go.extract", "ingest.human_gate",
+               "ingest.go.write_result"]},
     {"id": "toc", "func": "인입", "label": "TOC01 — 렌즈 둘(공정 · 품질) 예고", "doc": RAW + "TOC01.xlsx",
      "steps": _auto(_gen("btoc", "process", RAW + "TOC01.xlsx"), _confirm("btoc"), ["register", "lenses", "btoc", "process,quality"])
      + _ask(_ing(RAW + "TOC01.xlsx", "--step", dt="btoc")),
@@ -126,6 +157,27 @@ FLOWS += [
      "steps": _ask(_gen("bdoc", "process", RAW + "DOC01.docx")), "sites": ["register.basic"]},
     {"id": "reg_roles", "func": "등록", "label": "RFQ01 — 시트 역할 · 고정 어댑터", "doc": RAW + "RFQ01.xlsx",
      "steps": _ask(_gen("brfq", "process", RAW + "RFQ01.xlsx")), "sites": ["register.sheet_roles", "register.basic"]},
+    {"id": "reg_variant", "func": "등록", "label": "IPQC02 — 이미 있는 양식과 헤더가 같다(그 새 판으로 고칠까)", "doc": RAW + "IPQC02.xlsx",
+     "pre": [MOCK_REGEN], "steps": _auto(_gen("ipqc", "process", RAW + "IPQC01.xlsx"), _confirm("ipqc"))
+     + _ask(_gen("ipqc", "process", RAW + "IPQC02.xlsx")), "sites": ["register.variant"],
+     "hint": "준비 단계가 IPQC01로 ipqc를 등록 · 확정해 둔다. 같은 헤더의 IPQC02를 같은 이름으로 생성하면 원본이 「그 새 판으로 고칠까」를 묻는다."},
+    {"id": "reg_variant_new", "func": "등록", "label": "IPQC01_extra — 헤더 하나 다른 새 양식 · 남는 열 · 좌표 미스(실호출 경로 · 가짜 답)",
+     "doc": "{GEN}/IPQC01_extra.xlsx",
+     "pre": [{"copy": PC + "docs/IPQC01_extra.xlsx", "to": "IPQC01_extra.xlsx"}],
+     "probe": {"book": PC + "books/variant_orphans.json"},
+     "steps": _auto(_gen("ipqc", "process", RAW + "IPQC01.xlsx"), _confirm("ipqc"))
+     + _ask(_gen("ipqc", "process", "{GEN}/IPQC01_extra.xlsx"), _review("ipqc@IPQC01_extra")),
+     "hint": "① 「비고」 열이 더 있어 새 양식(변형) 이름을 묻는다 — 엔터(기본 이름 IPQC01_extra)로 가야 ③ 검수 명령이 맞는다 · ② 생성 답(가짜 — 레포 "
+             "참조 어댑터)이 「비고」를 읽지 않아 남는 열을 묻는다 · ③ 검수 리허설에서 골격에 없는 공정 이름(레이저 마킹)이 좌표 미스로 잡혀 LLM 보조를 "
+             "켤지 묻는다(mock은 묻지 않고 끈다).",
+     "sites": ["register.variant", "register.orphans", "register.coord_llm"]},
+    {"id": "reg_header", "func": "등록", "label": "IPQC01_2head — 헤더 2행, 헤더 끝 · 데이터 첫 행 고르기(실호출 경로 · 가짜 답)",
+     "doc": "{GEN}/IPQC01_2head.xlsx", "pre": [{"copy": PC + "docs/IPQC01_2head.xlsx", "to": "IPQC01_2head.xlsx"}],
+     "probe": {"book": PC + "books/header_range.json"},
+     "steps": _ask(_gen("ipqc", "process", "{GEN}/IPQC01_2head.xlsx")),
+     "hint": "가짜 생성 답이 헤더를 2행(양식번호 줄)으로 잡아 관문 G26이 서고, 3 · 4행 중 어디까지 헤더인지 코드가 가르지 못해 사람에게 묻는다. "
+             "4행 · 5행을 고르면 관문이 통과한다.",
+     "sites": ["register.header_range"]},
     {"id": "reg_rehearsal", "func": "등록", "label": "DOC01 검수 — 추출 리허설 켤까", "doc": RAW + "DOC01.docx",
      "steps": _auto(_gen("bdoc", "process", RAW + "DOC01.docx")) + _ask(_review("bdoc")), "sites": ["register.rehearsal"]},
     {"id": "reg_interview", "func": "등록", "label": "IPQC01 — 문답(질문 · 교정 · 확정 요약)", "doc": RAW + "IPQC01.xlsx",

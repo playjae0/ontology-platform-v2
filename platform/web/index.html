@@ -193,6 +193,7 @@ details.llm pre{white-space:pre-wrap;word-break:break-all;max-height:260px;overf
 .read .yes{color:var(--acc)}.read .no{color:var(--undec)}.read .back{color:#b7791f}
 svg#mg{width:100%;height:240px;display:block}
 svg#mg text{font-size:11px;fill:var(--ink)}svg#mg .nd{cursor:pointer}
+table.rd{border-collapse:collapse;font-size:12px;margin:8px 0}table.rd td,table.rd th{border:1px solid var(--line,#ccc);padding:2px 6px}
 </style>
 </head>
 <body>
@@ -327,7 +328,24 @@ function rowMarks(){
  for(const n of ST?.needs||[]){const m=n.material; if(m?.rows&&m.tally!==undefined)for(const r of m.rows)for(const l of r.locs||[]){if(r.done)done.set(l.sheet+'!'+l.row,r.done)}}
  const n=openNeed();
  if(n?.material?.row)for(const l of n.material.locs||[])focus.set(l.sheet+'!'+l.row,true);
+ for(const r of needMarks().rows)focus.set('*!'+r,true);            // 등록 판단 자리(헤더 범위 · 좌표 미스)가 가리키는 행 — 시트 하나 문서
  return{focus,done};
+}
+// 판단 자리가 가리키는 격자 자리 — 카드 줄과 같은 근거에서(재료 · 화면 줄) · 새 계산 0
+function sheetCells(){const sh=GRID?.sheets?.[Math.min(sheet,(GRID?.sheets?.length||1)-1)];return sh?.cells||{}}
+function colsNamed(names,upto=10){const want=new Set((names||[]).map(x=>String(x).trim())), out=new Set();
+ for(const [a,v] of Object.entries(sheetCells())){const [r,c]=cellRC(a);if(r<=upto&&want.has(String(v??'').trim()))out.add(colName(c))}return out}
+function rowsHolding(texts){const want=new Set((texts||[]).map(x=>String(x).trim())), out=new Set();
+ for(const [a,v] of Object.entries(sheetCells()))if(want.has(String(v??'').trim()))out.add(cellRC(a)[0]);return out}
+function needMarks(){
+ const n=openNeed(), rows=new Set(), cols=new Set(), slides=new Set(); if(!n)return{rows,cols,slides};
+ const m=n.material||{}, L=n.block||[];
+ if(n.site==='register.header_range'){for(const l of m.lines||[]){const x=/^(\d+)행/.exec(l);if(x)rows.add(+x[1])}for(const o of n.options||[]){const x=/^r(\d+)$/.exec(o.verb);if(x)rows.add(+x[1])}}
+ if(n.site==='register.orphans'){for(const l of L){const x=/^\s+([A-Z]{1,3}) '.+?'\s+예:/.exec(l);if(x)cols.add(x[1])}if(n.stage?.col)cols.add(n.stage.col)}
+ if(n.site==='register.variant'&&!has(n,'yes'))for(const c of colsNamed(m.lines))cols.add(c);
+ if(n.site==='register.coord_llm')for(const r of rowsHolding(m.lines))rows.add(r);
+ if(n.site==='ingest.reading')for(const l of L){const x=/^\s*\d+\s*\|\s*(\d+)\s*\|/.exec(l);if(x)slides.add(+x[1])}
+ return{rows,cols,slides};
 }
 function fileBar(extra){const name=(GRID?.path||ST?.doc||'').split('/').pop();return `<div class="filebar"><b>${esc(name)}</b> · ${esc(GRID?.format||'')} ${extra||''}</div>`}
 function renderLeft(){
@@ -350,7 +368,7 @@ function regOn(){return flow().stage==='reg'&&LEDGER&&!LEDGER.none&&!ST?.running
 function span(v){return Array.isArray(v)?[+v[0],+v[v.length-1]]:v!=null?[+v,+v]:null}
 function bandOf(){const by={};let i=0;for(const r of Object.values(PARSED?.rows||{})){const p=r.process||r.group;if(p&&!(p in by))by[p]=BANDS[i++%BANDS.length]}return by}
 function renderSheet(){
- const sh=GRID.sheets[Math.min(sheet,GRID.sheets.length-1)], {focus,done}=rowMarks();
+ const sh=GRID.sheets[Math.min(sheet,GRID.sheets.length-1)], {focus,done}=rowMarks(); const NM=needMarks();
  const roleN=openNeed()?.material?.kind==='roles'?openNeed().material:null;
  const merge={}, hidden=new Set();
  for(const m of sh.merged||[]){const[a,b]=m.split(':');const[r1,c1]=cellRC(a),[r2,c2]=cellRC(b);merge[a]=[r2-r1+1,c2-c1+1];
@@ -369,11 +387,11 @@ function renderSheet(){
   // 꼬리표 「필드 · 역할 · 카테고리」 — 필드는 열 판정 대장(시스템이 받아 적은 것), 점선은 아직 보내지 않은 고름
   const fx=reg&&x?fieldAt(col):null, fpend=fx&&PEND.fields[fx]===col, fi=fieldInfo(fx), frole=pr||(fpend?fi?.role:x?.role)||null, cat=fi?.category||'';
   const tag=reg&&x?`<span class="lab" title="원본 헤더 ${esc(x.label||'')}">${esc(x.label||'(헤더 없음)')}</span><span class="fld ${fx?'':'none'} ${fpend?'pend':''}" title="연결된 스키마 필드">${esc(fx||'필드 없음')}</span>${frole?`<span class="tag ${pr||fpend?'pend':''}" style="background:${ROLE[frole]?.[1]||'var(--sub)'}">${esc(ROLE[frole]?.[0]||frole)}</span>`:`<span class="tag" style="background:${orph?'var(--undec)':'var(--sub)'}">${orph?'미정':fx?'구조':'역할 없음'}</span>`}<span class="cat">${esc(cat||(frole==='meta'?'그래프 밖':fx&&!frole?'코드가 씀':'—'))}</span>`:'';
-  const hl=reg&&HL?.cols?.includes(col);
+  const hl=reg&&HL?.cols?.includes(col)||NM.cols.has(col);
   h+=`<th class="${reg&&x?'click':''} ${orph?'orph':''} ${hl?'hlc':''}" data-col="${col}" ${reg&&x?'tabindex="0" role="button" title="눌러서 이 열에 연결할 스키마 필드 고르기"':''}>${col}${tag}</th>`}
  h+='</tr></thead><tbody>';
  for(let r=1;r<=sh.max_row;r++){
-  const k=sh.name+'!'+r, f=focus.has(k), d=done.get(k), cls=[f?'focus':'',d&&!f?'done':''];
+  const k=sh.name+'!'+r, f=focus.has(k)||focus.has('*!'+r), d=done.get(k), cls=[f?'focus':'',d&&!f?'done':''];
   if(reg){const he=ph??hs?.[1], de=pd??ds;
    if(hs&&r>=hs[0]&&r<=hs[1]&&ph==null)cls.push('hdr'); else if(ph!=null&&r===ph)cls.push('hdr');
    if(he!=null&&r<he&&!(hs&&r>=hs[0]))cls.push('pre');
@@ -392,6 +410,7 @@ function renderSheet(){
     if(x&&String(x.status).startsWith('open')&&!PEND.roles[col]&&r>=(ph??hs?.[1]??0))td.push('colOrph');
     if(role==='unmappable'&&de&&r>=de)td.push('colOff');
     if(HL?.cols?.includes(col)&&r>=(ph??hs?.[1]??0))td.push('hlc')}
+   if(NM.cols.has(col)&&!td.includes('hlc'))td.push('hlc');                    // 판단 자리가 가리키는 열(변형 다른 헤더 · 남는 열)
    const dt=ditto.get(key); if(dt)extra+=`<span class="ditto" title="상동 — 위 값을 이어 받음">→ ${esc(dt.value)}</span>`;
    const v=cellsOn?CELLS.cells[key]:null;
    if(v){td.push(VCLS[v.verdict]||'','cellclick');
@@ -485,6 +504,7 @@ function renderParas(){
 function renderSlides(){
  const focus=new Set(); const n=openNeed();
  if(n?.material?.kind==='deck')for(const r of n.material.rows||[])if(r['슬라이드'])focus.add(+r['슬라이드']);
+ for(const x of needMarks().slides)focus.add(x);
  const [W,H]=GRID.slide_size||[12192000,6858000];
  $('left').innerHTML=fileBar(`· ${esc(GRID.deck_title||'')} · 슬라이드 ${GRID.slides.length}`)+`<div class="gridwrap pane">${GRID.slides.map(sl=>`
   <div class="slide ${sl.hidden?'hid':''}" id="s${sl.index}"><div class="k">슬라이드 ${sl.index}${sl.hidden?' · 숨김':''} · ${esc(sl.layout||'')}</div>
@@ -497,7 +517,7 @@ const BTN=(verb,label,cls='',args={})=>`<button type="button" class="${cls}" dat
 function head(n,title,sub){return `<div class="k">${esc(n.stage?.['구간']||'')}${n.stage?.['단계']?' · '+esc(n.stage['단계']):''}</div><h3>${esc(title)}</h3>${sub?`<p class="small">${esc(sub)}</p>`:''}`}
 function told(n){return dev(n)}
 function goActs(n,extra=''){return `<div class="acts">${has(n,'continue')?BTN('continue',opt(n,'continue').label||'계속','go'):''}${extra}${has(n,'stop')?BTN('stop',opt(n,'stop').label||'멈춤'):''}</div>`}
-function say(n,ph){const t=(n.options||[]).find(o=>Object.values(o).includes('text'));return t?`<p class="small" style="margin-top:10px">${esc(t.label||'글로 답')} — 시스템이 그 자리의 지금 해석으로 읽는다:</p><div class="row"><input id="say" placeholder="${esc(ph||'')}"><button type="button" id="sayb" data-v="${esc(t.verb)}" data-k="${esc(Object.keys(t).find(k=>t[k]==='text')||'')}">보내기</button></div>`:''}
+function say(n,ph){const t=(n.options||[]).find(o=>Object.values(o).includes('text'));return t?`<p class="small" style="margin-top:10px">${esc(t.label||'글로 답')} — 시스템이 그 자리의 지금 해석으로 읽는다:</p><div class="row"><input id="say" placeholder="${esc(ph||'')}"><button type="button" id="sayb" data-v="${esc(t.verb)}" data-k="${esc(Object.keys(t).find(k=>k!=='verb'&&t[k]==='text')||'')}">보내기</button></div>`:''}
 function tail(n){return `${rejectNote(n)}${err?`<p class="err">${esc(err)}</p>`:''}`}
 function rest(n,used){const r=(n.options||[]).filter(o=>!used.includes(o.verb)&&!Object.values(o).includes('int')&&!Object.values(o).includes('text'));return r.length?`<div class="acts">${r.map(o=>BTN(o.verb,o.label||o.verb)).join('')}</div>`:''}
 
@@ -652,6 +672,73 @@ const SITE={
   return card(n,{kicker:'인입 · 시트 구조(실호출 경로)',title:h?`시트 「${h[1]}」 구조를 확정할까요?`:'시트 구조를 확정할까요?',lines,
    body:`<div class="told">${esc(toc.join('\n'))}</div>`,acts:`<div class="acts">${BTN('continue','이 시트 확정','go')}${BTN('stop','멈춤')}</div>`+say(n,'예: R3 머리 · R1~R2 무시 · 제목은 굵은 줄만'),
    details:[{no:1,k:'t',label:'구조 확인 줄(시스템 화면)',html:esc(cleanPath(body.join('\n')))},...(marks.length?[{no:2,k:'m',label:'표시 · 경계',html:esc(marks.join('\n'))}]:[]),...(n.hint?[{k:'hint',label:'답하는 법(시스템 도움말)',html:esc(n.hint.trim())}]:[])]})},
+ // ── 화면 없던 판단 자리(14 회차) — 요약 줄 번호(no·k)와 상세(개발용) 짝, 원시 줄은 상세에만
+ 'register.variant'(n){
+  const m=n.material||{}, dt=n.stage?.doc_type||'', base=/(?:양식|가까운) '([^']+)'/.exec(m.title||n.prompt||''), diff=m.lines||[];
+  if(has(n,'yes')){
+   return card(n,{kicker:`등록 · ${dt} · 같은 종류의 양식`,title:`이 표본은 이미 있는 양식 「${base?base[1]:'?'}」와 같습니다 — 그 양식을 새 판으로 고칠까요?`,
+    lines:[{no:1,k:'v',t:`열 이름(헤더)이 「${base?base[1]:'?'}」 양식과 모두 같습니다. 스키마(필드 정의)는 그대로 두고 읽기 규칙(어댑터)만 이 표본으로 다시 만듭니다.`},
+     {t:'아니오를 고르면 지금 판을 그대로 두고 멈춥니다.'}],
+    acts:`<div class="acts">${BTN('yes',opt(n,'yes').label||'그렇게','go')}${BTN('no',opt(n,'no').label||'아니오')}</div>`,
+    details:[{no:1,k:'v',label:'양식 판단 줄(시스템 물음)',html:esc((n.prompt||'').trim())}]})}
+  const name=(opt(n,'enter')?.label||'').replace(/^이름\s*/,'');
+  return card(n,{kicker:`등록 · ${dt} · 새 양식(변형)`,title:`같은 종류의 다른 양식입니다 — 변형 「${name}」으로 만들까요?`,
+   lines:[{no:1,k:'d',html:`가장 가까운 양식 「${esc(base?base[1]:'?')}」와 다른 열 ${diff.length}개: ${diff.map(x=>`<b>${esc(x)}</b>`).join(' · ')} — 격자에 표시했습니다.`},
+    {no:2,k:'v',t:`스키마(필드 정의)는 바꾸지 않고, 이 양식을 읽는 어댑터만 새로 만듭니다. 같은 열은 「${base?base[1]:'?'}」의 연결을 물려받습니다.`},
+    {t:'다른 열을 그래프에 넣을지는 다음 물음(남는 열)에서 정합니다.'}],
+   acts:`<div class="acts">${has(n,'enter')?BTN('enter',`「${name}」으로 만들기`,'go'):''}${has(n,'no')?BTN('no',opt(n,'no').label||'아니오'):''}</div>`+say(n,'다른 변형 이름'),
+   details:[{no:1,k:'d',label:'다른 헤더(시스템 재료)',html:esc([m.title||'',...diff].join('\n'))},{no:2,k:'v',label:'양식 판단 줄(시스템 물음)',html:esc((n.prompt||'').trim())}]})},
+ 'register.orphans'(n){
+  const L=n.block||[], i=L.findIndex(x=>/스키마에 없는 열 \d+ — 안 읽음으로/.test(x)), cols=[];
+  for(const x of (i<0?L:L.slice(i+1))){const r=/^\s+([A-Z]{1,3}) '(.+?)'\s+예: (.*)$/.exec(x);if(r)cols.push(r.slice(1))}
+  const each=!has(n,'yes')&&!has(n,'each');
+  const why=L.filter(x=>/변형 열 대조|스키마 대장에 없는 열|새 헤더\s+\d/.test(x)).map(x=>x.trim());
+  return card(n,{kicker:`등록 · ${n.stage?.doc_type||''} · 남는 열`,title:`스키마에 없는 열 ${cols.length||'?'}개를 읽지 않음으로 둘까요?`,
+   lines:[{no:1,k:'c',html:`스키마 필드에 연결되지 않는 열: ${cols.map(c=>`<b>${esc(c[0])}</b> 「${esc(c[1])}」(예: ${esc(c[2])})`).join(' · ')||'—'} — 격자에 표시했습니다.`},
+    {no:2,k:'w',t:'안 읽음으로 두면 이 열은 그래프에 들어가지 않습니다. 넣으려면 아니오를 고르고 지시(「‘열’을 role로 더한다」)로 스키마 필드를 붙입니다.'}],
+   acts:each?`<div class="acts">${BTN('yes','안 읽음','go')}${BTN('no','아니오')}</div>`
+    :`<div class="acts">${BTN('yes',opt(n,'yes').label||'모두 안 읽음','go')}${has(n,'each')?BTN('each',opt(n,'each').label||'하나씩'):''}${has(n,'no')?BTN('no',opt(n,'no').label||'아니오'):''}</div>`,
+   details:[{no:1,k:'c',label:'남는 열(시스템 화면 · 열문자 ‘합친 이름’ · 값 예)',html:esc((i<0?[]:L.slice(i)).join('\n'))},{no:2,k:'w',label:'헤더 매칭 · 변형 열 대조',html:esc(why.join('\n'))}]})},
+ 'register.header_range'(n){
+  const m=n.material, rows=(m?.lines||[]).map(x=>/^(\d+)행\s+(.*)$/.exec(x)).filter(Boolean);
+  const btns=(n.options||[]).map(o=>{const r=/^r(\d+)$/.exec(o.verb);return r?BTN(o.verb,m?`${r[1]}행까지 헤더`:`${r[1]}행부터 데이터`,'go'):''}).join('');
+  if(!m){const d=(n.options||[]).map(o=>/^r(\d+)$/.exec(o.verb)?.[1]).filter(Boolean);
+   return card(n,{kicker:`등록 · ${n.stage?.doc_type||''} · 헤더 범위`,title:`데이터가 ${d.join('·')}행부터 시작합니까?`,
+    lines:[{no:1,k:'h',t:`헤더 끝을 정했으니, 값이 들어 있는 첫 행을 고릅니다(후보 ${d.join('·')}행 — 격자에 표시).`}],
+    acts:`<div class="acts">${btns}</div>`,details:[{no:1,k:'h',label:'시스템 물음',html:esc((n.prompt||'').trim())}]})}
+  const g26=(n.block||[]).filter(x=>/\[FAIL\] G26/.test(x));
+  return card(n,{kicker:`등록 · ${n.stage?.doc_type||''} · 헤더 범위`,title:'열 이름(헤더)은 몇 행까지입니까?',
+   lines:[{no:1,k:'g',t:`초안 읽기 규칙이 헤더 행을 잘못 짚었습니다 — 기계 관문 G26에서 ${g26.length}개 열이 빈 칸을 헤더로 읽었습니다. 코드가 후보를 가르지 못해 묻습니다.`},
+    {no:2,k:'r',html:`후보 행(격자에 표시): ${rows.map(r=>`<b>${esc(r[1])}행</b> ${esc(r[2])}`).join(' / ')}`},
+    {t:'윗줄이 묶음 이름(공정 정보 · 검사 기준 …)이면 아래 줄까지가 헤더입니다.'}],
+   acts:`<div class="acts">${btns}</div>`,
+   details:[{no:1,k:'g',label:'기계 관문 G26 실패 줄',html:esc(cleanPath(g26.join('\n')))},{no:2,k:'r',label:m.title||'후보 행',html:esc((m.lines||[]).join('\n'))}]})},
+ 'register.coord_llm'(n){
+  const m=n.material||{}, c=/좌표 미스 (\d+)행 · 표기 (\d+)종/.exec(m.title||''), cap=/최대 (\d+)회/.exec(m.title||n.prompt||'');
+  return card(n,{kicker:'등록 · 검수 · 좌표 태깅',title:'공정 골격에 없는 표기를 LLM으로 찾아볼까요?',
+   lines:[{no:1,k:'m',html:`공정 좌표가 안 붙은 행 ${c?c[1]:'?'}개, 표기 ${c?c[2]:'?'}가지: ${(m.lines||[]).map(x=>`<b>${esc(x)}</b>`).join(' · ')} — 격자에 표시했습니다.`},
+    {no:2,k:'l',t:`켜면 LLM을 많아야 ${cap?cap[1]:'?'}번 부릅니다(표기 하나에 한 번)${probe()?' — 탐침이라 요청은 가짜 응답기가 받습니다':''}. 끄면 이 행들은 좌표 없이 둡니다.`}],
+   acts:`<div class="acts">${BTN('yes',opt(n,'yes')?.label||'켬(LLM)','go')}${BTN('no',opt(n,'no')?.label||'끔')}</div>`,
+   details:[{no:1,k:'m',label:m.title||'좌표 미스',html:esc((n.block||[]).filter(x=>/좌표/.test(x)).map(x=>x.trim()).join('\n'))},{no:2,k:'l',label:'시스템 물음',html:esc((n.prompt||'').trim())}]})},
+ 'ingest.structure.spread'(n){
+  const L=n.block||[], p=/시트 (\d+)개\((.+)\)도/.exec(n.prompt||''), sh=n.stage?.sheet||'?', i=L.findIndex(x=>/── 구조 확인 — 시트/.test(x));
+  const tree=i<0?[]:L.slice(i+1).map(x=>x.replace(/^ {5}/,'')), hint=L.find(x=>/^\s*힌트 \d+ — 바뀐 줄/.test(x));
+  return card(n,{kicker:`인입 · ${n.stage?.doc_type||''} · 구조 번짐`,title:`같은 구조의 시트 ${p?p[1]:'?'}개(${p?p[2]:'?'})에도 이 판단을 적용할까요?`,
+   lines:[{no:1,k:'t',t:`방금 시트 「${sh}」를 고친 대로 다시 판단했습니다${hint?` (${hint.trim()})`:''}.`},
+    {no:2,k:'s',t:`줄이 같은 시트 ${p?p[2]:'?'}도 같은 힌트로 다시 볼 수 있습니다. 예면 그 시트도 LLM으로 다시 판단하고, 아니오면 그 시트는 원래 판단을 씁니다.`}],
+   body:tree.length?`<div class="told">${esc(tree.join('\n'))}</div>`:'',
+   acts:`<div class="acts">${BTN('yes',opt(n,'yes')?.label||'예','go')}${BTN('no',opt(n,'no')?.label||'아니오')}</div>`,
+   details:[{no:1,k:'t',label:'다시 판단한 구조(시스템 화면)',html:esc(cleanPath((i<0?L:L.slice(i)).join('\n')))},{no:2,k:'s',label:'시스템 물음',html:esc((n.prompt||'').trim())}]})},
+ 'ingest.reading'(n){
+  const L=n.block||[], rows=L.map(x=>/^\s*(\d+)\s*\|\s*(\d+)\s*\|\s*(.*?)\s*\|\s*(\d+)\s*\|\s*(\d+)\s*\|\s*(\d+)\s*\|\s*(.*?)\s*\|\s*(\d+)\s*\|\s*(.*)$/.exec(x)).filter(Boolean);
+  const cost=L.find(x=>/LLM 쪽 판독 —/.test(x)), hdr=L.findIndex(x=>/번호 \| 슬라이드/.test(x));
+  const tbl=`<table class="rd"><tr><th>번호</th><th>슬라이드</th><th>쪽 요약</th><th>그림</th><th>관계</th><th>대상</th><th>버림</th><th>상태</th></tr>${rows.map(r=>`<tr><td>${r[1]}</td><td>${r[2]}</td><td>${esc(r[3])}</td><td>${r[4]}</td><td>${r[5]}</td><td>${r[6]}</td><td>${r[8]}</td><td>${esc(r[9])}</td></tr>`).join('')}</table>`;
+  return card(n,{kicker:`인입 · ${n.stage?.doc_type||''} · 쪽 판독`,title:`슬라이드 ${rows.length}쪽의 판독을 확인했습니까?`,
+   lines:[{no:1,k:'r',t:`쪽마다 LLM이 요약 · 그림 · 관계를 읽었습니다(오른쪽 표, 왼쪽 원본 슬라이드에 표시). 판독은 메타라 추출 · 그래프에는 쓰지 않고 나란히 보는 자리입니다.`},
+    ...(cost?[{no:2,k:'c',t:`${cost.trim().replace(/^LLM 쪽 판독 — /,'LLM 쪽 판독 ')}${probe()?' — 탐침이라 요청은 가짜 응답기가 받았습니다':''}.`}]:[]),
+    {t:'틀린 쪽은 「고침 2 다시 <힌트>」처럼 적으면 그 쪽만 다시 읽습니다.'}],
+   body:tbl,acts:goActs(n)+say(n,'예: 고침 2 다시 표 제목만 · 3 지움'),
+   details:[{no:1,k:'r',label:'판독 표(시스템 화면)',html:esc(cleanPath((hdr<0?L:L.slice(hdr)).join('\n')))},...(cost?[{no:2,k:'c',label:'LLM 사용량',html:esc(cost.trim())}]:[])]})},
  'ingest.go.outline_nodes'(n){
   const t=(n.block||n.screen||[]).find(x=>/목차 노드화 예고/.test(x))||'', m=/제목 ([\d,]+)\(골격 이름 ([\d,]+)[^)]*\) → LLM ≤ ([\d,]+)회/.exec(t), again=/다시 묻는다 — (.+)$/.exec(t);
   return card(n,{kicker:'인입 · 목차 노드화(실호출 경로)',title:'목차를 노드로 만들까요?',
@@ -851,9 +938,9 @@ function renderJudge(){
  else if(n){
   const m=n.material;
   if(m?.row)h=judgeRow(n); else if(m?.tally!==undefined&&m?.rows)h=judgeSummary(n);
+  else if(SITE[n.site])h=SITE[n.site](n);                       // 자리 고유 카드가 있으면 재료 꼴(lines 등)보다 먼저
   else if(m&&SUMMARY[m.kind])h=SUMMARY[m.kind](n,m);
   else if(m&&CARD[m.kind])h=`<div class="need now">${CARD[m.kind](n,m)}${tail(n)}</div>`;
-  else if(SITE[n.site])h=SITE[n.site](n);
   else h=judgeFallback(n);
   if(SEL&&CELLS?.cells?.[SEL])h+=cellPane();
  } else if(!ST.running&&regOn()){h=regPane()+(err?`<p class="err">${esc(err)}</p>`:'')}

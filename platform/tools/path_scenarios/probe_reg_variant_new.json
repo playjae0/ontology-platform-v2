@@ -1,0 +1,70 @@
+{
+ "what": "IPQC01_extra — 새 양식(변형) 이름 · 남는 열 · 검수 좌표 미스 LLM 보조, 실호출 경로에서만 서는 등록 자리 셋(가짜 답 — 녹화 뒤 재확인)",
+ "flow": "reg_variant_new",
+ "probe": true,
+ "book": "platform/precards/books/variant_orphans.json",
+ "stages": [
+  {
+   "name": "준비+생성+검수",
+   "screen": {
+    "start": true
+   },
+   "cli": [
+    {
+     "argv": [
+      "register",
+      "generate",
+      "ipqc",
+      "process",
+      "tests/fixtures/raw/IPQC01.xlsx",
+      "--allow-mock"
+     ],
+     "auto": true
+    },
+    {
+     "argv": [
+      "register",
+      "confirm",
+      "ipqc",
+      "--by",
+      "작업대",
+      "--allow-mock"
+     ],
+     "auto": true
+    },
+    {
+     "argv": [
+      "register",
+      "generate",
+      "ipqc",
+      "process",
+      "{GEN}/IPQC01_extra.xlsx",
+      "--allow-mock"
+     ]
+    },
+    {
+     "argv": [
+      "register",
+      "review",
+      "ipqc@IPQC01_extra",
+      "--allow-mock"
+     ]
+    }
+   ],
+   "answers": [
+    "",
+    "y",
+    "y"
+   ],
+   "expect_tags": [
+    "generate",
+    "coord_tag"
+   ],
+   "expect_sites": [
+    "register.variant",
+    "register.orphans",
+    "register.coord_llm"
+   ]
+  }
+ ]
+}
