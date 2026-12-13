@@ -140,7 +140,7 @@ v2에서 고치지 않는다(루트 core · parser 수정 금지). 원본 `playj
 | 08 A | mock 등록 초안이 관문 G13 · G14에서 늘 FAIL → 「등록 확정 → 인입」을 mock으로 못 이음 | 안 · 끝남(우회) → 09 A로 이어짐 | 09에서 임시 세계에 참조 어댑터를 재생성 답으로 심어 이음(MOCK_REGEN) |
 | 08 B | 열 역할 지시를 같은 명령 안의 자동 재생성이 되돌림 | **밖** | 열림. §5-11. 실LLM에서도 그런지는 녹화로 확인 |
 | 08 C · 09 D | 「안 읽음(unmappable)」을 지시로 못 보냄 · O열은 「미정」으로 남음 | **밖** | 열림. §5-12. 화면은 메뉴를 꺼 두고 이유를 보임 |
-| 08 D | 문서 좌표 트리 클릭이 coord 흐름(노칭_CP01)에서만 보임 | 안 · v2 할 일 | 열림. 작업대 인입 문서를 노칭_CP01로 바꾸면 한 흐름 안에서 보임(08 제안). 시안 요소 4 「부분」의 원인 |
+| 08 D | 문서 좌표 트리 클릭이 coord 흐름(노칭_CP01)에서만 보임 | 안 · v2 할 일 | 진행 중 — 화면 카드 회차(별도 스레드) 담당. 작업대 인입 문서를 노칭_CP01로 바꾸면 한 흐름 안에서 보임(08 제안). 시안 요소 4 「부분」의 원인 |
 | 08 E | 07 판단 처리 현황 | 참고 | 위 07 줄에 반영 |
 | 09 A · 08 A | 「재생성 PASS」는 미리 넣은 정답(MOCK_REGEN) | 안 · 녹화/회사 PC | 열림. 녹화 재생으로 바꿀 예정(11 §5-4) |
 | 09 B | 새 필드 · 다른 형식 필드를 열에 붙이려면 LLM 재생성 필요 | 안 · 녹화/회사 PC | 열림. 메뉴에 보이되 꺼 둠 |
@@ -162,11 +162,11 @@ v2에서 고치지 않는다(루트 core · parser 수정 금지). 원본 `playj
 |---|---|---|
 | 1 | 서버 실호출 탐침 모드 · path_compare 요청 대조 | 끝남(12) |
 | 2 | 전용 카드 없는 판단 자리 11개 카드 | 2개 끝남(12: structure.sheet · outline_nodes), 9개 남음(§4) |
-| 3 | llm_tap: generate 「보낸 것」을 실호출 꼴로 · interpret `hint_answer` 감싸기 | 확인 못함 — main의 llm_tap.py에 generate 지시문 조립 기록은 있으나 실호출 두 메시지 꼴인지는 대조하지 않음 |
+| 3 | llm_tap: generate 「보낸 것」을 실호출 꼴로 · interpret `hint_answer` 감싸기 | 열림(main 코드 대조) — 실호출은 system(조립 지시문) + user(입력 패키지 JSON 원문) 두 메시지를 보내는데(`cli/register/draft.py` 385~398행), `platform/backend/llm_tap.py`의 generate 기록은 조립 지시문만 「보낸 것」에 담는다. 쪽 해석은 `core.build.interpret._mock`만 감싸고, 파일 단위 답을 내는 `hint_answer`(interpret.py 268행)는 감싸지 않는다. 탐침 모드의 요청 기록(`live/step<N>/requests.jsonl`)은 두 메시지를 모두 담으므로, 이 차이는 mock 화면의 상세 보기에만 해당한다 |
 | 4 | 「재생성 PASS」를 녹화 재생으로 | 열림(녹화 뒤) |
 | 5 | 실호출 모드 CP01 흐름은 등록 먼저 · 사전 점검 멈춤을 화면에 | 일부 — 탐침 세계가 `cp_live`를 자동 등록(12). 화면 자리 · 멈춤 표시는 없음 |
 | 6 | 미도달 줄 시나리오(struct_map · gate_say · reinforce · alias_review) · badsweep에 embed | 열림 — main의 시나리오에 없음. 동시 진행 중인 미검증 줄 검토 회차의 대상 |
-| 7 | 대장(10) 「보내는 것」 칸 갱신 · 답 책 훅 보강 | 확인 못함 |
+| 7 | 대장(10) 「보내는 것」 칸 갱신 · 답 책 훅 보강 | 열림(main 코드 대조) — `docs/10_LLM지점_대조표.md` I8 extract의 「보내는 것」은 여전히 「조각 글 + 층 힌트」로, 11이 확인한 실제 조립(후보 8종 · 조각 · 층 힌트 · 판독 절 · payload)보다 좁다. 답 책은 `live_books/mock_equiv.json`(generate · judge · extract)과 `ipqc.json`(generate · judge)뿐이고 interview · structure · outline · image_summary 항목이 없다 |
 
 ### 6.2 사용자가 정할 것 — 범위 밖만
 
