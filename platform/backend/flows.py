@@ -99,7 +99,7 @@ FLOWS = [
      "sites": ["ingest.sheet_roles"]},
     {"id": "mix_step", "func": "인입", "label": "MIX01 --step — 시트 구조 · 목차 노드화(실호출 경로에서만 묻는다 · 탐침 모드로 띄울 때)", "doc": RAW + "MIX01.xlsx",
      "steps": _auto(_gen("brfq", "process", RAW + "RFQ01.xlsx"), _confirm("brfq")) + _ask(_ing(RAW + "MIX01.xlsx", "--step", dt="brfq")),
-     "probe": {"book": EQUIV},
+     "probe": {},                                  # 탐침만 고정 · 답은 서버 기본(책 없음 = 합성 답) — 답 책을 바꿔도 이 흐름이 묻는 자리는 그대로
      "sites": ["ingest.sheet_roles", "ingest.structure.sheet", "ingest.go.step", "ingest.go.outline_nodes", "ingest.go.write_result"]},
     {"id": "rfq", "func": "인입", "label": "RFQ01 — 산문 엑셀 인입 · 사람 후보", "doc": RAW + "RFQ01.xlsx",
      "steps": _auto(_gen("brfq", "process", RAW + "RFQ01.xlsx"), _review("brfq"), _confirm("brfq"))
