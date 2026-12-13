@@ -1,0 +1,50 @@
+{
+ "what": "시험 덱(pptx) — 덱 구조(힌트 답) · 추출 · 사람 후보 — 준비 줄(생성 · 확정)은 기본 답",
+ "flow": "deck",
+ "stages": [
+  {
+   "name": "준비+인입",
+   "screen": {
+    "start": true
+   },
+   "cli": [
+    {
+     "argv": [
+      "register",
+      "generate",
+      "bppt",
+      "process",
+      "{GEN}/B233S.pptx",
+      "--allow-mock"
+     ],
+     "auto": true
+    },
+    {
+     "argv": [
+      "register",
+      "confirm",
+      "bppt",
+      "--by",
+      "작업대",
+      "--allow-mock"
+     ],
+     "auto": true
+    },
+    {
+     "argv": [
+      "ingest-file",
+      "{GEN}/B233S.pptx",
+      "--doc-type",
+      "bppt",
+      "--allow-mock",
+      "--step"
+     ]
+    }
+   ],
+   "expect_llm": [
+    "hint:deck",
+    "mock:extract"
+   ]
+  }
+ ]
+}

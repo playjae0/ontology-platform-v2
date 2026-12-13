@@ -1,0 +1,25 @@
+{
+ "tag": "image_summary",
+ "key": "10a9c96f3b430e20",
+ "ids": [],
+ "res": {
+  "choices": [
+   {
+    "message": {
+     "role": "assistant",
+     "content": ""
+    }
+   }
+  ],
+  "usage": {
+   "prompt_tokens": 347,
+   "completion_tokens": 0,
+   "total_tokens": 347
+  }
+ },
+ "chars": 1404,
+ "parts": {
+  "m0": "529f1107de",
+  "m1": "0a26b33983"
+ }
+}

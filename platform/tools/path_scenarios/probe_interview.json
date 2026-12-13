@@ -1,0 +1,26 @@
+{
+ "what": "IPQC01 등록 문답 — 실호출 경로 · 문답(interview) · 생성(generate)",
+ "flow": "reg_interview",
+ "probe": true,
+ "stages": [
+  {
+   "name": "문답+생성",
+   "screen": {
+    "start": true
+   },
+   "cli": [
+    "register",
+    "generate",
+    "ipqc",
+    "quality",
+    "tests/fixtures/raw/IPQC01.xlsx",
+    "--allow-mock",
+    "--interview"
+   ],
+   "may_fail": true,
+   "expect_tags": [
+    "interview"
+   ]
+  }
+ ]
+}

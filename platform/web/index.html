@@ -78,6 +78,7 @@ table.g{border-collapse:separate;border-spacing:0;font-size:12.5px;min-width:100
 .hint{font-size:13px;color:var(--sub);margin:4px 0 10px}
 .err{color:var(--undec);font-size:13px;margin-top:6px}
 .mock{position:fixed;right:10px;bottom:10px;font-size:11px;padding:3px 8px;border-radius:6px;background:var(--undec);color:#fff;opacity:.85}
+.mock.probe{background:#7a4dbf}
 .row{display:flex;gap:6px;margin-top:6px}
 button.mini{min-height:28px;padding:2px 8px;font-size:12.5px;margin:1px}
 button.mini.on{border-color:var(--acc);color:var(--acc);font-weight:700}
@@ -184,7 +185,12 @@ details.dev>summary{font-size:12.5px;color:var(--sub);cursor:pointer}
 .dk b.no{color:var(--acc);margin-right:4px}.dk.hl{outline:2px solid var(--acc)}
 .dk .lb{color:var(--sub)}
 .instr{font:13px/1.45 ui-monospace,Menlo,monospace;background:var(--mist);border-radius:8px;padding:8px;margin:6px 0;white-space:pre-wrap}
-.read li{display:block}.read .yes{color:var(--acc)}.read .no{color:var(--undec)}.read .back{color:#b7791f}
+.read li{display:block}.read ul.sub{margin:2px 0 4px 18px;padding:0}.read ul.sub li{font-size:12.5px}
+textarea.instr{width:100%;box-sizing:border-box;border:1px solid var(--line);resize:vertical;color:inherit}
+details.llm{background:var(--paper,#fff);border:1px solid var(--line);border-radius:6px;padding:3px 6px;margin:4px 0;white-space:normal}
+details.llm pre{white-space:pre-wrap;word-break:break-all;max-height:260px;overflow:auto;background:var(--soft);margin:2px 0 6px;padding:4px;font-size:12px}
+.llmk{font-size:12px;color:var(--sub);margin-top:4px}.tag{font-size:11.5px;border-radius:4px;padding:0 5px;background:#fdecc8;color:#8a5a00}.tag.live{background:#d7f0dd;color:#1d6b35}
+.read .yes{color:var(--acc)}.read .no{color:var(--undec)}.read .back{color:#b7791f}
 svg#mg{width:100%;height:240px;display:block}
 svg#mg text{font-size:11px;fill:var(--ink)}svg#mg .nd{cursor:pointer}
 </style>
@@ -207,13 +213,14 @@ svg#mg text{font-size:11px;fill:var(--ink)}svg#mg .nd{cursor:pointer}
   </section>
 </main>
 <div id="menu" class="rolemenu" hidden></div>
-<span class="mock">mock 세계</span>
+<span class="mock" id="mode" title="mock 세계 — LLM 대신 미리 넣은 답 · 고정 로직">mock 세계</span>
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let ST=null, GRID=null, FLOWS=[], sheet=0, err='', busy=false, home=false, gridFor=null;
 const P0=()=>({hdr:null,data:null,roles:{},fields:{}});
+let LLMX=null, DRAFT={auto:'',text:''};   // LLM 관측(/api/llm) · 보낼 지시 칸(클릭이 짓는 초안 + 사람이 고친 글)
 let LEDGER=null, SCHEMA=null, PARSED=null, CELLS=null, SEL=null, LIT=null, OVER=true, viewSig='', PEND=P0(), HL=null;
 
 // ---------- 서버
@@ -454,8 +461,19 @@ function instructText(){
  const p=[];if(PEND.hdr!=null)p.push(`헤더는 ${PEND.hdr}행`);if(PEND.data!=null)p.push(`데이터는 ${PEND.data}행부터`);
  for(const [f,c] of Object.entries(PEND.fields).sort((a,b)=>a[1].localeCompare(b[1])))p.push(`${f}${josa(f)} ${c}열`);
  for(const [c,r] of Object.entries(PEND.roles).sort())p.push(`${c}열은 ${r}`);
- return p.join(' · ');
+ return p.join('\n');
 }
+// 보낼 지시 칸 — 클릭이 바뀌면 초안 줄을 고쳐 쓰되, 사람이 고치거나 더 쓴 글은 지우지 않는다(쓴 그대로 보낸다)
+function draftSync(){const a=instructText(), old=DRAFT.auto, t=DRAFT.text; if(a===old)return;
+ if(!t.trim()||t===old)DRAFT.text=a;
+ else if(t.startsWith(old))DRAFT.text=[a,t.slice(old.length).replace(/^\n+/,'')].filter(Boolean).join('\n');
+ else{const was=old.split('\n'), add=a.split('\n').filter(l=>l&&!was.includes(l)&&!t.split('\n').includes(l));DRAFT.text=t.replace(/\s+$/,'')+(add.length?'\n'+add.join('\n'):'')}
+ DRAFT.auto=a}
+// 시스템이 지시 글을 쪼개는 단위(mock 해석 · cli/register/variant.mock_told와 같은 구분자) — 문장마다 ✔/✗를 단다
+const pieces=t=>String(t||'').split(/[·;\n]|\.\s|교정:|→/).map(x=>x.trim()).filter(Boolean);
+const fold=t=>String(t||'').replace(/\s+/g,'');
+function lastInstruct(){const st=[...(ST?.steps||[])].reverse().find(s=>(s.cmd||[]).includes('--instruct'));return st?st.cmd[st.cmd.indexOf('--instruct')+1]:null}
+
 
 function renderParas(){
  const ps=GRID.paragraphs;
@@ -522,15 +540,56 @@ function judgeFallback(n){
  const os=(n.options||[]).filter(o=>!Object.values(o).includes('text')&&!Object.values(o).includes('int'));
  return `<div class="need now fb">${head(n,n.stage?.['단계']||n.site,'이 자리는 아직 자리 고유 재료가 없다 — 시스템 화면 줄과 묻는 줄을 그대로 보인다')}
   <div class="told">${esc((n.block||n.screen||[]).join('\n'))}</div><div class="told q">${esc(n.prompt)}</div>
-  <div class="acts">${os.map((o,i)=>BTN(o.verb,o.label||o.verb,i===0?'go':'')).join('')}</div>${say(n)}${tail(n)}</div>`;
+  <div class="acts">${os.map((o,i)=>BTN(o.verb,o.label||o.verb,i===0?'go':'')).join('')}</div>${say(n)}${dev(n)}${tail(n)}</div>`;
 }
 // ---------- 판단 칸 설명 규칙 — 묻는 것 · 추천 · 이유 한 문장(쉬운 말)만 보이고, 신호값 · 점수 · 경로 · 원시 줄은 「상세 보기」
 // 요약 문장마다 번호가 있고, 같은 번호의 상세 칸이 그 문장의 근거다(문장을 누르면 그 상세가 열리고 빛난다).
 const cleanPath=s=>String(s??'').replace(/(?:[A-Za-z]:\\[^\s'"]*?|\/(?:tmp|var|private|Users|home)\/[^\s'"]*?)workbench_[^\\\/\s]+[\\\/]/g,'(작업 자리)/');
+// ---------- LLM 지점 — 명령 줄마다 보낸 것 · 받은 것 · 시스템이 반영한 것(llm_tap 기록 · /api/llm) — 「상세 보기」 안에만
+const LLM_SRC={draft:['mock: 미리 넣은 정답','mock은 이 지시문을 LLM에 보내지 않고 미리 넣어 둔 어댑터 · 스키마(fixture)를 돌려줍니다. 실호출이면 이 지시문이 그대로 갑니다.'],
+ hint:['mock: 미리 넣은 정답','mock은 사람이 미리 적어 둔 힌트 파일을 답으로 씁니다. 실호출이면 지시문과 재료가 LLM으로 갑니다.'],
+ told:['mock: 고정 로직','mock은 지시 글을 문장으로 쪼개 정규식으로 읽습니다. 실호출이면 생성 답의 told.json이 이 자리를 채웁니다.'],
+ mock:['mock: 고정 로직','이 자리는 LLM 대신 코드 규칙이 답했습니다(문자열 유사도 · 문형 규칙 · 고정 문답 등).'],
+ ask:['mock: 고정 로직','지시문과 재료는 조립됐지만 mock 함수가 답했습니다.']};
+const LLM_USE={generate:'어댑터 · 스키마 초안 → 기계 관문 · 열 판정 대장',instruct:'열 판정 대장 · 어댑터 구획(「방금 보낸 지시」 목록의 ✔/✗)',judge:'판정 대장 → 쓰기 전 판정 · 셀 판정 색',
+ gate_judge:'골격 칸 처분 카드의 추천',gate_say:'골격 칸 처분(글로 답)',extract:'사람 후보 카드 · 그래프 후보',deck:'덱 구조 카드',outline:'목차 노드 · 파싱 결과',structure:'시트 구조 · 파싱 결과',
+ reading:'쪽 판독 · 파싱 결과',interpret:'쪽 해석 카드 · 파싱 결과',embed:'판정 후보 좁히기',alias_review:'동의어 검토 큐'};
+function llmSrc(r){if(r.kind==='chat'||(r.kind==='ask'&&!r.mock))return probe()?['실호출 경로 · 탐침','원본 실호출 경로가 만든 요청입니다. 가짜 응답기가 보내기 직전에 받아 기록했고, 답은 답 책 · 녹화 테이프에서 왔습니다(실제 LLM 전송 0).']:['실호출',''];return LLM_SRC[r.kind]||['mock','']}
+function liveHtml(steps){const rows=(LLMX?.steps||[]).filter(st=>steps.includes(st.step)).flatMap(st=>st.live||[]);
+ if(!rows.length)return '';
+ return `<p class="small">보내기 직전 요청 ${rows.length}건 — 태그 · 부른 자리 · 녹화 키(이 키가 CLI 경로와 같으면 같은 요청이다).</p>`+rows.map(r=>`<details class="llm"><summary><b>${esc(r.tag||'(태그 없음)')}</b> <span class="tag live">${esc(r.kind)}</span> <span class="small">${esc(cleanPath(r.at||''))} · 키 ${esc(r.key||'')}${r.strict_issues?.length?' · 엄격 규칙 '+esc(r.strict_issues.join(', ')):''}${r.error?' · 오류 '+esc(r.error):''}</span></summary>`+
+  `<div class="llmk">보낸 것(전문${r.n_inputs!=null?` · 입력 ${r.n_inputs}개`:''})</div><pre>${llmShow(r.messages)}</pre><div class="llmk">받은 것(${esc(r.answered||'')})</div><pre>${llmShow(r.answer)}</pre></details>`).join('')}
+function llmShow(v){if(v==null||v==='')return '—';let t=typeof v==='string'?v:JSON.stringify(v,null,1);try{if(typeof v==='string'&&/^[\[{]/.test(v))t=JSON.stringify(JSON.parse(v),null,1)}catch(e){}return esc(cleanPath(t))}
+function llmRows(steps){
+ const rows=[],cnt=[];
+ for(const st of LLMX?.steps||[])if(steps.includes(st.step)){
+  const rich=new Set(st.rows.filter(r=>r.kind==='draft').map(r=>r.point)), seen=new Map();
+  for(const r of st.rows){
+   if(r.kind==='mock'&&rich.has(r.point))continue;            // 생성 mock 표시 — 같은 명령의 「생성」 줄이 보낸 것 · 받은 것을 다 보인다
+   const k=JSON.stringify([r.kind,r.point,r.sent??r.detail,r.got]);
+   if(seen.has(k)){seen.get(k).same++;continue}               // 같은 글을 같은 답으로 여러 번(지시 해석은 한 명령에 몇 번 불린다)
+   const x={...r,cmd:st.cmd,step:st.step,same:1};seen.set(k,x);rows.push(x)}
+  for(const [k,v] of Object.entries(st.counts||{}))if(v>3)cnt.push([k,v])}
+ return {rows,cnt};
+}
+function llmHtml(steps){
+ const {rows,cnt}=llmRows(steps);
+ if(!LLMX)return '관측 기록을 아직 못 읽었습니다.';
+ if(!rows.length)return '이 명령에서는 지금까지 LLM 자리를 지나지 않았습니다(규칙만 돌았습니다).';
+ const one=r=>{const [lab,why]=llmSrc(r), pt=r.kind==='told'?'지시 해석':r.point;
+  const sent=r.kind==='mock'?null:(r.sent??null), got=r.kind==='mock'?r.detail:r.got;
+  return `<details class="llm"><summary><b>${esc(pt)}</b> <span class="tag ${lab==='실호출'?'live':''}">${esc(lab)}</span> <span class="small">${esc(cleanPath(r.at||''))}${r.same>1?` · 같은 것 ${r.same}번`:''} · 명령 ${r.step+1} <code>${esc((r.cmd||[]).slice(0,3).join(' '))}</code></span></summary>`+
+   (why?`<p class="small">${esc(why)}</p>`:'')+
+   `<div class="llmk">보낸 것${r.prompt?` · 지시문 prompts/${esc(r.prompt)}.md`:''}</div><pre>${sent==null?(r.kind==='mock'?'(LLM에 보내지 않음 — 코드가 바로 답함)':'—'):llmShow(sent)}</pre>`+
+   `<div class="llmk">받은 것</div><pre>${llmShow(got)}</pre>`+
+   `<div class="llmk">시스템이 반영한 것</div><p class="small">${esc(LLM_USE[r.kind==='told'?'instruct':r.point]||'—')}</p></details>`};
+ return rows.map(one).join('')+(cnt.length?`<p class="small">같은 자리 반복(줄은 처음 3번만 남김): ${esc(cnt.map(([k,v])=>`${k.split('|')[1]} ${cleanPath(k.split('|')[2]||'')} ${v}번`).join(' · '))}</p>`:'');
+}
 function dev(n,extra=[]){
  const ids=n?[{k:'id',label:'자리',html:esc(`${n.stage?.['구간']||''} · ${n.site} · 단계 ${n.stage?.['단계']||''} · 물음 ${n.id}`)}]:[];
  const b=n?(n.block||[]).join('\n'):'';
- const all=[...extra,...ids,...(b?[{k:'screen',label:'시스템 화면 줄',html:esc(cleanPath(b))}]:[])];
+ const lx=n&&n.step!=null?[{k:'llm',label:'LLM — 보낸 것 · 받은 것 · 시스템이 반영한 것 (이 명령 줄)',html:llmHtml([n.step])},...(probe()?[{k:'live',label:'탐침 — 가짜 응답기가 받은 요청 전문 (이 명령 줄)',html:liveHtml([n.step])||'이 명령에서 아직 보낸 요청이 없습니다.'}]:[])]:[];
+ const all=[...extra,...ids,...lx,...(b?[{k:'screen',label:'시스템 화면 줄',html:esc(cleanPath(b))}]:[])];
  return `<details class="dev"><summary>상세 보기 (개발용)</summary>${all.map((d,i)=>`<div class="dk" data-k="${esc(d.k)}">${d.no?`<b class="no">${d.no}</b>`:''}<span class="lb">${esc(d.label)}</span>\n${d.html}</div>`).join('')}</details>`;
 }
 function sums(lines){return lines.filter(Boolean).map(l=>`<p class="sm" data-k="${esc(l.k||'')}">${l.no?`<sup>${l.no}</sup>`:''}${l.html??esc(l.t)}</p>`).join('')}
@@ -558,7 +617,7 @@ function stepSummary(n,m){
   return {kicker:kick,title:'문서를 읽었습니다',lines:[...L,{t:'왼쪽 원본에 공정 띠와 상동(〃)이 풀린 값을 겹쳐 보였습니다.'}],details:D}}
  if(m.step==='판정 예고'){const v=/값 (\d+)건/.exec(det), t=/표기 (\d+)종/.exec(det), d=/사전 히트 (\d+)건/.exec(det), llm=/LLM ≤ (\d+)회/.exec(det);
   add(`값 ${v?v[1]:'?'}개(표기 ${t?t[1]:'?'}가지)를 판정합니다. 사전으로 바로 붙는 값은 ${d?d[1]:'?'}개입니다.`,'판정 예고',det);
-  if(llm)add(`LLM 판정은 많아야 ${llm[1]}번 부릅니다 — 지금은 mock 세계라 실제 호출은 없습니다.`,'공정별 예고 (붙을 자리 · 새 노드 예정)',(m.body||[]).join('\n'));
+  if(llm)add(`LLM 판정은 많아야 ${llm[1]}번 부릅니다 — ${probe()?'실호출 경로지만 탐침이라 요청은 가짜 응답기가 받습니다(실제 전송 0).':'지금은 mock 세계라 실제 호출은 없습니다.'}`,'공정별 예고 (붙을 자리 · 새 노드 예정)',(m.body||[]).join('\n'));
   return {kicker:kick,title:'판정을 시작할까요?',lines:[...L,{t:'비용을 보고 계속하거나 여기서 멈출 수 있습니다(멈추면 아무것도 쓰지 않습니다).'}],details:D}}
  if(m.step==='부착·엣지'){const e=/엣지 \+(\d+)/.exec(det);
   add(`노드 사이 관계(엣지) ${e?e[1]:'?'}개를 붙였습니다.`,'부착 · 엣지',det);
@@ -580,6 +639,26 @@ const SUMMARY={
   return card(n,{kicker:`인입 · 공정 그룹 ${m.n}`,title:`「${m.group}」 그룹 판정이 끝났습니다`,
    lines:[{no:1,k:'g',t:`행 ${m.rows}개의 값 ${s['값']??'?'}개 — 기존 노드에 붙음 ${o['붙음']??0} · 새 노드 ${o['새로']??0}${o['보류']?` · 보류 ${o['보류']}`:''}.`},{t:'멈추면 끝난 그룹은 중간 저장되어 다시 넣을 때 LLM 없이 이어집니다.'}],
    acts:goActs(n),details:[{no:1,k:'g',label:'그룹 수치',html:esc(JSON.stringify({행:m.rows,값:s['값'],호출:s['호출'],골격밖:s['골격밖'],결과:o,누계:m.total},null,1))}]})},
+};
+// 실호출 경로에서만 서는 자리(mock은 구조 블록 · 목차 호출이 0이라 지나친다) — 자리 이름으로 고른다
+const SITE={
+ 'ingest.structure.sheet'(n){
+  const L=n.block||n.screen||[], i=L.findIndex(x=>/── 구조 확인 — 시트/.test(x)), body=i<0?L:L.slice(i);
+  const h=/구조 확인 — 시트 '([^']+)' · (.+?) · 제목 (\d+) · 청크 (\d+) · 힌트 (\d+)/.exec(body[0]||'');
+  const marks=body.filter(x=>/^\s*표시 —|경계 없음/.test(x)).map(x=>x.trim()), toc=body.slice(1).filter(x=>!/^\s*표시 —|경계 없음/.test(x)).map(x=>x.replace(/^ {3}/,''));
+  const lines=[{no:1,k:'t',t:h?`시트 「${h[1]}」의 구조를 제목 ${h[3]}개 · 청크 ${h[4]}개로 나눴습니다(${h[2].includes('LLM 호출')?'LLM이 판단':h[2]}).`:'이 시트의 구조(제목 · 청크 경계)를 판단했습니다.'}];
+  if(marks.length)lines.push({no:2,k:'m',t:`확인할 표시 ${marks.length}건 — ${marks.map(x=>x.replace(/^표시 — /,'')).join(' · ')}.`});
+  lines.push({t:'맞으면 확정합니다. 고칠 말을 적으면 이 시트만 다시 판단하고, 「R3 머리」 같은 명령은 바로 걸립니다.'});
+  return card(n,{kicker:'인입 · 시트 구조(실호출 경로)',title:h?`시트 「${h[1]}」 구조를 확정할까요?`:'시트 구조를 확정할까요?',lines,
+   body:`<div class="told">${esc(toc.join('\n'))}</div>`,acts:`<div class="acts">${BTN('continue','이 시트 확정','go')}${BTN('stop','멈춤')}</div>`+say(n,'예: R3 머리 · R1~R2 무시 · 제목은 굵은 줄만'),
+   details:[{no:1,k:'t',label:'구조 확인 줄(시스템 화면)',html:esc(cleanPath(body.join('\n')))},...(marks.length?[{no:2,k:'m',label:'표시 · 경계',html:esc(marks.join('\n'))}]:[]),...(n.hint?[{k:'hint',label:'답하는 법(시스템 도움말)',html:esc(n.hint.trim())}]:[])]})},
+ 'ingest.go.outline_nodes'(n){
+  const t=(n.block||n.screen||[]).find(x=>/목차 노드화 예고/.test(x))||'', m=/제목 ([\d,]+)\(골격 이름 ([\d,]+)[^)]*\) → LLM ≤ ([\d,]+)회/.exec(t), again=/다시 묻는다 — (.+)$/.exec(t);
+  return card(n,{kicker:'인입 · 목차 노드화(실호출 경로)',title:'목차를 노드로 만들까요?',
+   lines:[{no:1,k:'o',t:m?`목차 제목 ${m[1]}개를 대상 · 주제 · 버림으로 가릅니다. 골격 이름과 같은 제목 ${m[2]}개는 묻지 않습니다.`:'목차 제목을 대상 · 주제 · 버림으로 가릅니다.'},
+    {no:2,k:'o',t:`LLM을 많아야 ${m?m[3]:'?'}번 부릅니다(목차와 항목 아래 청크 수만 보내고 본문은 보내지 않습니다)${probe()?' — 탐침이라 요청은 가짜 응답기가 받습니다':''}.`},
+    ...(again?[{t:`다시 묻는 까닭: ${again[1]}`}]:[]),{t:'멈추면 LLM 0 · 그래프 쓰기 0으로 여기서 끝납니다.'}],
+   acts:goActs(n),details:[{no:1,k:'o',label:'목차 노드화 예고 줄',html:esc(cleanPath(t.trim()))}]})},
 };
 // 골격 칸 처분(ingest.gate_table) — 원본 행 빨강 + 오른쪽 나무 클릭 = 같은 것으로 · + 아래에 새로
 function judgeRow(n){
@@ -604,12 +683,20 @@ function judgeSummary(n){
 }
 
 // ---------- 등록 판단 칸 — 격자 조작이 지은 지시 글 · 시스템이 읽은 결과 · 관문
-function lastMoreLines(){
+function lastMoreAll(){
  const sc=ST?.screen||[]; let i=-1; for(let j=sc.length-1;j>=0;j--)if(/^\$ python run\.py register review/.test(sc[j])){i=j;break}
- if(i<0)return null;
- const out=new Map();
- for(const l of sc.slice(i)){const m=/사람 지시를 이렇게 읽었다: (\S+) (.+?) — 근거 '(.*?)' · (.*)$/.exec(l);if(m)out.set(m[1],{key:m[1],val:m[2],quote:m[3],rest:m[4]})}
- return [...out.values()];
+ if(i<0)return [];
+ return sc.slice(i).map(l=>/사람 지시를 이렇게 읽었다: (\S+) (.+?) — 근거 '(.*?)' · (.*)$/.exec(l)).filter(Boolean).map(m=>({key:m[1],val:m[2],quote:m[3],rest:m[4]}));
+}
+// 보낸 지시 글을 시스템의 문장 단위로 쪼개 문장마다 ✔(받아 적용) / ✗(읽었지만 안 받음 · 아예 못 읽음)
+function sentenceReport(text){
+ const all=lastMoreAll(), used=new Set();
+ const lis=pieces(text).map(q=>{const R=all.filter((x,i)=>x.quote&&fold(q).includes(fold(x.quote))&&used.add(i));
+  if(!R.length)return `<li class="no">✗ 「${esc(q)}」 — 시스템이 이 문장에서 읽은 것이 없습니다 <span class="small">(mock 해석 밖 — 실제 LLM이면 읽을 수도 있는 문장)</span></li>`;
+  const ok=R.some(x=>/사실 ✔/.test(x.rest));
+  return `<li class="${ok?'yes':'no'}">${ok?'✔':'✗'} 「${esc(q)}」 — ${ok?'받아 반영했습니다':'읽었지만 받지 않았습니다'}<ul class="sub">${R.map(readPlain).join('')}</ul></li>`});
+ const other=all.filter((x,i)=>!used.has(i));
+ return lis.join('')+(other.length?`<li class="chk">이 글 밖(앞선 지시 · 문답 결정)에서 읽은 것<ul class="sub">${other.map(readPlain).join('')}</ul></li>`:'');
 }
 function readPlain(x){
  const ok=/사실 ✔/.test(x.rest), v=x.val.replace(/^'|'$/g,'');
@@ -625,7 +712,8 @@ function regPane(){
  const L=LEDGER, name=(GRID?.path||ST?.doc||'').split('/').pop(), S=SCHEMA&&!SCHEMA.none?SCHEMA:null;
  const open=L.columns.filter(c=>String(c.status).startsWith('open')), linked=L.columns.filter(c=>c.field);
  const empty=S?S.fields.filter(f=>!f.auto&&!f.cols.length&&!['구조 필드','대장에만'].includes(f.src)):[];
- const hs=span(L.header_row), txt=instructText(), read=lastMoreLines(), ok=!L.fail.length, ap=L.approved;
+ draftSync();
+ const hs=span(L.header_row), txt=DRAFT.text.trim(), sent=lastInstruct(), ok=!L.fail.length, ap=L.approved;
  const lines=[{no:1,k:'hdr',t:`헤더는 ${hs?(hs[0]===hs[1]?hs[0]:hs[0]+'~'+hs[1]):'?'}행, 데이터는 ${L.data_start_row??'?'}행부터 읽습니다 — 격자의 파랑 · 초록 선.`},
   {no:2,k:'cols',t:`열 ${L.columns.length}개 중 ${linked.length}개가 스키마 필드에 연결됐습니다${open.length?` · 필드 없는 열 ${open.map(c=>c.col+' '+(c.label||'')).join(', ')}(빨간 테두리 — 그래프에 안 들어감)`:''}${empty.length?` · 열이 없는 필드 ${empty.map(f=>f.name).join(', ')}`:''}.`},
   ok?{no:3,k:'gate',t:`기계 관문 ${L.gate.length}개를 모두 넘었습니다${ap?' — 등록 확정됨':' — 확정할 수 있습니다'}.`}:{no:3,k:'gate',t:`기계 관문에서 ${L.fail.length}개(${L.fail.map(g=>g.code).join(' · ')})를 넘지 못해 아직 확정할 수 없습니다.`}];
@@ -635,9 +723,10 @@ function regPane(){
    ${S?`<li class="yes">✔ 스키마 — ${esc(S.schema_file)} · 층 ${esc(S.layer)} · 블록 ${esc(S.use_blocks.join(', '))}</li>`:''}
    <li class="${ap?'yes':'chk'}">${ap?`✔ 등록 확정 — 승인 ${esc(ap.by)} · adapters/${esc(L.doc_type)}.py · schemas/${esc(L.doc_type)}.json 활성`:'○ 등록 확정 — 아직'}</li></ul>`;
  const body=`<p class="hint">행 번호를 누르면 <b>헤더 끝</b>, 한 번 더 누르면 <b>데이터 시작</b>. 열 머리(A, B…)를 누르면 그 열에 연결할 <b>스키마 필드</b> 메뉴 — 오른쪽 아래 스키마 패널과 서로 강조됩니다.</p>
-  ${txt?`<div class="small">보낼 지시 (시스템이 이 글을 읽는다):</div><div class="instr" id="instr">${esc(txt)}</div>
-   <div class="acts"><button class="go" id="send" type="button">이 지시로 다시 돌리기</button><button id="clear" type="button">고른 것 지우기</button></div>`:''}
-  ${read?.length?`<h2 style="margin-top:12px">방금 보낸 지시를 시스템이 이렇게 읽었습니다</h2><ul class="queue read">${read.map(readPlain).join('')}</ul>`:''}
+  ${ap?'':`<div class="small">보낼 지시 — 격자를 누르면 초안이 쓰이고, 고치거나 직접 더 써도 됩니다. <b>쓴 그대로</b> 시스템(지금은 mock)에 갑니다.</div>
+   <textarea class="instr" id="instr" rows="${Math.max(3,DRAFT.text.split('\n').length+1)}" placeholder="예: D열은 attribute&#10;판정기준이 빈칸이면 규격을 참고해 줘">${esc(DRAFT.text)}</textarea>
+   <div class="acts"><button class="go" id="send" type="button" ${txt?'':'disabled'}>이 지시로 다시 돌리기</button><button id="clear" type="button">지시 칸 · 고른 것 지우기</button></div>`}
+  ${sent?`<h2 style="margin-top:12px">방금 보낸 지시 — 문장마다 시스템이 받았는지</h2><ul class="queue read sent">${sentenceReport(sent)}</ul>`:''}
   ${sys}
   <div class="acts" style="margin-top:12px">${ap?`<button class="go" type="button" id="ingest">같은 문서 인입 시작 → ${esc(name)}</button>`:`<button type="button" class="${ok&&!txt?'go':''}" id="confirm" ${ok?'':'disabled'} title="${ok?(txt?'보내지 않은 고름이 있다 — 먼저 보내거나 지운다':'register confirm'):'관문을 넘어야 확정할 수 있다'}">등록 확정</button>`}</div>
   ${txt&&!ap?'<p class="small">보내지 않은 고름은 확정에 들어가지 않습니다.</p>':''}`;
@@ -647,6 +736,7 @@ function regPane(){
    {no:2,k:'cols',label:'열 판정 대장 (registry/review/'+L.doc_type+'/columns.json)',html:esc(tbl)},
    {no:3,k:'gate',label:`기계 관문 — 통과 ${L.gate.filter(g=>g.v==='PASS').length} · 못 넘음 ${L.fail.length}`,html:esc(L.gate.map(g=>`[${g.v}] ${g.code} ${g.text}`).join('\n')||'—')},
    {k:'ins',label:'지금까지 보낸 지시 (사람 · 자동)',html:esc(L.instructions.map(i=>`#${i.n} ${i.by} — ${cleanPath(i.text).split('\n')[0].slice(0,160)}`).join('\n'))},
+   {k:'llm',label:'LLM — 보낸 것 · 받은 것 · 시스템이 반영한 것 (등록 명령들)',html:llmHtml((ST?.steps||[]).map((s,i)=>(s.cmd||[]).includes('register')?i:-1).filter(i=>i>=0))},
    {k:'mock',label:'mock 재생성 답 (작업대 임시 세계만)',html:esc('mock은 재생성 판마다 fixtures/adapters/ipqc_rev<N>.py를 찾고, 없으면 첫 초안 ipqc.py(G13 · G14 FAIL)로 돌아간다.\n작업대는 임시 세계의 fixture 사본에만 레포 kit/참조어댑터/ipqc.py · ipqc.json(같은 초안의 규약 10 전환본 — 산출 바이트 동일)을 1~30판 답으로 둔다.\n레포 · core · 원본 사본은 그대로다.')},
    {k:'screen',label:'시스템 화면 끝 줄',html:esc(cleanPath((ST?.screen||[]).slice(-30).join('\n')))}]});
 }
@@ -730,6 +820,7 @@ async function syncViews(){
  if(sig===viewSig)return; viewSig=sig;
  const [l,sc,p,c]=await Promise.all([f.reg_type?api('/api/ledger'):null,f.reg_type?api('/api/schema'):null,api('/api/parsed'),api('/api/cells')]);
  LEDGER=l; SCHEMA=sc; PARSED=p; CELLS=c;
+ try{LLMX=await api('/api/llm')}catch(e){LLMX=null}
  if(SEL&&!CELLS?.cells?.[SEL])SEL=null;
 }
 
@@ -762,6 +853,7 @@ function renderJudge(){
   if(m?.row)h=judgeRow(n); else if(m?.tally!==undefined&&m?.rows)h=judgeSummary(n);
   else if(m&&SUMMARY[m.kind])h=SUMMARY[m.kind](n,m);
   else if(m&&CARD[m.kind])h=`<div class="need now">${CARD[m.kind](n,m)}${tail(n)}</div>`;
+  else if(SITE[n.site])h=SITE[n.site](n);
   else h=judgeFallback(n);
   if(SEL&&CELLS?.cells?.[SEL])h+=cellPane();
  } else if(!ST.running&&regOn()){h=regPane()+(err?`<p class="err">${esc(err)}</p>`:'')}
@@ -778,7 +870,9 @@ function renderJudge(){
    <details open><summary class="small">시스템 화면 끝 줄</summary><div class="told">${esc(t)}</div></details>
    <div class="acts"><button id="again" type="button">새 세계에서 다시</button><button id="tohome" type="button">문서함</button></div></div>`;
  }
+ const ae=document.activeElement, keep=ae&&ae.id==='instr'?[ae.selectionStart,ae.selectionEnd]:null;
  J.innerHTML=h+pastList();
+ if(keep){const t=$('instr');if(t){t.focus();t.setSelectionRange(...keep)}}
  const on=(id,f)=>{const e=$(id);if(e)e.onclick=f};
  on('start',async()=>{home=false;const r=await api('/api/start',{});if(!r.ok){err=r.why;render()}});
  on('again',async()=>{await api('/api/reset',{});await api('/api/start',{})});
@@ -790,10 +884,11 @@ function renderJudge(){
  J.querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>pick('set',{text:b.dataset.set}));
  J.querySelectorAll('[data-fill]').forEach(b=>b.onclick=()=>{const i=$('say');i.value=b.dataset.fill;i.focus()});
  J.querySelectorAll('[data-flow]').forEach(b=>b.onclick=async()=>{home=true;err='';SEL=null;LIT=null;PEND=P0();await api('/api/flow',{flow:b.dataset.flow})});
- on('send',async()=>{const t=instructText();if(!t)return;err='';const r=await api('/api/more',{kind:'instruct',text:t});if(!r.ok){err=r.why;render()}else PEND=P0()});
+ on('send',async()=>{const t=DRAFT.text.trim();if(!t)return;err='';const r=await api('/api/more',{kind:'instruct',text:t});if(!r.ok){err=r.why;render()}else{PEND=P0();DRAFT={auto:'',text:''}}});
  on('confirm',async()=>{err='';const r=await api('/api/more',{kind:'confirm'});if(!r.ok){err=r.why;render()}});
  on('ingest',async()=>{err='';SEL=null;LIT=null;HL=null;const r=await api('/api/more',{kind:'ingest'});if(!r.ok){err=r.why;render()}});
- on('clear',()=>{PEND=P0();render()});
+ on('clear',()=>{PEND=P0();DRAFT={auto:'',text:''};render()});
+ const ti=$('instr');if(ti)ti.oninput=()=>{DRAFT.text=ti.value;const sb=$('send');if(sb)sb.disabled=!ti.value.trim();const cf=$('confirm');if(cf&&!cf.disabled)cf.className=ti.value.trim()?'':'go'};
  wireSums(J);
 }
 
@@ -830,7 +925,11 @@ function renderSkel(){
   <p class="hint">골격 칸 처분 · 문서 좌표 물음이 뜨면 고를 수 있는 골격 노드가 여기 나무로 뜬다.</p>${f.sites?`<p class="small">이 흐름의 판단 자리 — ${esc(f.sites.join(' · '))}</p>`:''}`;
 }
 
-function render(){const mn=$('menu');if(mn)mn.hidden=true;renderHead();renderGuide();renderLeft();renderJudge();renderSkel()}
+const probe=()=>ST?.mode==='probe';
+function renderMode(){const b=$('mode');if(!b)return;const on=probe();b.classList.toggle('probe',on);
+ b.textContent=on?'실호출 경로 · 탐침(전송 0)':'mock 세계';
+ b.title=on?'USE_MOCK=0 — 원본 CLI의 실호출 경로를 그대로 돈다. 보내기 직전 요청은 가짜 응답기가 받아 기록하고 답 책 · 녹화 테이프로 답한다(실제 LLM 전송 0건)'+(ST.notes?.length?'\n'+ST.notes.join('\n'):''):'mock 세계 — LLM 대신 미리 넣은 답 · 고정 로직'}
+function render(){const mn=$('menu');if(mn)mn.hidden=true;renderMode();renderHead();renderGuide();renderLeft();renderJudge();renderSkel()}
 $('reset').onclick=async()=>{err='';await api('/api/reset',{})};
 $('home').onclick=()=>{home=!home;render()};
 (async()=>{FLOWS=(await api('/api/flows')).flows;render();poll()})();

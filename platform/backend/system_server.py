@@ -8,7 +8,11 @@
 지키는 것 (SYSTEM_BASE.md · 요청문 P6):
 - 시스템을 import하지 않는다. 시스템은 `run.py` 자식 프로세스로만 부른다.
 - 상태 루트에 직접 쓰지 않는다. 쓰기는 시스템 명령이 한다. 서버가 쓰는 것은 제 작업 자리(`work/`)의 작업 기록뿐이다.
-- mock 세계만 쓴다. 띄울 때마다 임시 자리에 `tests/fixtures` 사본 + `init --fresh --all` + `bootstrap`으로 새 세계를 만든다.
+- 기본은 mock 세계다. 띄울 때마다 임시 자리에 `tests/fixtures` 사본 + `init --fresh --all` + `bootstrap`으로 새 세계를 만든다.
+- **실호출 탐침 모드**(`--probe`): 원본 실호출 경로(`USE_MOCK=0`)로 돈다. 게이트웨이 HTTP 한 자리(`gateway._post`)만
+  `platform/tools/llm_live.py`의 가짜 응답기가 받는다(자식 프로세스에 `live_site/sitecustomize.py`가 깔린다 · 주소는 풀리지 않는
+  `llm-live-probe.invalid` — **실제 전송 0건**). 보내기 직전 요청 전문은 명령 줄마다 `work/live/step<i>/requests.jsonl`에 남는다.
+  답은 답 책(기본 `platform/tools/live_books/mock_equiv.json`) 또는 녹화 테이프(`--tape`)에서 온다.
 
 표준 라이브러리만 쓴다(설치 0 — 사내 PC 반입이 쉽다). 요청문의 웹소켓 대신 오래 기다리는 GET(long-poll)으로 중계한다.
 Windows(PowerShell) · macOS · Linux 같은 코드 — pty · /proc · 셸에 기대지 않는다. 자식과는 UTF-8 파이프로만 주고받는다.
@@ -34,10 +38,79 @@ import views  # noqa: E402 — 시스템 산출물 읽기(쓰기 0)
 ROOT = Path(__file__).resolve().parents[2]          # 레포 루트 = 시스템 사본
 WEB = ROOT / "platform" / "web"
 RS = b"\x1e"
+TAP = ROOT / "platform" / "backend" / "llm_tap.py"
 #: 게이트웨이 설정 키 — 하위 실행에서 뺀다(시스템 `core/llm/gateway.CONFIG_KEYS`와 같은 목록 · import 하지 않으려고 적어 둔다)
 CONFIG_KEYS = ("LLM_GATEWAY_URL", "LLM_API_KEY", "CHAT_MODEL", "EMBED_MODEL", "EMBED_BACKEND", "EMBED_GATEWAY_URL",
                "CANDIDATE_NARROW", "CHAT_TEMPERATURE", "PROGRESS_EVERY", "LLM_TIMEOUT", "LLM_RETRY", "LLM_CONTEXT_TOKENS",
                "EMBED_BATCH", "EMBED_SAVE_EVERY", "IMAGE_MAX_EDGE", "IMAGE_QUALITY")
+
+
+#: 실호출 탐침 — 가짜 게이트웨이 주소 · 모델(`platform/tools/llm_live.py`의 FAKE_URL · FAKE_MODEL · FAKE_EMBED와 같다)
+FAKE_URL = "http://llm-live-probe.invalid/v1"
+LIVE_SITE = ROOT / "platform" / "tools" / "live_site"
+DEFAULT_BOOK = ROOT / "platform" / "tools" / "live_books" / "mock_equiv.json"
+#: 실호출 세계에서 내장 이름(cp · pfmea)은 등록할 수 없다(원본 registry — 11 보고 원본 안건 1) — `_live`를 붙여 먼저 등록한다
+#: (`llm_live.PREP_BUILTIN`과 같다 · 사내도 쓸 유형을 먼저 register한다). 그 뒤 CP01 · PFMEA01은 지문 스캔이 이 형식을 고른다.
+PREP_BUILTIN = (("cp_live", "process", "tests/fixtures/raw/CP01.xlsx"), ("pfmea_live", "quality", "tests/fixtures/raw/PFMEA01.xlsx"))
+
+
+def capture_missing():
+    """쪽 캡처 길(PyMuPDF)이 이 기계에 없는가 — 없으면 실호출 pptx · pdf 인입은 사전 점검이 파싱 전에 멈춘다(preflight)."""
+    import importlib.util
+    return importlib.util.find_spec("pymupdf") is None and importlib.util.find_spec("fitz") is None
+
+
+def probe_env(work, book=None, tape=None):
+    """실호출 탐침 환경 — `llm_live.live_env`와 같은 규칙(USE_MOCK=0 · 설정 파일 끔 · 가짜 주소 · 재시도 0 · 바이트코드 끔).
+
+    서버는 시스템을 import하지 않으므로 게이트웨이 설정 키 목록은 위 `CONFIG_KEYS`(원본과 같은 목록)를 쓴다."""
+    env = {k: v for k, v in os.environ.items() if not k.startswith("ONTO_") and k not in CONFIG_KEYS}
+    env.update(USE_MOCK="0", ONTO_CONFIG=os.devnull, ONTO_HOME=str(work / "state_live"), LLM_GATEWAY_URL=FAKE_URL,
+               CHAT_MODEL="probe-chat", EMBED_MODEL="probe-embed", LLM_RETRY="0", LLM_TIMEOUT="5",
+               PYTHONIOENCODING="utf-8", PYTHONUTF8="1", PYTHONDONTWRITEBYTECODE="1",
+               ONTO_LIVE_OUT=str(work / "live" / "setup"), ONTO_LIVE_ROOTS=str(work),
+               ONTO_LIVE_ANSWER="replay" if tape else "book", ONTO_LIVE_BOOK=str(book or DEFAULT_BOOK))
+    if tape:
+        env["ONTO_LIVE_TAPE"] = str(tape)
+    env["PYTHONPATH"] = os.pathsep.join(filter(None, (str(LIVE_SITE), env.get("PYTHONPATH"))))
+    (work / "live" / "setup").mkdir(parents=True, exist_ok=True)
+    return env
+
+
+def drive_auto(args, env, by, timeout=600):
+    """준비 줄 한 번 — `--io json`으로 돌리며 묻는 자리마다 **첫 선택지**로 답한다(`llm_live.drive`와 같은 규칙) · `(rc, 화면 줄)`."""
+    p = subprocess.Popen([sys.executable, str(ROOT / "run.py"), *args, "--io", "json", "--by", by], cwd=str(ROOT), env=env,
+                         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    timer = threading.Timer(timeout, p.kill)
+    timer.start()
+    out, rc, buf = [], None, b""
+    try:
+        while True:
+            ch = p.stdout.read1(65536)
+            if not ch:
+                break
+            buf += ch
+            while b"\n" in buf:
+                line, buf = buf.split(b"\n", 1)
+                if not line.startswith(RS):
+                    out.append(line.decode("utf-8", "replace"))
+                    continue
+                msg = json.loads(line[1:].decode("utf-8"))
+                if msg.get("t") == "end":
+                    rc = msg.get("rc")
+                if msg.get("t") != "need":
+                    continue
+                opts = msg.get("options") or []
+                ans = {"say": opts[0].get("say", "")} if opts else {"say": ""}
+                try:
+                    p.stdin.write((json.dumps({"need": msg["id"], "by": by, **ans}, ensure_ascii=False) + "\n").encode("utf-8"))
+                    p.stdin.flush()
+                except (BrokenPipeError, OSError):
+                    break
+    finally:
+        got = p.wait()
+        timer.cancel()
+    return (rc if rc is not None else got), "\n".join(out)
 
 
 def mock_env(work):
@@ -58,8 +131,9 @@ def system(args, env, timeout=300):
 class World:
     """mock 세계 하나와 그 위에서 도는 흐름 하나(명령 줄 여럿) — need · 이벤트 · 화면 줄을 모아 둔다."""
 
-    def __init__(self, flow, by):
-        self.by, self.flow = by, flows.BY_ID[flow]
+    def __init__(self, flow, by, probe=None):
+        """`probe` — 없으면 mock 세계 · `{"book": 답 책, "tape": 녹화 폴더}`면 실호출 탐침 세계(위 `probe_env`)."""
+        self.by, self.flow, self.probe = by, flows.BY_ID[flow], probe
         self.lock, self.cond = threading.Lock(), threading.Condition(threading.Lock())
         self.proc, self.ver, self.gen = None, 0, 0
         self.fresh()
@@ -70,10 +144,20 @@ class World:
         if flow:
             self.flow = flows.BY_ID[flow]
         self.work = Path(tempfile.mkdtemp(prefix="workbench_"))
-        shutil.copytree(ROOT / "tests" / "fixtures", self.work / "fixtures", ignore=shutil.ignore_patterns("__pycache__"))
         (self.work / "gen").mkdir()
-        self.env = mock_env(self.work)
-        self.setup = [(a, system(a, self.env)[0]) for a in (["init", "--fresh", "--all"], ["bootstrap"])]
+        self.notes = []                                   # 탐침 세계가 명령에 손댄 것(화면 줄 · 보고에 남긴다)
+        if self.probe is None:
+            shutil.copytree(ROOT / "tests" / "fixtures", self.work / "fixtures", ignore=shutil.ignore_patterns("__pycache__"))
+            self.env = mock_env(self.work)
+            self.setup = [(a, system(a, self.env)[0]) for a in (["init", "--fresh", "--all"], ["bootstrap"])]
+        else:
+            self.env = probe_env(self.work, self.probe.get("book"), self.probe.get("tape"))
+            # 실호출 루트는 레포 seed를 덮지 않는다(운영과 같다 — 사내는 사람이 층 자산을 놓는다) · 여기서는 mock 세계와 같은 레포 seed 층을 놓는다
+            shutil.copytree(ROOT / "layers", self.home() / "layers", ignore=shutil.ignore_patterns("__pycache__"))
+            self.setup = [(a, system(a, self.env)[0]) for a in (["init", "--fresh", "--all", "--yes"], ["bootstrap"])]
+            for dt, layer, doc in PREP_BUILTIN:
+                for a in (["register", "generate", dt, layer, doc], ["register", "confirm", dt, "--by", self.by]):
+                    self.setup.append((a, drive_auto(a, self.env, self.by)[0]))
         self.setup += [(["준비", json.dumps(x, ensure_ascii=False)], self._pre(x)) for x in self.flow.get("pre", [])]
         self.needs, self.events, self.screen, self.answers, self.rejected = [], [], [], {}, {}
         self.rc, self.cmd = None, None
@@ -84,7 +168,17 @@ class World:
         self._bump()
 
     def _argv(self, cmd):
-        return [c.replace("{GEN}", str(self.work / "gen")) for c in cmd]
+        out = [c.replace("{GEN}", str(self.work / "gen")) for c in cmd]
+        if self.probe is None:
+            return out
+        out = [c for c in out if c != "--allow-mock"]            # 실호출 경로 — mock 산출 허락은 필요 없다(11 판정표 「맞음」)
+        if out[:1] == ["ingest-file"] and "--no-capture" not in out and capture_missing() \
+                and any(c.lower().endswith((".pptx", ".ppt", ".pdf")) for c in out[1:]):
+            out.append("--no-capture")                           # 원본이 안내하는 대체 손잡이 — 화면 줄에 이유를 남긴다
+            note = "쪽 캡처 길(PyMuPDF)이 이 기계에 없다 — 원본 사전 점검이 파싱 전에 멈추므로 --no-capture를 붙였다"
+            if note not in self.notes:
+                self.notes.append(note)
+        return out
 
     def doc(self):
         return self._argv([self.flow["doc"]])[0]
@@ -100,12 +194,14 @@ class World:
                 subprocess.run([sys.executable, "-c", code, str(self.work / "gen" / x["ppt"])], cwd=str(ROOT), env=self.env,
                                check=True, capture_output=True, timeout=120)
             elif "regen" in x:                          # mock 재생성 답(flows.MOCK_REGEN) — 이 세계의 fixture 사본에만
+                if self.probe is not None:                 # 실호출 탐침 — 재생성 답은 답 책 · 테이프가 준다(llm_live.pre와 같다)
+                    return 0
                 fx = self.work / "fixtures" / "fixtures"
                 for n in range(1, int(x.get("upto", 30)) + 1):
                     shutil.copy(ROOT / (x["src"] + ".py"), fx / "adapters" / f"{x['regen']}_rev{n}.py")
                     shutil.copy(ROOT / (x["src"] + ".json"), fx / "schemas" / f"{x['regen']}_rev{n}.json")
             elif "knobs" in x:
-                home = Path(self.env["ONTO_MOCK_HOME"])
+                home = self.home()
                 home.mkdir(parents=True, exist_ok=True)
                 (home / "knobs.json").write_text(json.dumps(x["knobs"]), encoding="utf-8")
             return 0
@@ -143,7 +239,8 @@ class World:
 
     def more(self, kind, text):
         """등록 격자 조작(헤더 행 · 열 ↔ 필드 클릭)이 지은 지시 글 → `register review <형식> --instruct "<글>"`, 또는 확정 · 인입 한 줄을 이어 돈다."""
-        text = " ".join(str(text or "").split())
+        # 사람이 친 글 그대로 보낸다 — 줄은 살리고(시스템의 지시 해석이 줄을 문장 경계로 읽는다) 줄 안의 겹친 빈칸만 하나로
+        text = "\n".join(" ".join(ln.split()) for ln in str(text or "").splitlines() if ln.strip())
         if kind not in self.MORE or not self.flow.get("reg_type") or kind not in self.flow.get("then", ["instruct"]):
             return False, "이 흐름에는 이어 칠 명령이 없다"
         if kind == "instruct" and not text:
@@ -152,7 +249,7 @@ class World:
             return False, "흐름을 먼저 시작한다"
         if self.running():
             return False, "시스템이 아직 돌고 있다"
-        st = {"cmd": self.MORE[kind](self, text), "ask": True, "keep": False, "rc": None, "more": True, "kind": kind}
+        st = {"cmd": self._argv(self.MORE[kind](self, text)), "ask": True, "keep": False, "rc": None, "more": True, "kind": kind}
         with self.lock:
             self.steps.append(st)
             self.cmd.append(st["cmd"])
@@ -174,10 +271,21 @@ class World:
                 return
             with self.lock:
                 self.at = i
-            p = subprocess.Popen([sys.executable, str(ROOT / "run.py"), *st["cmd"], "--io", "json", "--by", self.by], cwd=str(ROOT),
-                                 env=self.env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            # run.py를 LLM 관측(tap)으로 감싸 돈다 — 게이트웨이에 들어간 것 · 나온 것을 이 줄의 tap 파일에(동작은 run.py 그대로 ·
+            # path_compare.py가 tap 없이 돈 CLI 경로와 산출물이 같음을 잰다)
+            tap = self.work / "llm" / f"step{i}.jsonl"
+            tap.parent.mkdir(exist_ok=True)
+            env = {**self.env, "ONTO_LLM_TAP": str(tap)}
+            if self.probe is not None:                 # 탐침 — 이 줄의 보내기 직전 요청은 이 줄의 폴더에(가짜 응답기 기록)
+                (self.work / "live" / f"step{i}").mkdir(parents=True, exist_ok=True)
+                env["ONTO_LIVE_OUT"] = str(self.work / "live" / f"step{i}")
+            p = subprocess.Popen([sys.executable, str(TAP), *st["cmd"], "--io", "json", "--by", self.by], cwd=str(ROOT),
+                                 env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
             with self.lock:
                 self.proc = p
+            if self.probe is not None and i == start:
+                self.screen.append("[탐침] 실호출 경로(USE_MOCK=0) · 가짜 응답기 — 실제 전송 0건 · 답은 "
+                                   + ("녹화 테이프" if self.probe.get("tape") else "답 책") + "".join(" · " + x for x in self.notes))
             self.screen.append(f"$ python run.py {' '.join(st['cmd'])}")
             self._bump()
             rc = self._pump(p, i, st["ask"])
@@ -284,14 +392,45 @@ class World:
                 self.cond.wait(wait)
             ver = self.ver
         with self.lock:
-            return {"ver": ver, "flow": self.flow["id"], "doc": self.doc(), "by": self.by, "cmd": self.cmd, "running": self.running(),
+            return {"ver": ver, "mode": "probe" if self.probe is not None else "mock", "notes": self.notes, "flow": self.flow["id"], "doc": self.doc(), "by": self.by, "cmd": self.cmd, "running": self.running(),
                     "rc": self.rc, "at": self.at, "steps": self.steps, "setup": self.setup, "needs": self.needs,
                     "answers": {f"{k[0]}:{k[1]}": v for k, v in self.answers.items()},
                     "rejected": {f"{k[0]}:{k[1]}": v for k, v in self.rejected.items()},
-                    "events": self.events, "screen": self.screen[-600:]}
+                    "events": self.events, "screen": self.screen[-600:], "home": str(self.home())}
+
+    def llm(self):
+        """명령 줄마다 LLM 지점에 들어간 것 · 나온 것(tap 기록 — llm_tap.py) — 화면의 「보낸 것 · 받은 것 · 반영」 재료."""
+        out = []
+        for i, st in enumerate(self.steps):
+            f = self.work / "llm" / f"step{i}.jsonl"
+            rows = [json.loads(x) for x in f.read_text(encoding="utf-8").splitlines() if x.strip()] if f.exists() else []
+            c = Path(str(f) + ".counts.json")
+            counts = json.loads(c.read_text(encoding="utf-8")) if c.exists() else {}
+            out.append({"step": i, "cmd": st["cmd"], "kind": st.get("kind"), "rows": rows, "counts": counts, "live": self.live_rows(i)})
+        return {"steps": out, "mode": "probe" if self.probe is not None else "mock"}
+
+    def live_rows(self, i, cap=6000):
+        """탐침 — 그 명령 줄이 가짜 응답기에 보낸 요청(보내기 직전 전문 · 녹화 키 · 엄격 규칙 · 준 답). mock 세계면 빈 목록."""
+        f = self.work / "live" / f"step{i}" / "requests.jsonl"
+        if self.probe is None or not f.exists():
+            return []
+        rows = []
+        for ln in f.read_text(encoding="utf-8").splitlines():
+            if not ln.strip():
+                continue
+            r = json.loads(ln)
+            if r.get("kind") not in ("chat", "embed", "error"):
+                continue
+            msgs = json.dumps(r.get("messages"), ensure_ascii=False) if r.get("messages") is not None else None
+            rows.append({"seq": r.get("seq"), "kind": r["kind"], "tag": r.get("tag"), "at": r.get("at"), "key": r.get("key"),
+                         "n_messages": r.get("n_messages"), "chars": r.get("chars"), "images": r.get("images"),
+                         "strict_issues": r.get("strict_issues"), "answered": r.get("answered"), "error": r.get("error"),
+                         "messages": msgs if msgs is None or len(msgs) <= cap else msgs[:cap] + f" … (+{len(msgs) - cap}자)",
+                         "answer": (r.get("answer") or "")[:cap], "n_inputs": r.get("n_inputs")})
+        return rows
 
     def home(self):
-        return Path(self.env["ONTO_MOCK_HOME"])
+        return Path(self.env["ONTO_HOME"] if self.probe is not None else self.env["ONTO_MOCK_HOME"])
 
     def doc_id(self):
         return Path(self.doc()).stem if self.flow.get("doc") else None
@@ -347,6 +486,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, self.world.grid())
         if path in ("/api/ledger", "/api/schema", "/api/parsed", "/api/cells"):
             return self._send(200, self.world.views(path.rsplit("/", 1)[1]))
+        if path == "/api/llm":
+            return self._send(200, self.world.llm())
         if path == "/api/flows":
             return self._send(200, {"flows": flows.public(), "now": self.world.flow["id"]})
         return self._send(404, {"error": "없는 자리"})
@@ -383,12 +524,17 @@ def main(argv=None):
     ap.add_argument("--by", default="작업대")
     ap.add_argument("--flow", default="wb_reg", choices=sorted(flows.BY_ID), help="처음 고른 흐름(화면 문서함에서 바꾼다)")
     ap.add_argument("--open", action="store_true", help="준비되면 기본 브라우저로 연다")
+    ap.add_argument("--probe", action="store_true",
+                    help="실호출 탐침 — 원본 실호출 경로(USE_MOCK=0) · 가짜 응답기(실제 전송 0건) · 요청 전문 기록")
+    ap.add_argument("--book", help="탐침 답 책(기본 platform/tools/live_books/mock_equiv.json)")
+    ap.add_argument("--tape", help="탐침 답을 녹화 테이프에서(재생 — 테이프에 없는 요청이면 멈춘다)")
     a = ap.parse_args(argv)
+    probe = {"book": a.book, "tape": a.tape} if (a.probe or a.book or a.tape) else None
     for f in (sys.stdout, sys.stderr):              # Windows 콘솔(cp949)에서도 한글 줄이 깨져 멈추지 않게
         if hasattr(f, "reconfigure"):
             f.reconfigure(encoding="utf-8", errors="replace")
-    print(f"[작업대] mock 세계 준비 중 — {a.flow}")
-    Handler.world = World(a.flow, a.by)
+    print(f"[작업대] {'실호출 탐침' if probe else 'mock'} 세계 준비 중 — {a.flow}")
+    Handler.world = World(a.flow, a.by, probe)
     print(f"[작업대] 준비됨 — {Handler.world.setup} · 작업 자리 {Handler.world.work}")
     srv = ThreadingHTTPServer((a.host, a.port), Handler)
     print(f"[작업대] http://{a.host}:{a.port} 에서 연다 (끝내려면 Ctrl-C)")

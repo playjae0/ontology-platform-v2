@@ -1,0 +1,41 @@
+{
+ "tag": "judge",
+ "key": "efb9910f911fdc7c",
+ "ids": [
+  "01M9N5SAHBJ2E07WKZ9HZT2VD1",
+  "01M9N5SAHEJV8SKK4FBW8602SM",
+  "01M9N5SAHZ57VH24NW9HESXSGD",
+  "01M9N5SAJ1AX6S2T1149JD9JR9",
+  "01M9N5SAMYS9JCYKXQKF06GSMG",
+  "01M9N5SAN1BD2MMC5AFYZZPM2H",
+  "01M9N5SANAW9XD5R7QHEKAMYJQ",
+  "01M9N5SANEQ3P6GDH7N49E0Y9J",
+  "01M9N5SANHX8EREA3WBMEVP5NT",
+  "01M9N5SAPBV2J2WVQWY9D9T2MW"
+ ],
+ "res": {
+  "choices": [
+   {
+    "message": {
+     "role": "assistant",
+     "content": "{\"type\": \"new\", \"matched_id\": null, \"confidence\": 0.0}"
+    }
+   }
+  ],
+  "usage": {
+   "prompt_tokens": 1251,
+   "completion_tokens": 13,
+   "total_tokens": 1265
+  }
+ },
+ "chars": 5384,
+ "parts": {
+  "m0": "8a4393e5d5",
+  "m1.mention": "93778a8324",
+  "m1.category": "c3935bb69c",
+  "m1.definition": "22c87550b7",
+  "m1.candidates": "256fc68dbc",
+  "m1.path": "b74b07149d",
+  "response_format": "24cdaf3b8a"
+ }
+}

@@ -1,0 +1,57 @@
+{
+ "what": "MIX01 --step — 실호출 경로에서만 서는 판단 자리 둘(시트 구조 ingest.structure.sheet · 목차 노드화 ingest.go.outline_nodes)이 화면 경로에서도 같은 자리 · 같은 요청으로 서는지",
+ "flow": "mix_step",
+ "probe": true,
+ "stages": [
+  {
+   "name": "준비+인입",
+   "screen": {
+    "start": true
+   },
+   "cli": [
+    {
+     "argv": [
+      "register",
+      "generate",
+      "brfq",
+      "process",
+      "tests/fixtures/raw/RFQ01.xlsx",
+      "--allow-mock"
+     ],
+     "auto": true
+    },
+    {
+     "argv": [
+      "register",
+      "confirm",
+      "brfq",
+      "--by",
+      "작업대",
+      "--allow-mock"
+     ],
+     "auto": true
+    },
+    {
+     "argv": [
+      "ingest-file",
+      "tests/fixtures/raw/MIX01.xlsx",
+      "--step",
+      "--doc-type",
+      "brfq",
+      "--allow-mock"
+     ]
+    }
+   ],
+   "expect_tags": [
+    "sheet_role",
+    "structure",
+    "outline",
+    "extract"
+   ],
+   "expect_sites": [
+    "ingest.structure.sheet",
+    "ingest.go.outline_nodes"
+   ]
+  }
+ ]
+}

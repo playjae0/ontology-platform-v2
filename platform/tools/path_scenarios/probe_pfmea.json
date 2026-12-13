@@ -1,0 +1,24 @@
+{
+ "what": "PFMEA01 인입 한 걸음씩 — 실호출 경로 · 좌표 표기 태그(coord_tag) · 판정 · 골격 칸 처분 추천",
+ "flow": "pfmea",
+ "probe": true,
+ "stages": [
+  {
+   "name": "인입",
+   "screen": {
+    "start": true
+   },
+   "cli": [
+    "ingest-file",
+    "tests/fixtures/raw/PFMEA01.xlsx",
+    "--allow-mock",
+    "--step"
+   ],
+   "expect_tags": [
+    "coord_tag",
+    "judge",
+    "gate_judge"
+   ]
+  }
+ ]
+}

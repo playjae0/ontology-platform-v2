@@ -1,0 +1,67 @@
+{
+ "what": "IPQC01 새 형식 ipqc — 생성 → 열 지시(격자 클릭 2문장 + mock이 못 읽는 글 1문장) → 확정 → 같은 문서 인입(한 걸음씩 · 기본 답)",
+ "flow": "wb_reg",
+ "stages": [
+  {
+   "name": "생성",
+   "screen": {
+    "start": true
+   },
+   "cli": [
+    "register",
+    "generate",
+    "ipqc",
+    "process",
+    "tests/fixtures/raw/IPQC01.xlsx",
+    "--allow-mock"
+   ],
+   "expect_llm": [
+    "draft:generate"
+   ]
+  },
+  {
+   "name": "지시",
+   "screen": {
+    "more": "instruct",
+    "text": "D열은 attribute\nK열은 meta\n판정기준이 빈칸이면 규격을 참고해 줘"
+   },
+   "cli": [
+    "register",
+    "review",
+    "ipqc",
+    "--allow-mock",
+    "--instruct",
+    "D열은 attribute\nK열은 meta\n판정기준이 빈칸이면 규격을 참고해 줘"
+   ],
+   "expect_llm": [
+    "told:instruct"
+   ]
+  },
+  {
+   "name": "확정",
+   "screen": {
+    "more": "confirm"
+   },
+   "cli": [
+    "register",
+    "confirm",
+    "ipqc",
+    "--allow-mock"
+   ]
+  },
+  {
+   "name": "인입",
+   "screen": {
+    "more": "ingest"
+   },
+   "cli": [
+    "ingest-file",
+    "tests/fixtures/raw/IPQC01.xlsx",
+    "--doc-type",
+    "ipqc",
+    "--allow-mock",
+    "--step"
+   ]
+  }
+ ]
+}

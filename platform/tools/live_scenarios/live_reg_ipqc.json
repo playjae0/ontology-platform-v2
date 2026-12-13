@@ -1,0 +1,56 @@
+{
+ "what": "실호출 경로 — IPQC01 새 형식 ipqc: 생성 → 지시 → 확정 → 같은 문서 인입(한 걸음씩) · wb_reg 흐름과 같은 명령",
+ "book": "platform/tools/live_books/ipqc.json",
+ "chain": [
+  {
+   "run": [
+    "register",
+    "generate",
+    "ipqc",
+    "process",
+    "tests/fixtures/raw/IPQC01.xlsx"
+   ],
+   "say": [],
+   "may_fail": true
+  },
+  {
+   "run": [
+    "register",
+    "review",
+    "ipqc",
+    "--instruct",
+    "D열은 attribute\nK열은 meta\n판정기준이 빈칸이면 규격을 참고해 줘"
+   ],
+   "say": [],
+   "may_fail": true
+  },
+  {
+   "run": [
+    "register",
+    "confirm",
+    "ipqc"
+   ],
+   "say": [],
+   "may_fail": true
+  },
+  {
+   "run": [
+    "ingest-file",
+    "tests/fixtures/raw/IPQC01.xlsx",
+    "--doc-type",
+    "ipqc",
+    "--step"
+   ],
+   "say": [],
+   "may_fail": true
+  }
+ ],
+ "pre": [
+  {
+   "regen": "ipqc",
+   "src": "kit/참조어댑터/ipqc",
+   "upto": 30,
+   "$note": "mock 쌍둥이에만 깐다(flows.MOCK_REGEN) — 실호출 쪽 재생성 답은 답 책"
+  }
+ ]
+}

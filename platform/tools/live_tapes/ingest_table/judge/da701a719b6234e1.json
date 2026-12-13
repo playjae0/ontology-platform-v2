@@ -1,0 +1,32 @@
+{
+ "tag": "judge",
+ "key": "da701a719b6234e1",
+ "ids": [
+  "01M9N5SPDSTSVQETKJHZ0J4SF0"
+ ],
+ "res": {
+  "choices": [
+   {
+    "message": {
+     "role": "assistant",
+     "content": "{\"type\": \"new\", \"matched_id\": null, \"confidence\": 0.0}"
+    }
+   }
+  ],
+  "usage": {
+   "prompt_tokens": 655,
+   "completion_tokens": 13,
+   "total_tokens": 668
+  }
+ },
+ "chars": 2999,
+ "parts": {
+  "m0": "8a4393e5d5",
+  "m1.mention": "cf6f250a22",
+  "m1.category": "44bdaa5579",
+  "m1.definition": "bc3866d504",
+  "m1.candidates": "d884e32f34",
+  "m1.path": "9c23b439d1",
+  "response_format": "24cdaf3b8a"
+ }
+}

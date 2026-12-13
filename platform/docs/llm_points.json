@@ -1,0 +1,364 @@
+{
+ "count": {
+  "official_points": 12,
+  "call_tags": 8,
+  "tags_in_code": 20,
+  "chat_calls": 16,
+  "ask_calls": 4,
+  "mock_marks": 11,
+  "embed_calls": 1,
+  "forward_calls": 1,
+  "use_mock_checks": 60,
+  "prompt_files": 20,
+  "sites": 33
+ },
+ "tags_in_code": [
+  "alias_review",
+  "answer",
+  "coord_tag",
+  "deck",
+  "embed",
+  "extract",
+  "gate_judge",
+  "gate_say",
+  "generate",
+  "image_summary",
+  "interpret",
+  "interview",
+  "judge",
+  "link",
+  "outline",
+  "reading",
+  "reinforce",
+  "sheet_role",
+  "struct_map",
+  "structure"
+ ],
+ "points_in_code": [
+  "answer",
+  "coord_tag",
+  "embed",
+  "extract",
+  "generate",
+  "image_summary",
+  "judge",
+  "link",
+  "outline",
+  "reinforce",
+  "sheet_role",
+  "struct_map"
+ ],
+ "prompt_files": [
+  "0.3_alias_review",
+  "0.3_gate_judge",
+  "0.3_gate_say",
+  "1.3_interview",
+  "1.4_generate",
+  "2.4_deck",
+  "2.4_interpret",
+  "2.4_reading",
+  "2.4_sheet_tree",
+  "2.4_struct_map",
+  "2.8_image_summary",
+  "3.3_extract",
+  "3.3_extract_reading",
+  "3.3_outline",
+  "3.4_judge",
+  "3.4_judge_page",
+  "3.4_reinforce",
+  "3.8_sheet_role",
+  "4.1_link",
+  "4.4_answer"
+ ],
+ "prompt_used": [
+  "alias_review",
+  "answer",
+  "deck",
+  "extract",
+  "extract_reading",
+  "gate_judge",
+  "gate_say",
+  "generate",
+  "image_summary",
+  "interpret",
+  "interview",
+  "judge",
+  "judge_page",
+  "link",
+  "outline",
+  "reading",
+  "reinforce",
+  "sheet_role",
+  "sheet_tree",
+  "struct_map"
+ ],
+ "prompt_unused": [],
+ "sites": [
+  "ingest.deck",
+  "ingest.doc_coord",
+  "ingest.gate_table",
+  "ingest.go.extract",
+  "ingest.go.judge_mid",
+  "ingest.go.judge_preview",
+  "ingest.go.lens_cap",
+  "ingest.go.lens_preview",
+  "ingest.go.outline_nodes",
+  "ingest.go.process_group",
+  "ingest.go.step",
+  "ingest.go.write_result",
+  "ingest.human_gate",
+  "ingest.interpret",
+  "ingest.provisional",
+  "ingest.reading",
+  "ingest.sheet_roles",
+  "ingest.structure.sheet",
+  "ingest.structure.spread",
+  "ops.approve",
+  "ops.review",
+  "prep.skeleton_confirm",
+  "register.basic",
+  "register.coord_llm",
+  "register.form",
+  "register.gate_more",
+  "register.header_range",
+  "register.interview",
+  "register.interview_prior",
+  "register.orphans",
+  "register.rehearsal",
+  "register.sheet_roles",
+  "register.variant"
+ ],
+ "calls": [
+  {
+   "kind": "chat",
+   "tag": "deck",
+   "point": "outline",
+   "func": "_live",
+   "file": "core/build/deck.py"
+  },
+  {
+   "kind": "mock",
+   "tag": "extract",
+   "point": "extract",
+   "func": "_candidates_for",
+   "file": "core/build/extract.py"
+  },
+  {
+   "kind": "chat",
+   "tag": "extract",
+   "point": "extract",
+   "func": "_candidates_for",
+   "file": "core/build/extract.py"
+  },
+  {
+   "kind": "chat",
+   "tag": "interpret",
+   "point": "image_summary",
+   "func": "_live",
+   "file": "core/build/interpret.py"
+  },
+  {
+   "kind": "chat",
+   "tag": "interpret",
+   "point": "image_summary",
+   "func": "file",
+   "file": "core/build/interpret.py"
+  },
+  {
+   "kind": "chat",
+   "tag": "outline",
+   "point": "outline",
+   "func": "_ask",
+   "file": "core/build/outline.py"
+  },
+  {
+   "kind": "mock",
+   "tag": "outline",
+   "point": "outline",
+   "func": "_mock",
+   "file": "core/build/outline.py"
+  },
+  {
+   "kind": "chat",
+   "tag": "reading",
+   "point": "image_summary",
+   "func": "_live",
+   "file": "core/build/reading.py"
+  },
+  {
+   "kind": "chat",
+   "tag": "reinforce",
+   "point": "reinforce",
+   "func": "_ask",
+   "file": "core/build/reinforce.py"
+  },
+  {
+   "kind": "chat",
+   "tag": "structure",
+   "point": "outline",
+   "func": "ask",
+   "file": "core/build/sheet_tree.py"
+  },
+  {
+   "kind": "mock",
+   "tag": "embed",
+   "point": "embed",
+   "func": "embed",
+   "file": "core/llm/embeddings.py"
+  },
+  {
+   "kind": "chat",
+   "tag": "image_summary",
+   "point": "image_summary",
+   "func": "summarize_image",
+   "file": "core/llm/points.py"
+  },
+  {
+   "kind": "forward",
+   "tag": "coord_tag",
+   "point": "coord_tag",
+   "func": "pick_coord",
+   "file": "core/llm/points.py"
+  },
+  {
+   "kind": "chat",
+   "tag": "sheet_role",
+   "point": "sheet_role",
+   "func": "judge_sheet",
+   "file": "core/llm/points.py"
+  },
+  {
+   "kind": "chat",
+   "tag": "struct_map",
+   "point": "struct_map",
+   "func": "map_structure",
+   "file": "core/llm/struct_map_pass.py"
+  },
+  {
+   "kind": "embed",
+   "tag": "embed",
+   "point": "embed",
+   "func": "_vec",
+   "file": "core/matcher.py"
+  },
+  {
+   "kind": "mock",
+   "tag": "judge",
+   "point": "judge",
+   "func": "match",
+   "file": "core/matcher.py"
+  },
+  {
+   "kind": "ask",
+   "tag": "judge",
+   "point": "judge",
+   "func": "judge_page",
+   "file": "core/matcher.py"
+  },
+  {
+   "kind": "chat",
+   "tag": "link",
+   "point": "link",
+   "func": "_link_llm",
+   "file": "core/query/query.py"
+  },
+  {
+   "kind": "mock",
+   "tag": "alias_review",
+   "point": "judge",
+   "func": "_mock",
+   "file": "core/state/alias_review.py"
+  },
+  {
+   "kind": "ask",
+   "tag": "alias_review",
+   "point": "judge",
+   "func": "_ask",
+   "file": "core/state/alias_review.py"
+  },
+  {
+   "kind": "mock",
+   "tag": "gate_judge",
+   "point": "judge",
+   "func": "_mock",
+   "file": "core/state/gate_judge.py"
+  },
+  {
+   "kind": "ask",
+   "tag": "gate_judge",
+   "point": "judge",
+   "func": "_ask",
+   "file": "core/state/gate_judge.py"
+  },
+  {
+   "kind": "mock",
+   "tag": "gate_say",
+   "point": "judge",
+   "func": "_mock",
+   "file": "core/state/gate_say.py"
+  },
+  {
+   "kind": "ask",
+   "tag": "gate_say",
+   "point": "judge",
+   "func": "_ask",
+   "file": "core/state/gate_say.py"
+  },
+  {
+   "kind": "mock",
+   "tag": "generate",
+   "point": "generate",
+   "func": "_summarize",
+   "file": "cli/interview.py"
+  },
+  {
+   "kind": "chat",
+   "tag": "interview",
+   "point": "generate",
+   "func": "_summarize",
+   "file": "cli/interview.py"
+  },
+  {
+   "kind": "mock",
+   "tag": "generate",
+   "point": "generate",
+   "func": "_interview_round",
+   "file": "cli/interview.py"
+  },
+  {
+   "kind": "chat",
+   "tag": "interview",
+   "point": "generate",
+   "func": "_interview_round",
+   "file": "cli/interview.py"
+  },
+  {
+   "kind": "mock",
+   "tag": "answer",
+   "point": "answer",
+   "func": "generate",
+   "file": "cli/query.py"
+  },
+  {
+   "kind": "chat",
+   "tag": "answer",
+   "point": "answer",
+   "func": "generate",
+   "file": "cli/query.py"
+  },
+  {
+   "kind": "mock",
+   "tag": "generate",
+   "point": "generate",
+   "func": "draft",
+   "file": "cli/register/draft.py"
+  },
+  {
+   "kind": "chat",
+   "tag": "generate",
+   "point": "generate",
+   "func": "_draft_live",
+   "file": "cli/register/draft.py"
+  }
+ ]
+}

@@ -1,0 +1,33 @@
+{
+ "tag": "gate_judge",
+ "key": "05520ca11e8563ac",
+ "ids": [],
+ "res": {
+  "choices": [
+   {
+    "message": {
+     "role": "assistant",
+     "content": "{\"type\": \"new\", \"matched_id\": null, \"confidence\": 0.0}"
+    }
+   }
+  ],
+  "usage": {
+   "prompt_tokens": 1165,
+   "completion_tokens": 13,
+   "total_tokens": 1179
+  }
+ },
+ "chars": 5325,
+ "parts": {
+  "m0": "3f123a802a",
+  "m1.표기": "b8d98d000e",
+  "m1.자리": "b2e9d57f5b",
+  "m1.카테고리": "568c6e9d01",
+  "m1.위 공정": "99c2d222c2",
+  "m1.맥락": "a68c9074d3",
+  "m1.첫 판단": "a3e438ea41",
+  "m1.사람 말": "74234e98af",
+  "m1.골격": "cba9f376a3",
+  "response_format": "12adb1fab0"
+ }
+}
