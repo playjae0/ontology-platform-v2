@@ -1,0 +1,76 @@
+{
+ "what": "정보층 패널 — 적용 → 골격(Process) home을 quality로(노드 0 — 원본이 고친다) → CP01 인입 → process에서 Unit 빼기(노드 있어 멈춤) · mock",
+ "flow": "wb_boot",
+ "stages": [
+  {
+   "name": "시작(미리 보기)",
+   "screen": {
+    "start": true
+   },
+   "cli": [
+    "bootstrap",
+    "--dry-run"
+   ]
+  },
+  {
+   "name": "적용",
+   "screen": {
+    "more": "boot"
+   },
+   "cli": [
+    "bootstrap"
+   ]
+  },
+  {
+   "name": "골격 Process home → quality · 적용",
+   "screen": {
+    "more": "boot"
+   },
+   "cli": [
+    "bootstrap"
+   ],
+   "may_fail": true,
+   "layers": [
+    {
+     "op": "home",
+     "name": "Process",
+     "layer": "quality"
+    }
+   ]
+  },
+  {
+   "name": "CP01 인입",
+   "screen": {
+    "more": "ingest"
+   },
+   "cli": [
+    "ingest-file",
+    "tests/fixtures/raw/CP01.xlsx",
+    "--doc-type",
+    "cp",
+    "--allow-mock",
+    "--step"
+   ],
+   "expect_tags": [
+    "judge"
+   ]
+  },
+  {
+   "name": "process에서 Unit 빼기 · 적용",
+   "screen": {
+    "more": "boot"
+   },
+   "cli": [
+    "bootstrap"
+   ],
+   "may_fail": true,
+   "layers": [
+    {
+     "op": "remove",
+     "layer": "process",
+     "name": "Unit"
+    }
+   ]
+  }
+ ]
+}

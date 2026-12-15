@@ -140,18 +140,38 @@ def check():
 
 
 def index():
-    """{파일: {"line": {줄: [id…]}, "call": {줄: [id…]}}} — 추적기가 읽는다."""
+    """{파일: {"line": {줄: [id…]}, "call": {줄: [id…]}}} — 추적기가 읽는다.
+
+    줄 id와 함께 **지점 id**(`<줄 id>#<k>` — 그 줄의 k번째 코드 근거, 1부터)도 싣는다. 한 줄이 갈래 여럿(조건마다 다른 근거)을
+    가지므로, 「줄에 닿음」(근거 하나라도)과 「갈래마다 닿음」(지점)을 따로 센다. 두 사본의 k는 같은 지도 줄 · 같은 차례라 맞댈 수 있다."""
     ix = {}
     for r in rows():
-        for c in r.get("code") or []:
+        for k, c in enumerate(r.get("code") or [], 1):
             f, ln, is_def = resolve(c)
             if ln is None:
                 continue
             slot = ix.setdefault(f, {"line": {}, "call": {}})["call" if is_def is True else "line"]
             ids = slot.setdefault(str(ln), [])
-            if r["id"] not in ids:
-                ids.append(r["id"])
+            for t in (r["id"], f"{r['id']}#{k}"):
+                if t not in ids:
+                    ids.append(t)
     return ix
+
+
+def rid(tok):
+    """추적 기록의 낱말(줄 id 또는 지점 id) → 줄 id."""
+    return tok.split("#", 1)[0]
+
+
+def points():
+    """{지점 id: (파일, 줄)} — 추적으로 셀 수 있는 코드 근거 전부(모듈 맨 위 표 · 상수는 뺀다)."""
+    out = {}
+    for r in rows():
+        for k, c in enumerate(r.get("code") or [], 1):
+            f, ln, _ = resolve(c)
+            if ln is not None:
+                out[f"{r['id']}#{k}"] = (f, ln)
+    return out
 
 
 def read_trace(d):
@@ -175,6 +195,10 @@ def cover(d):
     for t in read_trace(d):
         for k, n in (t.get("hits") or {}).items():
             hit[k] = hit.get(k, 0) + n
+    pts = points()
+    ph = {p for p in pts if p in hit}
+    part = [r["id"] for r in rs if r["id"] in hit and any(p not in ph for p in pts if rid(p) == r["id"])]
+    print(f"[flow_map cover] 갈래 지점(코드 근거) {len(ph)}/{len(pts)} · 근거 일부만 닿은 줄 {len(part)}")
     by = {}
     for r in rs:
         by.setdefault(r["_file"], [0, 0, []])

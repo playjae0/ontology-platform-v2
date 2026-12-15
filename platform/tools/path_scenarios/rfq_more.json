@@ -1,0 +1,84 @@
+{
+ "what": "RFQ01 산문 — 등록 · 인입 뒤 형식 없이 다시 인입(지문 못 뜸) → 형식 정해 인입 · mock",
+ "flow": "rfq",
+ "stages": [
+  {
+   "name": "등록 · 인입",
+   "screen": {
+    "start": true
+   },
+   "cli": [
+    {
+     "argv": [
+      "register",
+      "generate",
+      "brfq",
+      "process",
+      "tests/fixtures/raw/RFQ01.xlsx",
+      "--allow-mock"
+     ],
+     "auto": true
+    },
+    {
+     "argv": [
+      "register",
+      "review",
+      "brfq",
+      "--allow-mock"
+     ],
+     "auto": true
+    },
+    {
+     "argv": [
+      "register",
+      "confirm",
+      "brfq",
+      "--by",
+      "작업대",
+      "--allow-mock"
+     ],
+     "auto": true
+    },
+    {
+     "argv": [
+      "ingest-file",
+      "tests/fixtures/raw/RFQ01.xlsx",
+      "--doc-type",
+      "brfq",
+      "--allow-mock",
+      "--step"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "형식 없이 인입",
+   "screen": {
+    "more": "ingest_auto"
+   },
+   "cli": [
+    "ingest-file",
+    "tests/fixtures/raw/RFQ01.xlsx",
+    "--allow-mock",
+    "--step"
+   ],
+   "may_fail": true
+  },
+  {
+   "name": "형식 정해 인입",
+   "screen": {
+    "more": "ingest_dt",
+    "text": "brfq"
+   },
+   "cli": [
+    "ingest-file",
+    "tests/fixtures/raw/RFQ01.xlsx",
+    "--doc-type",
+    "brfq",
+    "--allow-mock",
+    "--step"
+   ],
+   "may_fail": true
+  }
+ ]
+}

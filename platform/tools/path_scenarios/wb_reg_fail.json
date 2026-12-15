@@ -1,0 +1,219 @@
+{
+ "what": "등록 이어 칠 조작 둘째 — 없는 이름 상태 · 새 이름 관문 FAIL(같은 첫 초안 스냅숏) → 상태 · 이어서 다시(지난 판정을 지시로) · 초안 없는 이름 이어하기 · 확정 → 인입 → 새 판(인입된 문서 있음) · 스키마만 새 판 → 확정 · mock",
+ "flow": "wb_reg",
+ "stages": [
+  {
+   "name": "생성",
+   "screen": {
+    "start": true
+   },
+   "cli": [
+    "register",
+    "generate",
+    "ipqc",
+    "process",
+    "tests/fixtures/raw/IPQC01.xlsx",
+    "--allow-mock"
+   ],
+   "expect_tags": [
+    "generate"
+   ]
+  },
+  {
+   "name": "없는 이름 상태",
+   "screen": {
+    "more": "status",
+    "text": "ipqcz"
+   },
+   "cli": [
+    "register",
+    "status",
+    "ipqcz"
+   ],
+   "may_fail": true
+  },
+  {
+   "name": "새 이름 ipqcx(관문 FAIL)",
+   "screen": {
+    "more": "as",
+    "text": "ipqcx"
+   },
+   "cli": [
+    "register",
+    "generate",
+    "ipqc",
+    "process",
+    "tests/fixtures/raw/IPQC01.xlsx",
+    "--allow-mock",
+    "--as",
+    "ipqcx"
+   ],
+   "may_fail": true
+  },
+  {
+   "name": "ipqcx 상태",
+   "screen": {
+    "more": "status",
+    "text": "ipqcx"
+   },
+   "cli": [
+    "register",
+    "status",
+    "ipqcx"
+   ],
+   "may_fail": true
+  },
+  {
+   "name": "ipqcx 이어서 다시",
+   "screen": {
+    "more": "resume",
+    "text": "ipqcx"
+   },
+   "cli": [
+    "register",
+    "generate",
+    "ipqc",
+    "process",
+    "tests/fixtures/raw/IPQC01.xlsx",
+    "--allow-mock",
+    "--resume",
+    "--as",
+    "ipqcx"
+   ],
+   "may_fail": true
+  },
+  {
+   "name": "새 이름 ipqcy(mock 초안 없음)",
+   "screen": {
+    "more": "as",
+    "text": "ipqcy"
+   },
+   "cli": [
+    "register",
+    "generate",
+    "ipqc",
+    "process",
+    "tests/fixtures/raw/IPQC01.xlsx",
+    "--allow-mock",
+    "--as",
+    "ipqcy"
+   ],
+   "may_fail": true
+  },
+  {
+   "name": "ipqcy 이어서 다시(초안 없음)",
+   "screen": {
+    "more": "resume",
+    "text": "ipqcy"
+   },
+   "cli": [
+    "register",
+    "generate",
+    "ipqc",
+    "process",
+    "tests/fixtures/raw/IPQC01.xlsx",
+    "--allow-mock",
+    "--resume",
+    "--as",
+    "ipqcy"
+   ],
+   "may_fail": true
+  },
+  {
+   "name": "확정",
+   "screen": {
+    "more": "confirm"
+   },
+   "cli": [
+    "register",
+    "confirm",
+    "ipqc",
+    "--allow-mock"
+   ]
+  },
+  {
+   "name": "인입",
+   "screen": {
+    "more": "ingest"
+   },
+   "cli": [
+    "ingest-file",
+    "tests/fixtures/raw/IPQC01.xlsx",
+    "--doc-type",
+    "ipqc",
+    "--allow-mock",
+    "--step"
+   ]
+  },
+  {
+   "name": "새 판(인입된 문서 있음)",
+   "screen": {
+    "more": "revise"
+   },
+   "cli": [
+    "register",
+    "generate",
+    "ipqc",
+    "process",
+    "tests/fixtures/raw/IPQC01.xlsx",
+    "--allow-mock",
+    "--revise"
+   ],
+   "may_fail": true
+  },
+  {
+   "name": "확정(새 판)",
+   "screen": {
+    "more": "confirm"
+   },
+   "cli": [
+    "register",
+    "confirm",
+    "ipqc",
+    "--allow-mock"
+   ],
+   "may_fail": true
+  },
+  {
+   "name": "스키마만 새 판",
+   "screen": {
+    "more": "schema_only"
+   },
+   "cli": [
+    "register",
+    "generate",
+    "ipqc",
+    "process",
+    "tests/fixtures/raw/IPQC01.xlsx",
+    "--allow-mock",
+    "--schema-only"
+   ],
+   "may_fail": true
+  },
+  {
+   "name": "확정(스키마만)",
+   "screen": {
+    "more": "confirm"
+   },
+   "cli": [
+    "register",
+    "confirm",
+    "ipqc",
+    "--allow-mock"
+   ],
+   "may_fail": true
+  },
+  {
+   "name": "상태(등록분)",
+   "screen": {
+    "more": "status"
+   },
+   "cli": [
+    "register",
+    "status",
+    "ipqc"
+   ],
+   "may_fail": true
+  }
+ ]
+}

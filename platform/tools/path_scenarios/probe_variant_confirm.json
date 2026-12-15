@@ -1,0 +1,121 @@
+{
+ "what": "IPQC01_extra 변형 — 생성 · 검수 뒤 변형 확정(형식@변형) · 상태(변형 둘) · 지문으로 변형 고르기 · 형식 지정(변형 여럿 중 지문) · 실호출 경로 · 가짜 답",
+ "flow": "reg_variant_new",
+ "probe": true,
+ "book": "platform/precards/books/variant_orphans.json",
+ "stages": [
+  {
+   "name": "준비+생성+검수",
+   "screen": {
+    "start": true
+   },
+   "cli": [
+    {
+     "argv": [
+      "register",
+      "generate",
+      "ipqc",
+      "process",
+      "tests/fixtures/raw/IPQC01.xlsx",
+      "--allow-mock"
+     ],
+     "auto": true
+    },
+    {
+     "argv": [
+      "register",
+      "confirm",
+      "ipqc",
+      "--by",
+      "작업대",
+      "--allow-mock"
+     ],
+     "auto": true
+    },
+    {
+     "argv": [
+      "register",
+      "generate",
+      "ipqc",
+      "process",
+      "{GEN}/IPQC01_extra.xlsx",
+      "--allow-mock"
+     ]
+    },
+    {
+     "argv": [
+      "register",
+      "review",
+      "ipqc@IPQC01_extra",
+      "--allow-mock"
+     ]
+    }
+   ],
+   "answers": [
+    "",
+    "y",
+    "y"
+   ],
+   "expect_tags": [
+    "generate",
+    "coord_tag"
+   ],
+   "expect_sites": [
+    "register.variant",
+    "register.orphans",
+    "register.coord_llm"
+   ]
+  },
+  {
+   "name": "변형 확정",
+   "screen": {
+    "more": "confirm",
+    "text": "ipqc@IPQC01_extra"
+   },
+   "cli": [
+    "register",
+    "confirm",
+    "ipqc@IPQC01_extra"
+   ]
+  },
+  {
+   "name": "상태",
+   "screen": {
+    "more": "status"
+   },
+   "cli": [
+    "register",
+    "status",
+    "ipqc"
+   ]
+  },
+  {
+   "name": "지문으로 고르게",
+   "screen": {
+    "more": "ingest_auto"
+   },
+   "cli": [
+    "ingest-file",
+    "{GEN}/IPQC01_extra.xlsx",
+    "--step"
+   ],
+   "expect_tags": [
+    "judge"
+   ]
+  },
+  {
+   "name": "형식 지정(변형 여럿)",
+   "screen": {
+    "more": "ingest_dt",
+    "text": "ipqc"
+   },
+   "cli": [
+    "ingest-file",
+    "{GEN}/IPQC01_extra.xlsx",
+    "--doc-type",
+    "ipqc",
+    "--step"
+   ]
+  }
+ ]
+}

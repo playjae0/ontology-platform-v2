@@ -30,6 +30,7 @@
 from __future__ import annotations
 
 import argparse
+import base64
 import json
 import os
 import shutil
@@ -46,7 +47,9 @@ sys.path.insert(0, str(ROOT / "platform" / "backend"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from tools.io_compare import RS, _canon, _delta, _sha, snapshot  # noqa: E402 — 정규형 스냅샷은 io_compare와 한 규칙
 import views  # noqa: E402 — 층 그래프 읽기(GraphStore.for_layer 한 입구)
+import layers_edit  # noqa: E402 — 정보층 패널 조작(층 config · 공통 config 고침)
 import system_server  # noqa: E402 — 세계 준비(fixture 사본 · init · bootstrap · pre)를 화면과 같은 코드로
+import flow_map  # noqa: E402 — 지도 줄 · 지점 id
 
 SCEN = Path(__file__).resolve().parent / "path_scenarios"
 #: 합격 줄의 태그 — 실호출 탐침 요약 표의 줄(11 보고 9줄 + 13 보고 4줄: gate_say · reinforce · alias_review · embed)
@@ -210,15 +213,34 @@ def read_reqs(dirs):
     return rows
 
 
+def _upload_body(sc):
+    """내 파일 흐름(`"custom"`) — 올릴 파일의 몸통(화면이 FileReader로 보내는 것과 같은 꼴)."""
+    f = ROOT / sc["custom"]["file"]
+    return {"name": f.name, "data": base64.b64encode(f.read_bytes()).decode("ascii")}
+
+
+def _custom_body(sc):
+    c = sc["custom"]
+    return {"file": Path(c["file"]).name, "reg_type": c.get("reg_type", ""), "layer": c.get("layer", ""), "start": c.get("start", "gen")}
+
+
 def cli_path(sc, name=""):
     td = trace_dir(name, "cli")
     w = system_server.World(sc["flow"], BY, _probe(sc))
     out, seen = [], set()
+    if sc.get("custom"):                                    # 내 파일 흐름 — 화면 단추와 같은 World 함수로 올리고 · 고른다
+        for ok, why in (w.upload(_upload_body(sc)), w.set_custom(_custom_body(sc))):
+            if not ok:
+                raise RuntimeError(f"내 파일 흐름 준비 실패 — {why}")
     trace_take(td, seen)                                    # 세계 준비(init · bootstrap · pre)의 기록은 단계에 넣지 않는다
     try:
         for i, st in enumerate(sc["stages"]):
             # 한 단계 = 명령 한 줄, 또는 여러 줄([{"argv", "auto"}] — 흐름의 준비 줄은 auto: 서버처럼 기본 답)
             cmds = st["cli"] if isinstance(st["cli"][0], dict) else [{"argv": st["cli"]}]
+            for b in st.get("layers", []):                  # 사람이 손으로 고치던 층 config · 공통 config — 화면 패널과 같은 함수
+                ok, why = layers_edit.edit(w.home(), b)
+                if not ok:
+                    raise RuntimeError(f"단계 {st['name']} 정보층 고침 실패 — {why}")
             needs, r, dirs = [], {"rc": 0}, []
             for j, c in enumerate(cmds):
                 env = w.env
@@ -286,10 +308,20 @@ def screen_path(sc, name=""):
                 if srv.poll() is not None or time.time() - t0 > WAIT:
                     raise RuntimeError("서버가 뜨지 않았다:\n" + srv.stdout.read().decode("utf-8", "replace")[-2000:])
                 time.sleep(0.3)
+        if sc.get("custom"):                                # 내 파일 흐름 — 화면의 올리기 · 「이 파일로 흐름 짜기」와 같은 요청
+            for path, body in (("/api/upload", _upload_body(sc)), ("/api/custom", _custom_body(sc))):
+                r = api.post(path, body)
+                if not r.get("ok"):
+                    raise RuntimeError(f"내 파일 흐름 준비 화면 거부 — {r.get('why')}")
+            s = api.get("/api/state")
         work = Path(s["home"]).parent
         trace_take(td, seen)
         for i, st in enumerate(sc["stages"]):
             sv = st["screen"]
+            bad = next((x for x in (api.post("/api/layers", b) for b in st.get("layers", [])) if not x.get("ok")), None)
+            if bad:                                         # 정보층 패널 조작(화면) — CLI 경로는 같은 함수로 파일을 고친다
+                out.append({"rc": f"화면 거부 — {bad.get('why')}", "needs": [], "snap": {}, "llm": None})
+                break
             r = api.post("/api/start", {}) if sv.get("start") else api.post("/api/more", {"kind": sv["more"], "text": sv.get("text", "")})
             if not r.get("ok"):
                 out.append({"rc": f"화면 거부 — {r.get('why')}", "needs": [], "snap": {}, "llm": None})
@@ -452,9 +484,12 @@ def compare(name, sc, scr, cli, works=(None, None), tagsum=None):
             if ha != hb:
                 good = ok = False
                 lines[head] = lines[head].replace(": 같음 —", ": 다름 —")
-            lines.append(f"       지도 줄(닿은 조건 · 갈래): 화면 {len(ha)} / CLI {len(hb)} · {'같음' if ha == hb else '다름'}"
+            nr = lambda h: len({flow_map.rid(k) for k in h})               # noqa: E731 — 줄 수(지점 id는 줄로 모은다)
+            lines.append(f"       지도 줄(닿은 조건 · 갈래): 화면 {nr(ha)} / CLI {nr(hb)} · 지점 화면 {sum('#' in k for k in ha)} / "
+                         f"CLI {sum('#' in k for k in hb)} · {'같음' if ha == hb else '다름'}"
                          + (f" — 화면만 {sorted(ha - hb)[:12]}" if ha - hb else "") + (f" · CLI만 {sorted(hb - ha)[:12]}" if hb - ha else ""))
-            lines.append(f"         차례: {' → '.join(ta['seq'][:30])}{' …' if len(ta['seq']) > 30 else ''}")
+            sq = [k for k in ta["seq"] if "#" not in k]
+            lines.append(f"         차례: {' → '.join(sq[:30])}{' …' if len(sq) > 30 else ''}")
         lines += [f"     {x}" for x in d[:12]]
         files = a["snap"].get("files") or {}
         cnt = a["snap"].get("counts") or {}

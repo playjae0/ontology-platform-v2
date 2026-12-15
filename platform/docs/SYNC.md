@@ -1,0 +1,76 @@
+# 원본 재반영 관리 (SYNC)
+
+v2 루트는 원본 `playjae0/ontology_system`의 한 커밋을 사본으로 따른다. 원본은 계속 바뀌므로, **기준 이후 원본에서 바뀐 것**과 **v2가 원본 위에 얹은 것**을 이 문서 하나로 관리한다.
+방침(12-15 사용자): 코드는 당시 기준으로 두고, 원본이 다 업데이트된 뒤 한 번에 다시 반영한다. 그때까지 원본 변경은 아래 ②에 쌓아 두기만 한다.
+
+| 칸 | 무엇 | 누가 · 어떻게 채우나 |
+|---|---|---|
+| ① 기준 | v2가 따르는 원본 커밋, 마지막으로 확인한 원본 커밋 | `sync_ledger.py`가 자동 |
+| ② 원본 변경 대장 | 원본 커밋 · B번호마다 바뀐 파일, 영향받는 흐름 지도 줄, v2 통로와 겹침, 흐름 같음/다름, 반영 상태 | `sync_ledger.py --compare`가 자동(흐름 판정은 `branch_compare`) |
+| ③ v2가 얹은 변경 | 원본 기준과 다른 v2 루트 파일과 그 커밋 | `sync_ledger.py`가 자동 |
+| ④ 재반영 기록 | 날짜, 얹은 원본 커밋, 원본=v2 · 화면=CLI 결과 | 재반영 회차가 손으로 한 줄 |
+| ⑤ 허브 전달 목록 | 원본을 고쳐야 맞는 결함 · 의도 확인 질문 | [`sync/hub_list.md`](sync/hub_list.md) — 허브에 그대로 붙여 넣는 판 |
+
+다시 채우기: `python3 platform/tools/sync_ledger.py --compare` (원본 HEAD까지) · 늦었는지만 보기: `--check` · 표만 다시 그리기: `--render`.
+원본 레포는 읽기만 한다(git log · diff · archive).
+
+## ① 기준
+
+- **v2가 따르는 원본 커밋: e37fedc** (원본 PR #210 「B255 작업대 S1 — 판단 통로 `--io json`」). v2 루트 사본 커밋 705739f(원본 c30abd7) 위에 3d90d33(S1)을 얹은 트리가 원본 e37fedc와 같다.
+- 즉 **S1 판단 통로(`--io json` · 묻는 자리 한 손 · io_compare)는 이미 원본에 들어가 있다.** 재반영 때 다시 얹을 것은 ③의 S2 이후 변경뿐이다.
+- 흐름 지도(`docs/flow_map/`)의 코드 근거도 이 기준(= v2 루트) 줄 번호다.
+
+## ② · ③ 대장 (자동)
+
+<!-- ledger:start -->
+기준 원본 커밋 **e37fedc** · 마지막으로 확인한 원본 커밋 **96978e9** (`python3 platform/tools/sync_ledger.py`로 다시 채운다)
+
+### ② 원본 변경 대장
+
+| 원본 커밋 | 날짜 | B번호 · hub | 내용 | 바뀐 파일 | 영향받는 지도 줄 | v2 통로와 겹침 | 흐름 | 반영 |
+|---|---|---|---|---|---|---|---|---|
+| 002707d | 2026-12-15 | B255 | B255 마감 재검증 — 기대 수 기록(test_ingest_view +1) · 코드 변경 0 | `docs/회귀스위트/기대_수.json` +34/-26 | — | 없음 | 해당 없음(코드 변경 없음) | 안 함 — 당시 기준 유지(12-15 사용자) |
+| 608338c | 2026-12-15 | hub_246 | hub_246 반입 | `docs/가이드/팩/1_골격/골격_팩.md` +1/-1, `docs/안건/B247_요청문.md` +87/-0 | — | 없음 | 해당 없음(코드 변경 없음) | 안 함 — 당시 기준 유지(12-15 사용자) |
+| 86774f0 | 2026-12-15 | B247 | B247 LLM 병렬 1단계 — 산문 추출 · 좌표 태깅 · 그림 요약 · 임베딩을 동시 N개로 · 결과는 직렬과 같다 · 판 | `DECISIONS.md` +1/-0, `PROGRESS.md` +24/-19, `cli/llmcheck.py` +4/-1, `core/build/extract.py` +10/-7, `core/llm/embeddings.py` +8/-4, `core/llm/fanout.py` +80/-0 외 23 | ING-D-16(함수), ING-P-40(함수), ING-P-43(함수), ING-P-46(줄), ING-T-54(줄) | `DECISIONS.md`, `PROGRESS.md`, `docs/구조도/10_코드_지도.md` | 같음(대조 시나리오 기준) | 안 함 — 당시 기준 유지(12-15 사용자) |
+| 674e9a0 | 2026-12-15 | hub_247 | hub_247 반입 | `docs/안건/B248_요청문.md` +69/-0 | — | 없음 | 해당 없음(코드 변경 없음) | 안 함 — 당시 기준 유지(12-15 사용자) |
+| 9a0f987 | 2026-12-15 | B248 | B248 구조도 흐름 설명을 지금 코드에 맞춘다 — 분업 · 사람 말 한 길 · 헤더 범위 · 안 읽는 열 · 좌표 차례 ·  | `CLAUDE.md` +1/-0, `DECISIONS.md` +1/-0, `PROGRESS.md` +17/-20, `docs/archive/장부/PROGRESS_B246.md` +23/-0, `docs/구조도/00_전체_지도.md` +29/-35, `docs/구조도/00_칸_대장.md` +3/-3 외 11 | — | `CLAUDE.md`, `DECISIONS.md`, `PROGRESS.md` | 해당 없음(코드 변경 없음) | 안 함 — 당시 기준 유지(12-15 사용자) |
+
+대조(`branch_compare --base 96978e9`, v2 지금 대 원본 96978e9): 같음 21 시나리오 · 다름 0 시나리오
+
+「줄」 = 지도 근거 줄이 바뀜, 「함수」 = 근거를 품은 함수의 다른 줄이 바뀜.
+
+### ③ v2가 얹은 변경 (v2 루트에서 기준 커밋과 다른 파일)
+
+| v2 커밋 | 날짜 | 내용 | 파일 |
+|---|---|---|---|
+| d96c2c3 | 2026-12-12 | 작업대 실호출 탐침 모드 · 화면↔CLI 보내기 직전 요청 대조 | `.github/workflows/platform_checks.yml` |
+| 90b9cc3 | 2026-12-12 | llm_live: 실호출 전 구조 검토 — 받는 쪽 badsweep · 녹화/재생 · 녹화 상한 · 마감보고 11 | `.github/workflows/platform_checks.yml` |
+| 5870045 | 2026-12-12 | ci: path_compare 덱 시나리오용 python-pptx 설치 | `.github/workflows/platform_checks.yml` |
+| 68c402f | 2026-12-12 | platform: LLM 지점 관측(tap) · 지점 목록 · mock 도달 · 화면↔CLI 단계별 동치 검사 + CI | `.github/workflows/platform_checks.yml` |
+| e39a930 | 2026-12-12 | S2 준비 — 골격 확정 need 재료 · 선택지(json 거부 그대로) · 화면 흐름 prep_confirm · 문서 없는 흐름의 원본 보기  | `DECISIONS.md`, `PROGRESS.md`, `cli/skeleton.py`, `docs/구조도/10_코드_지도.md` |
+| 993a7bf | 2026-12-12 | S2 등록 — 등록 판단 자리 재료 · 선택지(문답 질문 · 교정 · 확정 요약 · 예/아니오 다섯 · 형태 · 변형 · 헤더 범위 · 안 읽은 | `DECISIONS.md`, `PROGRESS.md`, `cli/interview.py`, `cli/need_material.py`, `cli/register/draft.py`, `cli/register/gate.py`, `cli/register/generate.py`, `cli/register/interview.py` 외 10 |
+| 9e24507 | 2026-12-12 | S2 인입 — 장부(D-333 · PROGRESS) · platform/README 실행 · 흐름 · 클릭 차례 | `DECISIONS.md`, `PROGRESS.md` |
+| cf999ee | 2026-12-12 | 코드 지도 다시 만듦(생성기 · S2 인입 모듈) | `docs/구조도/10_코드_지도.md` |
+| feae856 | 2026-12-12 | S2 인입 — show grid 머리말 칸 번호 · 형식 이름표는 확장자(봉투 format 읽기 0) · io_compare 낱말 | `cli/show_grid.py`, `tools/io_compare.py` |
+| 9116c9d | 2026-12-12 | tools/io_compare: 시나리오 pre(레포 파일 사본 · 시험 덱 · 손잡이 · {GEN}) · 인입 자리 시나리오 8개(pick) | `tools/io_compare.py`, `tools/io_scenarios/ingest_coord.json`, `tools/io_scenarios/ingest_deck.json`, `tools/io_scenarios/ingest_extract_human.json`, `tools/io_scenarios/ingest_interpret.json`, `tools/io_scenarios/ingest_judge_mid.json`, `tools/io_scenarios/ingest_lens_cap.json`, `tools/io_scenarios/ingest_provisional.json` 외 1 |
+| d2ca81c | 2026-12-12 | S2 인입 — 모든 묻는 자리에 갈래 선택지 · 화면 줄(block) · 자리별 재료(단계 · 사람 후보 · 문서 좌표 · 시트 역할 · 덱 · | `cli/_io.py`, `cli/_screen.py`, `cli/also_screen.py`, `cli/doc_coord.py`, `cli/human_gate.py`, `cli/ingest_screen.py`, `cli/need_material.py`, `cli/provisional_ask.py` 외 3 |
+| 79ef9c3 | 2026-12-12 | platform 첫 데모 — 원본 격자 + 골격 칸 처분을 클릭으로 (표준 라이브러리 서버) | `SYSTEM_BASE.md` |
+| 56bdfae | 2026-12-12 | S2 첫 자리 — 인입 골격 칸 처분의 재료·선택지를 need에 싣고 pick 답을 받는다 · show grid | `cli/_io.py`, `cli/gate_table.py`, `cli/show.py`, `cli/show_grid.py`, `docs/구조도/10_코드_지도.md`, `tools/io_compare.py`, `tools/io_scenarios/ingest_gate_pick.json` |
+| ae7c0d9 | 2026-12-12 | v2 구조 — 시스템 사본 기준(SYSTEM_BASE.md) · platform/ 자리 · core·parser 지킴 검사 | `.github/workflows/system_guard.yml`, `CLAUDE.md`, `SYSTEM_BASE.md` |
+
+v2 루트가 원본 기준 커밋과 똑같던 마지막 v2 커밋은 **3d90d33** — 그 뒤 커밋만 「얹은 변경」으로 센다.
+
+다른 파일 45개(추가 21) · 지운 파일 0개. 전체 목록은 `platform/docs/sync/ledger.json`.
+<!-- ledger:end -->
+
+## ④ 재반영 기록
+
+| 날짜 | 얹은 원본 커밋 | 다시 얹은 v2 변경 | 원본=v2 (`branch_compare`) | 화면=CLI (`path_compare`) | io (`tools/io_compare.py`) | 비고 |
+|---|---|---|---|---|---|---|
+| 12-12 | c30abd7 → e37fedc | S1(3d90d33) | — | — | 같음 | 첫 사본. S1은 원본 PR #210과 트리 동일 |
+
+재반영 순서(정해진 때): ① 새 원본 커밋을 루트에 사본으로 얹기 → ② ③의 v2 커밋을 차례로 다시 얹기(core · parser 수정 없음) → ③ `system_guard` · `io_compare --base <새 커밋>` · `branch_compare --base <새 커밋>` · `path_compare` → ④ 흐름 지도 `flow_map check`로 근거 줄 다시 찾기 → ⑤ 이 표에 한 줄.
+
+## ⑤ 허브 전달 목록
+
+[`sync/hub_list.md`](sync/hub_list.md). 흐름 지도 줄의 defect 칸과 보고 18 §5에서, 원본을 고쳐야 맞는 것과 의도를 물어야 하는 것만 모았다. 원본 HEAD(대장의 「마지막 확인」 커밋) 줄 번호로 적는다.

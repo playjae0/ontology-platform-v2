@@ -1,0 +1,68 @@
+{
+ "what": "내 파일 흐름(mock) — 산문 엑셀 RFQ01을 올려 새 형식 rfq · 층 quality · 기본 어댑터(LLM 없이)로: 생성 → 확정 → 인입",
+ "flow": "wb_any",
+ "custom": {
+  "file": "tests/fixtures/raw/RFQ01.xlsx",
+  "reg_type": "rfq",
+  "layer": "quality",
+  "start": "gen_basic"
+ },
+ "stages": [
+  {
+   "name": "생성",
+   "screen": {
+    "start": true
+   },
+   "cli": [
+    {
+     "argv": [
+      "register",
+      "generate",
+      "rfq",
+      "quality",
+      "{GEN}/RFQ01.xlsx",
+      "--allow-mock",
+      "--use-basic"
+     ]
+    }
+   ],
+   "expect_tags": [
+    "generate"
+   ]
+  },
+  {
+   "name": "확정",
+   "screen": {
+    "more": "confirm"
+   },
+   "cli": [
+    {
+     "argv": [
+      "register",
+      "confirm",
+      "rfq",
+      "--allow-mock"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "인입",
+   "screen": {
+    "more": "ingest"
+   },
+   "cli": [
+    {
+     "argv": [
+      "ingest-file",
+      "{GEN}/RFQ01.xlsx",
+      "--doc-type",
+      "rfq",
+      "--allow-mock",
+      "--step"
+     ]
+    }
+   ]
+  }
+ ]
+}

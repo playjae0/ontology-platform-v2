@@ -103,7 +103,7 @@ def _trace(tdir, miss):
     for f in sorted(Path(tdir).glob("*_*.json")):
         t = json.loads(f.read_text(encoding="utf-8"))
         for k in t.get("seq") or []:
-            if k in miss:
+            if flow_map.rid(k) in miss:                         # 판단 통로가 바꾼 자리(원본에 anchor 없음) — 줄 · 지점 모두 뺀다
                 continue
             if k not in hits:
                 seq.append(k)
@@ -164,11 +164,11 @@ def compare(name, sc, a, b, miss_n):
             only_o = sorted(set(x["trace"]["set"]) - set(y["trace"]["set"]))
             only_v = sorted(set(y["trace"]["set"]) - set(x["trace"]["set"]))
             d.append(f"    지도 줄 원본만 {only_o} · v2만 {only_v}")
-        elif x["trace"]["seq"] != y["trace"]["seq"]:
+        elif [k for k in x["trace"]["seq"] if "#" not in k] != [k for k in y["trace"]["seq"] if "#" not in k]:
             d.append("    지도 줄 차례가 다르다")
         ok &= not d
         lines.append(f"  [{x['step']}] {'같음' if not d else '다름'} — rc {x['rc']} · 물음 {len(x['needs'])}"
-                     f" · 지도 줄 {len(x['trace']['set'])}" + ("" if not x["needs"] else f" · 자리 {' · '.join(s for s, _ in x['needs'])}"))
+                     f" · 지도 줄 {sum('#' not in k for k in x['trace']['set'])} · 지점 {sum('#' in k for k in x['trace']['set'])}" + ("" if not x["needs"] else f" · 자리 {' · '.join(s for s, _ in x['needs'])}"))
         lines.append("       끝 줄(원본): " + " | ".join(x["tail"][-3:])[:400])
         lines += d
     lines.append(f"  → {'같음' if ok else '다름'}" + (f" (판단 통로가 바꾼 자리 {miss_n}줄은 대조에서 뺌)" if miss_n else ""))

@@ -661,12 +661,6 @@
     "line": 156,
     "func": "_cmd_generate_revise",
     "anchor": "return {\"adapter\": str(draft_mod._rel(_ad)), \"revision\": _cur.get(\"revision\", 0), \"schema\""
-   },
-   {
-    "file": "cli/register/generate.py",
-    "line": 629,
-    "func": "cmd_generate",
-    "anchor": "revise = revise or schema_only                 # 스키마만 새 판도 새 판이다 (B150 ③)"
    }
   ],
   "structure_doc": {

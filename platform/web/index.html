@@ -79,6 +79,13 @@ table.g{border-collapse:separate;border-spacing:0;font-size:12.5px;min-width:100
 .err{color:var(--undec);font-size:13px;margin-top:6px}
 .mock{position:fixed;right:10px;bottom:10px;font-size:11px;padding:3px 8px;border-radius:6px;background:var(--undec);color:#fff;opacity:.85}
 .mock.probe{background:#7a4dbf}
+.mock.live{background:#c0392b;opacity:1;font-weight:700}
+.modebar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0}
+.modebar .tag{padding:2px 8px;border-radius:6px;color:#fff;font-size:12.5px;background:var(--undec)}
+.modebar .tag.live{background:#c0392b}.modebar .tag.probe{background:#7a4dbf}
+.anybox{border:1px solid var(--acc);border-radius:8px;padding:8px 10px;margin:8px 0}
+.anybox label{display:block;margin:6px 0 2px;font-size:12.5px}
+.anybox select,.anybox input[type=text]{min-height:30px}
 .row{display:flex;gap:6px;margin-top:6px}
 button.mini{min-height:28px;padding:2px 8px;font-size:12.5px;margin:1px}
 button.mini.on{border-color:var(--acc);color:var(--acc);font-weight:700}
@@ -195,6 +202,7 @@ details.prep{margin:4px 0;font-size:12px}details.prep pre{white-space:pre-wrap;w
 svg#mg{width:100%;height:240px;display:block}
 svg#mg text{font-size:11px;fill:var(--ink)}svg#mg .nd{cursor:pointer}
 table.rd{border-collapse:collapse;font-size:12px;margin:8px 0}table.rd td,table.rd th{border:1px solid var(--line,#ccc);padding:2px 6px}
+table.lay{border-collapse:collapse;width:100%;font-size:13px}table.lay td,table.lay th{border-bottom:1px solid var(--line,#ddd);padding:4px 6px;text-align:left;vertical-align:top}table.lay a{text-decoration:none;color:var(--bad,#c33)}
 </style>
 </head>
 <body>
@@ -223,6 +231,8 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 let ST=null, GRID=null, FLOWS=[], sheet=0, err='', busy=false, home=false, gridFor=null;
 const P0=()=>({hdr:null,hdrEnd:false,data:null,roles:{},fields:{}});   // hdr = [첫 행, 끝 행](헤더 범위 — 한 행이면 둘이 같다)
 let LLMX=null, DRAFT={auto:'',text:''};   // LLM 관측(/api/llm) · 보낼 지시 칸(클릭이 짓는 초안 + 사람이 고친 글)
+let LAYERS=null, LAYERED='', MOREIN={};
+let TYPES=null, TYPESFOR='', ANY={file:'',type:'',newtype:'',layer:'',start:'gen'};   // 내 파일 흐름 — 고를 형식 · 층(/api/types) · 고른 것   // 정보층 패널 재료(/api/layers) · 이어 칠 조작의 글 칸
 let LEDGER=null, SCHEMA=null, PARSED=null, CELLS=null, SEL=null, LIT=null, OVER=true, viewSig='', PEND=P0(), HL=null;
 
 // ---------- 서버
@@ -232,9 +242,17 @@ async function api(path,body){
 }
 async function poll(){
  for(;;){
-  try{const s=await api(`/api/state?since=${ST?ST.ver:0}&wait=20`); if(!ST||s.ver!==ST.ver){ST=s;await syncGrid();await syncViews();render()}}
+  try{const s=await api(`/api/state?since=${ST?ST.ver:0}&wait=20`); if(!ST||s.ver!==ST.ver){ST=s;await syncGrid();await syncViews();await syncTypes();render()}}
   catch(e){await new Promise(r=>setTimeout(r,1500))}
  }
+}
+async function syncTypes(){
+ if(!ST||!flow().any||ST.running)return;
+ const sig=[ST.flow,ST.mode,(ST.uploads||[]).join(','),JSON.stringify(ST.custom)].join('|');
+ if(sig===TYPESFOR)return; TYPESFOR=sig; TYPES=await api('/api/types');
+ const c=ST.custom; if(c){ANY={file:c.file,type:c.reg_type&&TYPES.types.some(t=>t.doc_type===c.reg_type)?c.reg_type:(c.reg_type?'+':''),newtype:c.reg_type||'',layer:c.layer||'',start:c.start}}
+ if(!ANY.file&&ST.uploads?.length)ANY.file=ST.uploads[ST.uploads.length-1];
+ if(!ANY.layer&&TYPES.layers?.length)ANY.layer=TYPES.layers[0];
 }
 async function syncGrid(){ if(ST&&gridFor!==ST.flow+'|'+ST.doc){gridFor=ST.flow+'|'+ST.doc;GRID=null;sheet=0;GRID=await api('/api/grid')} }
 const key=n=>`${n.step}:${n.id}`;
@@ -251,7 +269,8 @@ async function send(ans){
 }
 const pick=(verb,args={})=>send({pick:{verb,...args}});
 function rejectNote(n){const r=ST?.rejected?.[key(n)];return r?`<p class="err">시스템이 앞 답을 받지 않았다 — ${esc(r.why)}</p>`:''}
-const flow=()=>FLOWS.find(f=>f.id===ST?.flow)||{};
+const flow=()=>{const f=FLOWS.find(f=>f.id===ST?.flow)||{}, c=ST?.custom;   // 내 파일 흐름은 고른 것(형식 · 층)이 흐름 값
+ return f.any&&c?{...f,reg_type:c.reg_type,layer:c.layer,stage:c.start==='ingest'&&!c.reg_type?'ingest':f.stage}:f};
 const has=(n,v)=>(n.options||[]).some(o=>o.verb===v);
 const opt=(n,v)=>(n.options||[]).find(o=>o.verb===v);
 
@@ -912,10 +931,69 @@ async function syncViews(){
  if(sig===viewSig)return; viewSig=sig;
  const [l,sc,p,c]=await Promise.all([f.reg_type?api('/api/ledger'):null,f.reg_type?api('/api/schema'):null,api('/api/parsed'),api('/api/cells')]);
  LEDGER=l; SCHEMA=sc; PARSED=p; CELLS=c;
+ if((f.then||[]).includes('boot'))LAYERS=await api('/api/layers'); else LAYERS=null;
  try{LLMX=await api('/api/llm')}catch(e){LLMX=null}
  if(SEL&&!CELLS?.cells?.[SEL])SEL=null;
 }
 
+// ---------- 이어 칠 조작 — 원본 CLI 갈래 중 사람이 고르는 것(흐름 지도 화면 「없음」 (a) · 서버 World.MORE)
+const MORE_UI={
+ status:['등록 상태 보기','register status <형식> — 관문 판정 · 등록된 형식이면 변형마다 다시 잰다','(비우면 이 형식)'],
+ regen:['같은 문서로 다시 등록','이미 등록된 형식이면 원본이 헤더로 「새 판 / 새 양식」을 묻는다',null],
+ revise:['새 판으로 고치기','register generate --revise — 등록된 형식의 정본을 새 판으로',null],
+ schema_only:['스키마만 새 판','register generate --schema-only — 운영 어댑터는 그대로 · 스키마만 다시(확정 때 변형 전부 관문)',null],
+ as:['새 이름으로 등록','register generate --as <새 이름> — 다른 형식으로(스키마도 새로)','새 형식 이름'],
+ use_basic:['기본 어댑터로','register generate --use-basic — LLM 초안 대신 고정 어댑터(서는 표본만)',null],
+ resume:['이어서 다시','register generate --resume — 저장된 입력 패키지로 · 지난 관문 FAIL이면 그 판정을 지시로 싣는다','(비우면 이 형식)'],
+ ingest_auto:['형식을 지문으로 고르게 인입','ingest-file (--doc-type 없이) — 헤더 지문으로 형식을 고른다',null],
+ ingest_dt:['형식을 정해 인입','ingest-file --doc-type <형식> — 지문이 여럿이거나 없을 때 사람이 고른다','형식 이름'],
+ ingest_copy:['다른 폴더의 같은 이름 문서 인입','같은 doc_id · 다른 원본 경로 — 원본은 개정 명시 없이는 멈춘다',null],
+ ingest_copy_revise:['개정으로 인입','ingest-file --revise — 같은 이름 다른 경로를 개정으로 받는다',null],
+ confirm:['확정(형식 · 변형 지정)','register confirm <형식> 또는 <형식@변형>','형식 또는 형식@변형'],
+};
+function moreHints(){
+ const t=(ST?.screen||[]).slice(-40).join('\n'), h={};
+ if(/같은 doc_id · 다른 원본 경로/.test(t))h.ingest_copy_revise='방금 멈춘 까닭 — 개정이면 이 조작';
+ if(/사람이 --doc-type으로 고른다|--doc-type <dt> 지정|--doc-type 또는/.test(t))h.ingest_dt='방금 형식을 고르지 못했다 — 사람이 정한다';
+ if(/기계 관문\(하네스\): FAIL|초안을 얻지 못했다/.test(t)&&!/기계 관문\(하네스\): PASS/.test(t.split('기계 관문(하네스): FAIL').pop()))h.resume='관문에서 멈췄다';
+ if(/고정 어댑터|기본 어댑터 제안/.test(t))h.use_basic='원본이 고정 어댑터를 말했다';
+ const nm=[...t.matchAll(/cli\.register (?:status|generate|review) ([A-Za-z][A-Za-z0-9_]*)/g)].map(m=>m[1]).pop(), def={};
+ if(nm&&nm!==flow().reg_type){def.status=nm;def.resume=nm;}
+ const cand=[...new Set((/일치 \[([^\]]*)\]/.exec(t)||[,''])[1].split(',').map(x=>x.trim().replace(/^'|'$/g,'')).filter(Boolean))];
+ return {h,cand,def};
+}
+function moreBox(){
+ const f=flow(), ks=(f.then||[]).filter(k=>MORE_UI[k]&&!(k==='confirm'&&f.stage==='reg'));
+ if(!ks.length||!ST?.cmd||ST.running||openNeed())return '';
+ const {h,cand,def}=moreHints(), hot=ks.some(k=>h[k]);
+ return `<details class="dev more"${hot?' open':''}><summary>이어 칠 조작 — 원본 CLI 갈래 ${ks.length}${hot?' · <b>지금 맞는 것 있음</b>':''}</summary>
+  <ul class="queue read">${ks.map(k=>{const [lab,what,inp]=MORE_UI[k];
+   const dl=k==='ingest_dt'&&cand.length?`<span class="small"> 지문 후보: ${cand.map(c=>`<button type="button" class="mini" data-mfill="${esc(k)}" data-v="${esc(c)}">${esc(c)}</button>`).join(' ')}</span>`:'';
+   return `<li class="${h[k]?'cur':''}"><span><b>${esc(lab)}</b> <span class="small">${esc(what)}${h[k]?' · '+esc(h[k]):''}</span>${dl}</span>
+    <span>${inp?`<input class="mi" data-min="${esc(k)}" placeholder="${esc(inp)}" value="${esc(MOREIN[k]||def[k]||'')}" style="width:9em"> `:''}<button type="button" class="mini ${h[k]?'go':''}" data-more="${esc(k)}">실행</button></span></li>`}).join('')}</ul>
+  <p class="small">각 조작은 같은 세계에서 원본 명령 한 줄을 그대로 돈다 — 묻는 자리가 서면 판단 칸으로 온다.</p></details>`;
+}
+function bootPane(){
+ const L=LAYERS; if(!L||L.none)return '<div class="need"><div class="k">정보층</div><h3>층 파일을 읽는 중…</h3></div>';
+ const lys=Object.keys(L.layers), cats=[...new Set([...Object.keys(L.common||{}),...lys.flatMap(l=>Object.keys(L.layers[l].categories))])];
+ const t=(ST?.screen||[]).slice(-30), last=[...t].reverse().find(x=>x.startsWith('$ '))||'';
+ const tail=t.slice(t.lastIndexOf(last)+1), stops=tail.filter(x=>/\[상태\]/.test(x)), endl=tail.find(x=>/--dry-run — 쓰기 0/.test(x));
+ const row=c=>{const cm=(L.common||{})[c], decl=lys.filter(l=>c in L.layers[l].categories), sk=lys.find(l=>L.layers[l].skeleton===c);
+  return `<tr><td><b>${esc(c)}</b>${sk?` <span class="small">골격(${esc(sk)})</span>`:''}</td>
+   <td>${decl.map(l=>`<span class="chip" title="${esc(L.layers[l].categories[c])}">${esc(l)} <a href="#" data-lrm="${esc(l)}|${esc(c)}" title="층 ${esc(l)}에서 빼기">×</a></span>`).join(' ')||'<span class="small">선언 없음</span>'}</td>
+   <td>${cm?`<select data-lhome="${esc(c)}"><option value="">(빈칸)</option>${lys.map(l=>`<option ${cm.home===l?'selected':''}>${esc(l)}</option>`).join('')}</select>`:'<span class="small">공통 config에 아직 없음</span>'}</td>
+   <td class="small">${esc((cm?.used_by||[]).join(', '))}</td></tr>`};
+ return `<div class="need now"><div class="k">정보층 · 공통 config v${esc(String(L.common_version??'?'))}</div><h3>카테고리와 집(home)</h3>
+  <p class="hint">층 config의 카테고리(정의문)와 공통 config의 home을 여기서 고친다. 고친 것은 작업 세계 파일에 바로 쓰이고, 판정은 아래 <b>미리 보기</b>(bootstrap --dry-run · 쓰기 0) · <b>적용</b>(bootstrap)이 원본 그대로 낸다.</p>
+  <table class="lay"><tr><th>카테고리</th><th>선언한 층(×=빼기)</th><th>home</th><th>used_by</th></tr>${cats.map(row).join('')}</table>
+  <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap"><select id="ladd_l">${lys.map(l=>`<option>${esc(l)}</option>`).join('')}</select><input id="ladd_n" placeholder="새 카테고리(영문)" style="width:10em"><input id="ladd_t" placeholder="정의문" style="flex:1;min-width:12em"><button type="button" id="ladd">층에 더하기</button></div>
+  <div class="acts"><button type="button" class="go" data-more="boot_dry">미리 보기</button><button type="button" data-more="boot">적용</button>${(flow().then||[]).includes('ingest')?'<button type="button" data-more="ingest">CP01 인입(노드 만들기)</button>':''}</div>
+  ${last?`<h2 style="margin-top:12px">방금 돈 명령 <code class="small">${esc(last.slice(2))}</code> · rc ${esc(String(ST.rc??'—'))}</h2>
+   ${endl?`<p>${esc(endl.replace(/^\s*\[bootstrap\]\s*/,''))}</p>`:''}
+   ${stops.length?`<ul class="queue read">${stops.map(x=>`<li class="no">✗ ${esc(x.replace(/^\s*\[bootstrap\]\s*/,''))}</li>`).join('')}</ul>`:(ST.rc===0?'<p class="small">멈출 것 없음</p>':'')}
+   <details class="dev"><summary>시스템 화면 줄(원문)</summary><pre class="raw">${esc(cleanPath(tail.join('\n')))}</pre></details>`:''}
+  ${err?`<p class="err">${esc(err)}</p>`:''}</div>`;
+}
 function pastList(){
  const done=(ST?.needs||[]).filter(n=>key(n) in ST.answers);
  if(!done.length)return '';
@@ -923,14 +1001,41 @@ function pastList(){
   const p=a.pick, t=p?`${(opt(n,p.verb)||{}).label||p.verb}${p.n?' '+p.n:''}${p.reason?' '+p.reason:''}${p.text?' '+p.text:''} (클릭)`:`「${a.say}」${a.auto?' 자동':''}`;
   return `<li class="ok ${a.auto?'auto':''}"><span>${esc(n.stage?.['구간']||'')} · ${esc(n.stage?.['단계']||'판단')}</span><span>${esc(t)}</span></li>`}).join('')}</ul>`;
 }
+const START_LBL={gen:'등록 — 원본이 판단(기본 어댑터가 되면 그것, 아니면 LLM 생성)',gen_basic:'등록 — 기본 어댑터로(LLM 없이 · PPT · 산문 엑셀)',gen_llm:'등록 — LLM으로 초안 생성',ingest:'등록 없이 인입만(이미 확정된 형식)'};
+const MODE_LBL={mock:['mock','mock 세계 — LLM 대신 미리 넣은 답'],probe:['탐침','실호출 경로를 돌지만 요청은 가짜 응답기가 받는다(전송 0)'],live:['실호출','사내 LLM으로 실제로 보낸다']};
+function modeBar(){
+ const m=ST.mode||'mock', [t,d]=MODE_LBL[m]||MODE_LBL.mock;
+ return `<div class="modebar"><span class="tag ${m}">LLM · ${esc(t)}</span><span class="small">${esc(d)}</span>
+  ${m==='probe'?'':`<button type="button" class="mini ${m==='live'?'on':''}" id="modesw" ${ST.live_ready||m==='live'?'':'disabled'}>${m==='live'?'mock으로 돌리기':'실호출 켜기'}</button>`}
+  ${!ST.live_ready&&m!=='probe'?'<span class="small">실호출은 서버를 <code>--live 설정파일(llm.json)</code>로 띄워야 켤 수 있다 · 기본 꺼짐</span>':''}</div>`;
+}
+function anyBox(){
+ const T=TYPES||{types:[],layers:[]}, up=ST.uploads||[], m=ST.mode||'mock';
+ const opt=(v,l,sel)=>`<option value="${esc(v)}" ${v===sel?'selected':''}>${esc(l)}</option>`;
+ const newName=ANY.type==='+';
+ return `<div class="anybox"><b>내 파일로 돌리기</b>
+  <label>① 파일 올리기 (.xlsx · .xlsm · .pptx · .docx · .pdf)</label><input type="file" id="anyup" accept=".xlsx,.xlsm,.pptx,.docx,.pdf">
+  ${up.length?`<label>올린 파일</label><select id="anyfile">${up.map(f=>opt(f,f,ANY.file)).join('')}</select>`:'<p class="small">아직 올린 파일이 없다</p>'}
+  <label>② 시작 방법</label><select id="anystart">${Object.entries(START_LBL).map(([k,l])=>opt(k,l,ANY.start)).join('')}</select>
+  <label>③ 형식(doc_type) — 있는 것을 고르거나 새 이름</label><select id="anytype">${opt('','(고르기)',ANY.type)}${T.types.map(t=>opt(t.doc_type,`${t.doc_type} · ${t.status} · 층 ${t.layer}`,ANY.type)).join('')}${opt('+','새 이름…',ANY.type)}</select>
+  ${newName?`<input type="text" id="anynew" placeholder="영문으로 시작 · 영문 숫자 _" value="${esc(ANY.newtype)}">`:''}
+  ${ANY.start==='ingest'?'':`<label>④ 층</label><select id="anylayer">${T.layers.map(l=>opt(l,l,ANY.layer)).join('')}</select>`}
+  ${m==='mock'&&newName&&ANY.start!=='gen_basic'?'<p class="hint">mock 세계에서는 새 형식 이름의 LLM 초안 생성이 원본에서 멈춘다(「부재 (D-10)」 — 원본 mock은 미리 넣은 초안만 꺼낸다). 이때 화면은 멈춘 줄을 보여 주고, 지시(--instruct)로 이어 갈 수 있다. 새 표 양식을 끝까지 보려면 실호출로.</p>':''}
+  ${m==='mock'&&!T.types.length?'':''}
+  <div class="acts"><button type="button" class="go" id="anyset">이 파일로 흐름 짜기</button></div>
+  ${ST.custom?`<p class="small">지금 짠 흐름: ${esc(ST.custom.file)} · 형식 ${esc(ST.custom.reg_type||'(인입이 고름)')} · 층 ${esc(ST.custom.layer||'—')} · ${esc(START_LBL[ST.custom.start]||'')}</p>`:''}</div>`;
+}
 function flowBox(){
  const by={}; for(const f of FLOWS)(by[f.func]=by[f.func]||[]).push(f);
  const cur=flow();
  return `<div class="need now"><div class="k">문서함 · 흐름을 고른다</div><h3>${esc(cur.label||'')}</h3>
+  ${modeBar()}
   ${cur.hint?`<p class="hint">${esc(cur.hint)}</p>`:''}
+  ${cur.any?anyBox():''}
   <ol class="cmds">${(ST.steps||[]).map((s,i)=>`<li class="${s.ask?'':'auto'}"><code>python run.py ${esc(s.cmd.join(' '))}</code> ${s.ask?'<b>사람</b>':'<span class="small">준비 · 기본 답 자동</span>'}</li>`).join('')}</ol>
   <p class="small">이 흐름의 판단 자리: ${esc((cur.sites||[]).join(' · '))}</p>
-  <div class="acts"><button class="go" id="start" type="button">시작</button></div>
+  ${err?`<p class="err">${esc(err)}</p>`:''}
+  <div class="acts"><button class="go" id="start" type="button" ${cur.any&&!(ST.steps||[]).length?'disabled title="먼저 파일과 형식을 골라 흐름을 짠다"':''}>시작</button></div>
   <p class="small">세계: ${esc((ST.setup||[]).map(([a,rc])=>a.join(' ')+' rc '+rc).join(' · '))}</p>
   ${(ST.setup_out||[]).filter(o=>o.cmd.startsWith('bootstrap')||o.rc).map(o=>`<details class="prep"${o.rc?' open':''}><summary>${o.rc?'⚠ ':''}정보층 준비 <code>python run.py ${esc(o.cmd)}</code> rc ${esc(String(o.rc))}${o.rc?' — 시스템이 멈춘 까닭(원문)':' — 시스템 화면 줄'}</summary><pre class="raw">${esc(o.lines.join('\n'))}</pre></details>`).join('')}</div>
   ${Object.entries(by).map(([fn,fs])=>`<h2>${esc(fn)}</h2><ul class="queue flows">${fs.map(f=>`<li class="${f.id===ST.flow?'sel':''}"><span>${esc(f.label)}</span><button type="button" class="mini" data-flow="${esc(f.id)}">${f.id===ST.flow?'고름':'고르기'}</button></li>`).join('')}</ul>`).join('')}`;
@@ -949,7 +1054,8 @@ function renderJudge(){
   else if(m&&CARD[m.kind])h=`<div class="need now">${CARD[m.kind](n,m)}${tail(n)}</div>`;
   else h=judgeFallback(n);
   if(SEL&&CELLS?.cells?.[SEL])h+=cellPane();
- } else if(!ST.running&&regOn()){h=regPane()+(err?`<p class="err">${esc(err)}</p>`:'')}
+ } else if(!ST.running&&flow().stage==='boot'){h=bootPane()}
+ else if(!ST.running&&regOn()){h=regPane()+(err?`<p class="err">${esc(err)}</p>`:'')}
  else if(!ST.running&&CELLS&&!CELLS.none&&ST.rc!=null){
   h=resultPane()+(SEL?cellPane():'')+`<details class="dev"><summary>상세 보기 — 돈 명령 · 시스템 화면 끝 줄</summary><ol class="cmds">${ST.steps.map(s=>`<li><code>${esc(s.cmd.slice(0,3).join(' '))}</code> rc ${s.rc??'—'}</li>`).join('')}</ol><div class="told">${esc(cleanPath((ST.screen||[]).slice(-16).join('\n')))}</div></details>
    <div class="acts"><button id="again" type="button">새 세계에서 다시</button><button id="tohome" type="button">문서함</button></div>`;
@@ -964,7 +1070,7 @@ function renderJudge(){
    <div class="acts"><button id="again" type="button">새 세계에서 다시</button><button id="tohome" type="button">문서함</button></div></div>`;
  }
  const ae=document.activeElement, keep=ae&&ae.id==='instr'?[ae.selectionStart,ae.selectionEnd]:null;
- J.innerHTML=h+pastList();
+ J.innerHTML=h+(home||flow().stage==='boot'?'':moreBox())+pastList();
  if(keep){const t=$('instr');if(t){t.focus();t.setSelectionRange(...keep)}}
  const on=(id,f)=>{const e=$(id);if(e)e.onclick=f};
  on('start',async()=>{home=false;const r=await api('/api/start',{});if(!r.ok){err=r.why;render()}});
@@ -981,6 +1087,23 @@ function renderJudge(){
  on('confirm',async()=>{err='';const r=await api('/api/more',{kind:'confirm'});if(!r.ok){err=r.why;render()}});
  on('ingest',async()=>{err='';SEL=null;LIT=null;HL=null;const r=await api('/api/more',{kind:'ingest'});if(!r.ok){err=r.why;render()}});
  on('clear',()=>{PEND=P0();DRAFT={auto:'',text:''};render()});
+ J.querySelectorAll('[data-min]').forEach(i=>i.oninput=()=>{MOREIN[i.dataset.min]=i.value});
+ J.querySelectorAll('[data-mfill]').forEach(b=>b.onclick=()=>{MOREIN[b.dataset.mfill]=b.dataset.v;render()});
+ J.querySelectorAll('[data-more]').forEach(b=>b.onclick=async()=>{err='';SEL=null;LIT=null;HL=null;const k=b.dataset.more;
+  const mi=J.querySelector(`[data-min="${k}"]`);const r=await api('/api/more',{kind:k,text:mi?mi.value:(MOREIN[k]||'')});if(!r.ok){err=r.why;render()}});
+ const lay=async body=>{err='';const r=await api('/api/layers',body);if(!r.ok)err=r.why;LAYERS=await api('/api/layers');render()};
+ J.querySelectorAll('[data-lrm]').forEach(a=>a.onclick=e=>{e.preventDefault();const [l,c]=a.dataset.lrm.split('|');lay({op:'remove',layer:l,name:c})});
+ J.querySelectorAll('[data-lhome]').forEach(x=>x.onchange=()=>lay({op:'home',name:x.dataset.lhome,layer:x.value}));
+ on('ladd',()=>lay({op:'add',layer:$('ladd_l').value,name:$('ladd_n').value.trim(),text:$('ladd_t').value}));
+ const gv=id=>{const e=$(id);return e?e.value:''};
+ const anyRead=()=>{ANY={file:gv('anyfile')||ANY.file,start:gv('anystart')||ANY.start,type:gv('anytype'),newtype:$('anynew')?$('anynew').value.trim():ANY.newtype,layer:gv('anylayer')||ANY.layer}};
+ ['anyfile','anystart','anytype','anylayer'].forEach(id=>{const e=$(id);if(e)e.onchange=()=>{anyRead();render()}});
+ {const e=$('anynew');if(e)e.oninput=()=>{ANY.newtype=e.value.trim()}}
+ {const e=$('anyup');if(e)e.onchange=()=>{const f=e.files[0];if(!f)return;const rd=new FileReader();
+  rd.onload=async()=>{err='';const b64=String(rd.result).split(',')[1]||'';const r=await api('/api/upload',{name:f.name,data:b64});if(!r.ok){err=r.why;render()}else{ANY.file=f.name}};rd.readAsDataURL(f)}}
+ on('anyset',async()=>{anyRead();err='';const dt=ANY.type==='+'?ANY.newtype:ANY.type;
+  const r=await api('/api/custom',{file:ANY.file,reg_type:dt,layer:ANY.start==='ingest'?'':ANY.layer,start:ANY.start});if(!r.ok){err=r.why;render()}});
+ on('modesw',async()=>{err='';const r=await api('/api/mode',{live:ST.mode!=='live'});if(!r.ok){err=r.why;render()}});
  const ti=$('instr');if(ti)ti.oninput=()=>{DRAFT.text=ti.value;const sb=$('send');if(sb)sb.disabled=!ti.value.trim();const cf=$('confirm');if(cf&&!cf.disabled)cf.className=ti.value.trim()?'':'go'};
  wireSums(J);
 }
@@ -1019,7 +1142,8 @@ function renderSkel(){
 }
 
 const probe=()=>ST?.mode==='probe';
-function renderMode(){const b=$('mode');if(!b)return;const on=probe();b.classList.toggle('probe',on);
+function renderMode(){const b=$('mode');if(!b)return;const on=probe(), live=ST?.mode==='live';b.classList.toggle('probe',on);b.classList.toggle('live',live);
+ if(live){b.textContent='실호출 · 사내 LLM로 보냄';b.title='USE_MOCK=0 · 서버를 띄울 때 준 설정 파일(llm.json)로 실제 LLM을 부른다. 문서함에서 mock으로 돌릴 수 있다.';return}
  b.textContent=on?'실호출 경로 · 탐침(전송 0)':'mock 세계';
  b.title=on?'USE_MOCK=0 — 원본 CLI의 실호출 경로를 그대로 돈다. 보내기 직전 요청은 가짜 응답기가 받아 기록하고 답 책 · 녹화 테이프로 답한다(실제 LLM 전송 0건)'+(ST.notes?.length?'\n'+ST.notes.join('\n'):''):'mock 세계 — LLM 대신 미리 넣은 답 · 고정 로직'}
 function render(){const mn=$('menu');if(mn)mn.hidden=true;renderMode();renderHead();renderGuide();renderLeft();renderJudge();renderSkel()}
