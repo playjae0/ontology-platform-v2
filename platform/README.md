@@ -4,6 +4,7 @@
 
 - 합격 기준: Drive `03_시안_작업대_1판.html`의 조작이 CP01 mock으로 동작하는가
 - 시스템 사본 규칙: 루트 `SYSTEM_BASE.md`
+- 진행 현황: [`STATUS.md`](STATUS.md) · 판정 기준: [`docs/00_판정기준.md`](docs/00_판정기준.md)
 
 ## 작업대 실행 — 판단 자리를 화면에서 끝까지
 
@@ -15,8 +16,7 @@ Windows (PowerShell, VS Code 터미널):
 
 ```
 git clone https://github.com/playjae0/ontology-platform-v2.git
-cd ontology-platform-v2
-git checkout claude/v2-workbench-schema-link
+cd ontology-platform-v2              # main 그대로. 이미 받아 두었으면: git checkout main; git pull
 py -3.11 -m venv .venv            # py가 없으면: python -m venv .venv
 .venv\Scripts\Activate.ps1        # 막히면: Set-ExecutionPolicy -Scope Process Bypass
 python -m pip install openpyxl
@@ -134,7 +134,7 @@ json 통로는 지금 골격 확정을 받지 않는다(B255 — 「사람이 �
 10. **prep_confirm**: 왼쪽 「문서 없음」 · 화면 줄에 흐름 뷰 · 끝에 거부 문면과 터미널 다음 줄.
 11. 끝 화면의 「새 세계에서 다시」 · 「문서함」, 위쪽 「문서함」 단추가 도는지.
 
-API(화면이 쓰는 것): `GET /api/flows` · `POST /api/flow {"id"}` · `GET /api/grid` ·
+API(화면이 쓰는 것): `GET /api/flows` · `POST /api/flow {"flow"}` · `GET /api/grid` ·
 `GET /api/state?since=<판>&wait=<초>`(오래 기다리는 GET) · `POST /api/start` ·
 `POST /api/answer {"need", "say"|"pick"}` · `POST /api/reset` ·
 `POST /api/more {"kind":"instruct","text"}`(같은 세계에서 등록 지시 한 번 더) · `POST /api/more {"kind":"confirm"}` · `POST /api/more {"kind":"ingest"}`(같은 세계 · 같은 문서로 확정 · 인입) · `GET /api/ledger` · `GET /api/schema`(정보층 스키마 · 필드 ↔ 열) · `GET /api/parsed` · `GET /api/cells`(시스템 산출 파일을 읽기만 하는 보기).
