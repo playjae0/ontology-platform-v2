@@ -23,3 +23,12 @@ if os.environ.get("ONTO_LIVE_OUT") and os.environ.get("USE_MOCK") == "0":
         _ll.after_import("core.llm.gateway", lambda m: _ll.install(lazy=True, gw=m))
     except Exception as _e:                      # noqa: BLE001 — 설치 실패는 기록하고 원본을 그대로 돈다
         sys.stderr.write(f"[llm_live] 자식 프로세스 설치 실패 — {type(_e).__name__}: {_e}\n")
+
+if os.environ.get("FLOW_TRACE_INDEX"):            # 흐름 추적기(platform/tools/flow_trace) — 파이썬은 sitecustomize를 하나만 읽는다
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "flow_trace"))
+    try:
+        import _flowtrace  # noqa: F401
+    except Exception as _e:                      # noqa: BLE001
+        sys.stderr.write(f"[flow_trace] 꺼짐 — {_e}\n")
+    finally:
+        sys.path.pop(0)

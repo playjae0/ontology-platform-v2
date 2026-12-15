@@ -1,0 +1,53 @@
+{
+ "what": "엑셀 표 인입을 판정 예고 관문에서 멈춤 — 원본: SKIP 「판정 예고까지」 (ING-T-38 · ING-T-45)",
+ "flow": "wb_reg",
+ "stages": [
+  {
+   "name": "생성",
+   "screen": {
+    "start": true
+   },
+   "cli": [
+    "register",
+    "generate",
+    "ipqc",
+    "process",
+    "tests/fixtures/raw/IPQC01.xlsx",
+    "--allow-mock"
+   ]
+  },
+  {
+   "name": "확정",
+   "screen": {
+    "more": "confirm"
+   },
+   "cli": [
+    "register",
+    "confirm",
+    "ipqc",
+    "--allow-mock"
+   ]
+  },
+  {
+   "name": "인입(판정 예고에서 멈춤)",
+   "screen": {
+    "more": "ingest"
+   },
+   "cli": [
+    "ingest-file",
+    "tests/fixtures/raw/IPQC01.xlsx",
+    "--doc-type",
+    "ipqc",
+    "--allow-mock",
+    "--step"
+   ],
+   "answers": [
+    "c",
+    "c",
+    "",
+    "q"
+   ],
+   "may_fail": true
+  }
+ ]
+}
