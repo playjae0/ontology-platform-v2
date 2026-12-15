@@ -1,0 +1,33 @@
+{
+ "tag": "extract",
+ "key": "cf00b038fc2f9726",
+ "ids": [],
+ "res": {
+  "choices": [
+   {
+    "message": {
+     "role": "assistant",
+     "content": "{\"entities\": [{\"surface\": \"노칭\", \"category\": \"Process\"}], \"relations\": [], \"attach\": []}"
+    }
+   }
+  ],
+  "usage": {
+   "prompt_tokens": 1916,
+   "completion_tokens": 21,
+   "total_tokens": 1938
+  }
+ },
+ "chars": 8915,
+ "parts": {
+  "m0": "aa12743e9d",
+  "m1.categories": "e373378b1a",
+  "m1.relations": "972350f3b7",
+  "m1.value_categories": "09dffaa95b",
+  "m1.attach_candidates": "b69b812c57",
+  "m1.parent_candidates": "b69b812c57",
+  "m1.heading_candidates": "4f53cda18c",
+  "m1.structure_chain": "0f1e0095ef",
+  "m1.chunk": "2bc366c58e",
+  "response_format": "773c5377eb"
+ }
+}

@@ -1,0 +1,31 @@
+{
+ "tag": "structure",
+ "key": "aaa34c1d7d4a79ad",
+ "ids": [],
+ "res": {
+  "choices": [
+   {
+    "message": {
+     "role": "assistant",
+     "content": "null"
+    }
+   }
+  ],
+  "usage": {
+   "prompt_tokens": 797,
+   "completion_tokens": 1,
+   "total_tokens": 798
+  }
+ },
+ "chars": 4700,
+ "parts": {
+  "m0": "06d7351fe9",
+  "m1.task": "bb4dd8a188",
+  "m1.sheet": "cf6abe92a0",
+  "m1.view": "4711f215cf",
+  "m1.facts": "373755c71f",
+  "m1.ref": "4f53cda18c",
+  "m1.hints": "4f53cda18c",
+  "response_format": "ce0a6ec853"
+ }
+}

@@ -1,0 +1,7 @@
+{
+ "what": "동의어 점검 LLM 검토(지점 ② 안의 alias_review) — 표 문서(CP01) 인입으로 사전 · 골격 별칭 짝을 만든 뒤 ops alias-audit --llm",
+ "chain": [
+  {"run": ["ingest-file", "tests/fixtures/raw/CP01.xlsx", "--allow-mock"], "say": []},
+  {"run": ["ops", "alias-audit", "--llm"], "say": []}
+ ]
+}

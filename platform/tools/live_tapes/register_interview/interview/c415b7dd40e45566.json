@@ -1,0 +1,28 @@
+{
+ "tag": "interview",
+ "key": "c415b7dd40e45566",
+ "ids": [],
+ "res": {
+  "choices": [
+   {
+    "message": {
+     "role": "assistant",
+     "content": "{\"decisions\": [{\"topic\": \"병합된 좌측 열은 어떻게 다루나\", \"decision\": \"위 값 채움\", \"reason\": \"1라운드 사람 답\", \"round\": 1}, {\"topic\": \"교정 (r1)\", \"decision\": \"검사자는 I열\", \"reason\": \"1라운드 사람 교정\", \"round\": 1}]}"
+    }
+   }
+  ],
+  "usage": {
+   "prompt_tokens": 11967,
+   "completion_tokens": 46,
+   "total_tokens": 12013
+  }
+ },
+ "chars": 48373,
+ "parts": {
+  "m0": "92484bb24c",
+  "m1.입력_패키지": "e609a6213f",
+  "m1.문답_전문": "fbf8b32197",
+  "m1.요청": "21960dc8eb",
+  "response_format": "470f30258d"
+ }
+}

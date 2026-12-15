@@ -138,8 +138,11 @@ def install():
             try:
                 pkg = dm.REVIEW / doc_type / "input_package.json"
                 if pkg.exists():
-                    sent = dm._render_template(dm.generate_template(), json.loads(pkg.read_text(encoding="utf-8")),
-                                               regeneration=dm.instruction_items(instruction, history))
+                    # 실호출과 같은 두 메시지(cli/register/draft.py — system: 조립 지시문 · user: 패키지 JSON 원문 그대로) · 패키지가 커서 칸을 넓게(120000자)
+                    raw_pkg = pkg.read_text(encoding="utf-8")
+                    sent = [{"role": "system", "content": dm._render_template(dm.generate_template(), json.loads(raw_pkg),
+                                                                              regeneration=dm.instruction_items(instruction, history))},
+                            {"role": "user", "content": raw_pkg}]
             except Exception as e:                   # noqa: BLE001 — 조립을 못 해도 생성은 그대로 돈다
                 sent = f"(지시문 조립 실패 — {e})"
         out = draft0(doc_type, revision, instruction=instruction, history=history)
@@ -152,7 +155,7 @@ def install():
         except Exception:                            # noqa: BLE001
             got = _short(out)
         _rec("draft", "generate", at, doc_type=doc_type, revision=revision, instruction=_short(instruction, 2000),
-             history=_short(history, 2000), sent=_short(sent, 20000) if sent else None, got=got, mock=gw.use_mock())
+             history=_short(history, 2000), sent=_short(sent, 120000) if sent else None, got=got, mock=gw.use_mock())
         return out
 
     dm.draft = draft
@@ -172,6 +175,19 @@ def install():
             return out
 
         setattr(m, fn, wrap)
+
+    # 쪽 해석의 **파일 요약**(core/build/interpret.py — file())은 mock에서 `hint_answer`를 바로 부른다(`_mock`을 거치지 않음).
+    # 그 자리도 줄로 남긴다 — 쪽마다의 `_mock` 안에서 불린 것은 위 줄이 이미 보이므로 건너뛴다.
+    im = importlib.import_module("core.build.interpret")
+    h0 = im.hint_answer
+
+    def hint_answer(*a, **kw):
+        out = h0(*a, **kw)
+        if sys._getframe(1).f_code.co_name != "_mock":
+            _rec("hint", "interpret", _where(), sent=_short(["파일 요약", *a], 2000), got=_short((out or {}).get("file")), mock=True)
+        return out
+
+    im.hint_answer = hint_answer
 
 
 def main():

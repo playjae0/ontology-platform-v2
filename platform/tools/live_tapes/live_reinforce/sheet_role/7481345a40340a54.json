@@ -1,0 +1,27 @@
+{
+ "tag": "sheet_role",
+ "key": "7481345a40340a54",
+ "ids": [],
+ "res": {
+  "choices": [
+   {
+    "message": {
+     "role": "assistant",
+     "content": "{\"role\": \"read\", \"reason\": \"mock — 로직과 같은 답(호출 0)\"}"
+    }
+   }
+  ],
+  "usage": {
+   "prompt_tokens": 417,
+   "completion_tokens": 12,
+   "total_tokens": 430
+  }
+ },
+ "chars": 1967,
+ "parts": {
+  "m0": "7d2f576093",
+  "m1.sheet": "de64f590a2",
+  "m1.head_rows": "9be844ecc4",
+  "response_format": "55e499921a"
+ }
+}
