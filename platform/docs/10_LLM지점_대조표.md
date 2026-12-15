@@ -62,7 +62,7 @@ LLM에 무엇을 보내고 무엇을 받는지, mock에서는 무엇이 대신 �
 | I5 | interpret → image_summary | core/build/interpret.py:211 · 266 (mock 220) | 2.4_interpret | 쪽 그림 · 글 | 쪽 해석 블록 | 미리 넣은 정답(힌트) | 해석 카드 상세 보기 | io 1개 · path_compare interpret | 녹화 재생 |
 | I6 | image_summary | core/llm/points.py:41 | 2.8_image_summary | 그림 1장 | 요약 글 | 꺼짐 | 없음 | 없음 | 사내 소량 실호출 |
 | I7 | struct_map | core/llm/struct_map_pass.py:96 | 2.4_struct_map | 문서 구조 | 구조 대응 | 꺼짐 | 없음 | 없음 | 사내 소량 실호출 |
-| I8 | extract | core/build/extract.py:321 (mock 310) | 3.3_extract · 3.3_extract_reading | 조각 글 + 층 힌트 | 후보 노드 · 관계(JSON) | 고정 로직(문형 규칙) | 추출 · 사람 후보 카드 상세 보기 | io 5개 · path_compare deck | 녹화 재생 · 같은 조각에 같은 후보 |
+| I8 | extract | core/build/extract.py:321 (mock 310) | 3.3_extract · 3.3_extract_reading | system = 추출 지시문 + 층 힌트(판독 표시 조각이면 판독 절 덧붙임) · user JSON = 카테고리(겸용 포함) · 관계 · 값 카테고리 · 소속 후보(attach) · 부모 후보 · 제목 후보 · 구조 사슬 · 조각(맥락 줄 + 조각 글) · 캡처가 있으면 그림 한 장 (extract.py:315~351 · 13 회차 보완) | 후보 노드 · 관계(JSON) | 고정 로직(문형 규칙) | 추출 · 사람 후보 카드 상세 보기 | io 5개 · path_compare deck | 녹화 재생 · 같은 조각에 같은 후보 |
 | I9 | judge | core/matcher.py:436 match (mock) · 652 judge_page | 3.4_judge · 3.4_judge_page | 표기 · 후보 노드 | match · new · uncertain | 고정 로직(문자열 유사도) | 판정 예고 · 쓰기 전 판정 카드 · 셀 판정 색 | io 5개 · path_compare cp01 · wb_reg 인입 | 녹화 재생(판정 대장 비교) |
 | I10 | embed | core/matcher.py:189 (mock embeddings.py:166) | (없음) | 표기 글 | 벡터 | 고정 로직(sha256) — 시험에서 안 닿음 | 없음 | 없음 | 후보 좁히기 수 대조 |
 | I11 | gate_judge → judge | core/state/gate_judge.py:190 (mock 178) | 0.3_gate_judge | 골격 칸 처분 재료 | 추천 처분 · 까닭 | 고정 로직 | 골격 칸 처분 카드(추천) · 상세 보기 | io 4개 · path_compare cp01 | 녹화 재생 |

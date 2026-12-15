@@ -2,6 +2,7 @@
  "what": "MIX01 --step — 실호출 경로에서만 서는 판단 자리 둘(시트 구조 ingest.structure.sheet · 목차 노드화 ingest.go.outline_nodes)이 화면 경로에서도 같은 자리 · 같은 요청으로 서는지",
  "flow": "mix_step",
  "probe": true,
+ "book": "platform/tools/live_books/probe_structure.json",
  "stages": [
   {
    "name": "준비+인입",

@@ -1,0 +1,26 @@
+{
+ "tag": "alias_review",
+ "key": "11b356b81d5daedc",
+ "ids": [],
+ "res": {
+  "choices": [
+   {
+    "message": {
+     "role": "assistant",
+     "content": "{\"answers\": [{\"id\": 0, \"verdict\": \"맞음\", \"why\": \"mock — 창작 답 없음\", \"suggest\": null}, {\"id\": 1, \"verdict\": \"맞음\", \"why\": \"mock — 창작 답 없음\", \"suggest\": null}, {\"id\": 2, \"verdict\": \"맞음\", \"why\": \"mock — 창작 답 없음\", \"suggest\": null}, {\"id\": 3, \"verdict\": \"맞음\", \"why\": \"mock — 창작 답 없음\", \"suggest\": null}, {\"id\": 4, \"verdict\": \"맞음\", \"why\": \"mock — 창작 답 없음\", \"suggest\": null}, {\"id\": 5, \"verdict\": \"맞음\", \"why\": \"mock — 창작 답 없음\", \"suggest\": null}, {\"id\": 6, \"verdict\": \"맞음\", \"why\": \"mock — 창작 답 없음\", \"suggest\": null}, {\"id\": 7, \"verdict\": \"맞음\", \"why\": \"mock — 창작 답 없음\", \"suggest\": null}, {\"id\": 8, \"verdict\": \"맞음\", \"why\": \"mock — 창작 답 없음\", \"suggest\": null}, {\"id\": 9, \"verdict\": \"맞음\", \"why\": \"mock — 창작 답 없음\", \"suggest\": null}, {\"id\": 10, \"verdict\": \"맞음\", \"why\": \"mock — 창작 답 없음\", \"suggest\": null}, {\"id\": 11, \"verdict\": \"맞음\", \"why\": \"mock — 창작 답 없음\", \"suggest\": null}, {\"id\": 12, \"verdict\": \"맞음\", \"why\": \"mock — 창작 답 없음\", \"suggest\": null}, {\"id\": 13, \"verdict\": \"맞음\", \"why\": \"mock — 창작 답 없음\", \"suggest\": null}, {\"id\": 14, \"verdict\": \"맞음\", \"why\": \"mock — 창작 답 없음\", \"suggest\": null}, {\"id\": 15, \"verdict\": \"맞음\", \"why\": \"mock — 창작 답 없음\", \"suggest\": null}, {\"id\": 16, \"verdict\": \"맞음\", \"why\": \"mock — 창작 답 없음\", \"suggest\": null}, {\"id\": 17, \"verdict\": \"맞음\", \"why\": \"mock — 창작 답 없음\", \"suggest\": null}, {\"id\": 18, \"verdict\": \"맞음\", \"why\": \"mock — 창작 답 없음\", \"suggest\": null}, {\"id\": 19, \"verdict\": \"맞음\", \"why\": \"mock — 창작 답 없음\", \"suggest\": null}, {\"id\": 20, \"verdict\": \"애매\", \"why\": \"짧은 표기라 여러 비전 공정에 맞는다 — 표본만으로는 가를 수 없다\", \"suggest\": null}, {\"id\": 21, \"verdict\": \"맞음\", \"why\": \"mock — 창작 답 없음\", \"suggest\": null}, {\"id\": 22, \"verdict\": \"맞음\", \"why\": \"mock — 창작 답 없음\", \"suggest\": null}, {\"id\": 23, \"verdict\": \"맞음\", \"why\": \"mock — 창작 답 없음\", \"suggest\": null}, {\"id\": 24, \"verdict\": \"맞음\", \"why\": \"mock — 창작 답 없음\", \"suggest\": null}, {\"id\": 25, \"verdict\": \"맞음\", \"why\": \"mock — 창작 답 없음\", \"suggest\": null}, {\"id\": 26, \"verdict\": \"맞음\", \"why\": \"mock — 창작 답 없음\", \"suggest\": null}, {\"id\": 27, \"verdict\": \"맞음\", \"why\": \"mock — 창작 답 없음\", \"suggest\": null}, {\"id\": 28, \"verdict\": \"맞음\", \"why\": \"mock — 창작 답 없음\", \"suggest\": null}, {\"id\": 29, \"verdict\": \"맞음\", \"why\": \"mock — 창작 답 없음\", \"suggest\": null}, {\"id\": 30, \"verdict\": \"맞음\", \"why\": \"mock — 창작 답 없음\", \"suggest\": null}, {\"id\": 31, \"verdict\": \"맞음\", \"why\": \"mock — 창작 답 없음\", \"suggest\": null}, {\"id\": 32, \"verdict\": \"맞음\", \"why\": \"mock — 창작 답 없음\", \"suggest\": null}, {\"id\": 33, \"verdict\": \"맞음\", \"why\": \"mock — 창작 답 없음\", \"suggest\": null}, {\"id\": 34, \"verdict\": \"맞음\", \"why\": \"mock — 창작 답 없음\", \"suggest\": null}, {\"id\": 35, \"verdict\": \"맞음\", \"why\": \"mock — 창작 답 없음\", \"suggest\": null}, {\"id\": 36, \"verdict\": \"맞음\", \"why\": \"mock — 창작 답 없음\", \"suggest\": null}, {\"id\": 37, \"verdict\": \"맞음\", \"why\": \"mock — 창작 답 없음\", \"suggest\": null}, {\"id\": 38, \"verdict\": \"맞음\", \"why\": \"mock — 창작 답 없음\", \"suggest\": null}, {\"id\": 39, \"verdict\": \"틀림\", \"why\": \"폴딩은 다른 공정의 이름이다 — 스택 삽입의 다른 이름이 아니다\", \"suggest\": null}, {\"id\": 40, \"verdict\": \"맞음\", \"why\": \"mock — 창작 답 없음\", \"suggest\": null}, {\"id\": 41, \"verdict\": \"맞음\", \"why\": \"mock — 창작 답 없음\", \"suggest\": null}, {\"id\": 42, \"verdict\": \"맞음\", \"why\": \"mock — 창작 답 없음\", \"suggest\": null}, {\"id\": 43, \"verdict\": \"맞음\", \"why\": \"mock — 창작 답 없음\", \"suggest\": null}, {\"id\": 44, \"verdict\": \"맞음\", \"why\": \"mock — 창작 답 없음\", \"suggest\": null}, {\"id\": 45, \"verdict\": \"맞음\", \"why\": \"mock — 창작 답 없음\", \"suggest\": null}, {\"id\": 46, \"verdict\": \"맞음\", \"why\": \"mock — 창작 답 없음\", \"suggest\": null}, {\"id\": 47, \"verdict\": \"맞음\", \"why\": \"mock — 창작 답 없음\", \"suggest\": null}, {\"id\": 48, \"verdict\": \"맞음\", \"why\": \"mock — 창작 답 없음\", \"suggest\": null}, {\"id\": 49, \"verdict\": \"맞음\", \"why\": \"mock — 창작 답 없음\", \"suggest\": null}]}"
+    }
+   }
+  ],
+  "usage": {
+   "prompt_tokens": 4753,
+   "completion_tokens": 899,
+   "total_tokens": 5652
+  }
+ },
+ "chars": 19530,
+ "parts": {
+  "m0": "647035507b",
+  "m1": "e69c0b5346",
+  "response_format": "571c72c7a7"
+ }
+}

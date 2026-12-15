@@ -1,0 +1,15 @@
+{
+ "what": "CP01 --step — 골격 칸 한 줄을 사람 말로 처분(⑪ 말 해석 gate_say · 13 회차 합격 줄)이 화면 경로에서도 같은 요청으로 서는지",
+ "flow": "wb_ing",
+ "probe": true,
+ "book": "platform/tools/live_books/mock_equiv.json",
+ "stages": [
+  {
+   "name": "인입",
+   "screen": {"start": true},
+   "cli": ["ingest-file", "tests/fixtures/raw/CP01.xlsx", "--allow-mock", "--step"],
+   "answers": ["c", "c", "사이드 실링이랑 같은 거", "", "c", "c", "c", "c", "c", "c", "c", "c"],
+   "expect_tags": ["judge", "gate_judge", "gate_say"]
+  }
+ ]
+}

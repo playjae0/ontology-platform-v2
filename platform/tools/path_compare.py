@@ -25,7 +25,7 @@
 온도 · 임베딩 입력)이 태그별로 같은가. 비교는 녹화 키(`llm_live.rec_key` — 모델 이름을 뺀 요청 정규형 · 그 세계의 작업 자리 ·
 시각 · ULID만 지움)로 하고, 다르면 첫 어긋난 메시지 글을 보인다. `expect_tags`의 태그가 그 단계에서 불리지 않으면 실패다.
 `expect_sites`의 판단 자리가 그 단계 화면 경로에 서지 않아도 실패다(실호출 경로에서만 서는 자리를 화면이 받는지).
-끝에 합격 9줄(11 보고) 태그별 동치 요약을 낸다.
+끝에 합격 줄(11 보고 9줄 + 13 보고 4줄) 태그별 동치 요약을 낸다.
 """
 from __future__ import annotations
 
@@ -48,8 +48,9 @@ import views  # noqa: E402 — 층 그래프 읽기(GraphStore.for_layer 한 입
 import system_server  # noqa: E402 — 세계 준비(fixture 사본 · init · bootstrap · pre)를 화면과 같은 코드로
 
 SCEN = Path(__file__).resolve().parent / "path_scenarios"
-#: 11 보고 합격 9줄의 태그 — 실호출 탐침 요약 표의 줄
-PASS9 = ("interview", "generate", "coord_tag", "sheet_role", "deck", "outline", "extract", "judge", "gate_judge")
+#: 합격 줄의 태그 — 실호출 탐침 요약 표의 줄(11 보고 9줄 + 13 보고 4줄: gate_say · reinforce · alias_review · embed)
+PASS9 = ("interview", "generate", "coord_tag", "sheet_role", "deck", "outline", "extract", "judge", "gate_judge",
+         "gate_say", "reinforce", "alias_review", "embed")
 # 두 길 모두 .pyc를 쓰지 않는다 — 등록 관문은 어댑터 파일을 같은 초 안에 같은 길이로 다시 쓰고(판 번호 "1.1" → "1.2")
 # 곧바로 다시 읽는다. 파이썬 바이트코드 캐시는 (초 단위 수정 시각, 크기)로 낡음을 가리므로 그때 옛 판을 읽을 수 있다
 # (실측: 8번 중 1번 view.json adapter_version 1.2 ≠ 1.1). 길 차이가 아닌 시각 우연이라 두 길에 똑같이 끈다(서버 · 자식이 물려받는다).
@@ -428,7 +429,7 @@ def main(argv=None):
                 if w:
                     shutil.rmtree(w, ignore_errors=True)
     if tagsum:
-        print("\n[실호출 탐침] 합격 9줄 — 화면 경로와 CLI 경로가 보낸 요청(보내기 직전 전문)")
+        print("\n[실호출 탐침] 합격 줄 — 화면 경로와 CLI 경로가 보낸 요청(보내기 직전 전문)")
         for t in PASS9:
             v = tagsum.get(t)
             print(f"  {t:11} " + (f"{'같음' if v['same'] else '다름'} · 화면 요청 {v['n']}건 · {', '.join(v['where'])}" if v else "닿지 않음"))

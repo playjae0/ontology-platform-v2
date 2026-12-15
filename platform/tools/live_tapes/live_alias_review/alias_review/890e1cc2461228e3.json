@@ -1,0 +1,26 @@
+{
+ "tag": "alias_review",
+ "key": "890e1cc2461228e3",
+ "ids": [],
+ "res": {
+  "choices": [
+   {
+    "message": {
+     "role": "assistant",
+     "content": "{\"answers\": [{\"id\": 0, \"verdict\": \"맞음\", \"why\": \"mock — 창작 답 없음\", \"suggest\": null}, {\"id\": 1, \"verdict\": \"맞음\", \"why\": \"mock — 창작 답 없음\", \"suggest\": null}]}"
+    }
+   }
+  ],
+  "usage": {
+   "prompt_tokens": 638,
+   "completion_tokens": 38,
+   "total_tokens": 676
+  }
+ },
+ "chars": 3070,
+ "parts": {
+  "m0": "647035507b",
+  "m1": "11edb43858",
+  "response_format": "571c72c7a7"
+ }
+}

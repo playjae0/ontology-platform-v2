@@ -1,0 +1,25 @@
+{
+ "tag": "image_summary",
+ "key": "9f470c2cbb79409e",
+ "ids": [],
+ "res": {
+  "choices": [
+   {
+    "message": {
+     "role": "assistant",
+     "content": "MOCK 요약: D-IMG001"
+    }
+   }
+  ],
+  "usage": {
+   "prompt_tokens": 326,
+   "completion_tokens": 4,
+   "total_tokens": 330
+  }
+ },
+ "chars": 1319,
+ "parts": {
+  "m0": "529f1107de",
+  "m1": "3c4285b8a3"
+ }
+}

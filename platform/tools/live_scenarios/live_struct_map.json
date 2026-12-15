@@ -1,0 +1,48 @@
+{
+ "what": "인입 — 시험 덱(B233S)으로 등록한 PPT 종류에 다른 덱(PPT_basic)을 넣는다 · 슬라이드 본문이 임계를 넘으면 구조 지도(⑦ struct_map) — 임계는 사내 손잡이 ppt_slide_chars(knobs.json)로 낮춘다 · 등록 표본 덱은 리허설 지도가 옮겨져 ⑦을 부르지 않으므로 다른 덱",
+ "pre": [
+  {
+   "ppt": "B233S.pptx"
+  },
+  {
+   "knobs": {
+    "ppt_slide_chars": 20
+   }
+  }
+ ],
+ "setup": [
+  [
+   "register",
+   "generate",
+   "bppt",
+   "process",
+   "{GEN}/B233S.pptx",
+   "--allow-mock"
+  ],
+  [
+   "register",
+   "confirm",
+   "bppt",
+   "--by",
+   "작업대",
+   "--allow-mock"
+  ]
+ ],
+ "run": [
+  "ingest-file",
+  "tests/fixtures/raw/PPT_basic.pptx",
+  "--doc-type",
+  "bppt",
+  "--allow-mock",
+  "--split-only",
+  "--step"
+ ],
+ "say": [
+  "c",
+  "c",
+  "c",
+  "c",
+  "c",
+  "c"
+ ]
+}

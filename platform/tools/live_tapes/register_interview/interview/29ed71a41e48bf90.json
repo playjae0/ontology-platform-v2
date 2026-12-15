@@ -1,0 +1,27 @@
+{
+ "tag": "interview",
+ "key": "29ed71a41e48bf90",
+ "ids": [],
+ "res": {
+  "choices": [
+   {
+    "message": {
+     "role": "assistant",
+     "content": "{\"understanding\": \"열 12개를 관찰했다: 공정검사성적서 — 조립공정, both, 〃, 분리막 장력, 8±1N, 장력계 · 교정 반영: 병합된 좌측 열은 어떻게 다루나 → 위 값 채움; 교정: 검사자는 I열\", \"reading\": [{\"column\": \"A\", \"header\": \"공정검사성적서 — 조립공정\", \"how\": \"anchor\"}, {\"column\": \"B\", \"header\": \"both\", \"how\": \"attribute\"}, {\"column\": \"C\", \"header\": \"〃\", \"how\": \"attribute\"}, {\"column\": \"D\", \"header\": \"분리막 장력\", \"how\": \"attribute\"}, {\"column\": \"E\", \"header\": \"8±1N\", \"how\": \"attribute\"}, {\"column\": \"F\", \"header\": \"장력계\", \"how\": \"attribute\"}, {\"column\": \"G\", \"header\": \"규격 이탈 시 부적합\", \"how\": \"attribute\"}, {\"column\": \"H\", \"header\": \"장력 조건 재설정\", \"how\": \"attribute\"}, {\"column\": \"I\", \"header\": \"박서연\", \"how\": \"attribute\"}, {\"column\": \"J\", \"header\": \"2026-04-02 11:05\", \"how\": \"attribute\"}, {\"column\": \"K\", \"header\": \"QC-2604-008\", \"how\": \"attribute\"}, {\"column\": \"L\", \"header\": \"WI-스태킹-004\", \"how\": \"attribute\"}], \"columns\": [{\"column\": \"공정검사성적서 — 조립공정\", \"role\": \"anchor\", \"attach\": \"공정검사성적서 — 조립공정\", \"store_as\": \"공정검사성적서 — 조립공정\", \"context_type\": null}, {\"column\": \"both\", \"role\": \"attribute\", \"attach\": \"공정검사성적서 — 조립공정\", \"store_as\": \"both\", \"context_type\": null}, {\"column\": \"〃\", \"role\": \"attribute\", \"attach\": \"공정검사성적서 — 조립공정\", \"store_as\": \"〃\", \"context_type\": null}, {\"column\": \"분리막 장력\", \"role\": \"attribute\", \"attach\": \"공정검사성적서 — 조립공정\", \"store_as\": \"분리막 장력\", \"context_type\": null}, {\"column\": \"8±1N\", \"role\": \"attribute\", \"attach\": \"공정검사성적서 — 조립공정\", \"store_as\": \"8±1N\", \"context_type\": null}, {\"column\": \"장력계\", \"role\": \"attribute\", \"attach\": \"공정검사성적서 — 조립공정\", \"store_as\": \"장력계\", \"context_type\": null}, {\"column\": \"규격 이탈 시 부적합\", \"role\": \"attribute\", \"attach\": \"공정검사성적서 — 조립공정\", \"store_as\": \"규격 이탈 시 부적합\", \"context_type\": null}, {\"column\": \"장력 조건 재설정\", \"role\": \"attribute\", \"attach\": \"공정검사성적서 — 조립공정\", \"store_as\": \"장력 조건 재설정\", \"context_type\": null}, {\"column\": \"박서연\", \"role\": \"attribute\", \"attach\": \"공정검사성적서 — 조립공정\", \"store_as\": \"박서연\", \"context_type\": null}, {\"column\": \"2026-04-02 11:05\", \"role\": \"attribute\", \"attach\": \"공정검사성적서 — 조립공정\", \"store_as\": \"2026-04-02 11:05\", \"context_type\": null}, {\"column\": \"QC-2604-008\", \"role\": \"attribute\", \"attach\": \"공정검사성적서 — 조립공정\", \"store_as\": \"QC-2604-008\", \"context_type\": null}, {\"column\": \"WI-스태킹-004\", \"role\": \"attribute\", \"attach\": \"공정검사성적서 — 조립공정\", \"store_as\": \"WI-스태킹-004\", \"context_type\": null}], \"match\": [], \"told\": [], \"progress\": {\"columns\": 12, \"decided\": 1, \"undecided\": 11, \"by_role\": \"(mock — 규칙 요약이라 role 배정이 없다)\"}, \"questions\": []}"
+    }
+   }
+  ],
+  "usage": {
+   "prompt_tokens": 12000,
+   "completion_tokens": 603,
+   "total_tokens": 12603
+  }
+ },
+ "chars": 50288,
+ "parts": {
+  "m0": "92484bb24c",
+  "m1.입력_패키지": "e609a6213f",
+  "m1.지난_문답": "722556871e",
+  "response_format": "465a95219a"
+ }
+}
