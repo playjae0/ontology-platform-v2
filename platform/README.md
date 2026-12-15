@@ -5,6 +5,7 @@
 - 합격 기준: Drive `03_시안_작업대_1판.html`의 조작이 CP01 mock으로 동작하는가
 - 시스템 사본 규칙: 루트 `SYSTEM_BASE.md`
 - 진행 현황: [`STATUS.md`](STATUS.md) · 판정 기준: [`docs/00_판정기준.md`](docs/00_판정기준.md)
+- 설치 조건 · 인터넷 없는 설치 · 사전 점검 · API 설정 · 녹화: [`docs/20_반입_실행_안내.md`](docs/20_반입_실행_안내.md)
 
 ## 작업대 실행 — 판단 자리를 화면에서 끝까지
 
@@ -19,7 +20,8 @@ git clone https://github.com/playjae0/ontology-platform-v2.git
 cd ontology-platform-v2              # main 그대로. 이미 받아 두었으면: git checkout main; git pull
 py -3.11 -m venv .venv            # py가 없으면: python -m venv .venv
 .venv\Scripts\Activate.ps1        # 막히면: Set-ExecutionPolicy -Scope Process Bypass
-python -m pip install openpyxl
+python -m pip install -r platform/requirements-lock.txt   # 최소 설치는 openpyxl 하나
+python platform/tools/precheck.py --quick                  # 사전 점검(결과: platform/precheck_*.txt)
 python platform/backend/system_server.py --open
 ```
 

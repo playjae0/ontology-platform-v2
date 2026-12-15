@@ -1,0 +1,11 @@
+# v2 시험 고정 버전 — Windows(win_amd64)·Linux(x86_64, glibc 2.17 이상) 공통 휠이 모두 있는 조합
+# 파이썬 3.10 · 3.11 · 3.12 · 3.13 · 3.14에서 검사 4종(system_guard · llm_points · replaycheck · path_compare) 통과.
+# 오프라인 설치: pip install --no-index --find-links <휠 폴더> -r platform/requirements-lock.txt
+openpyxl==3.1.5
+et-xmlfile==2.0.0
+python-pptx==1.0.2
+lxml==6.2.1
+typing-extensions==4.16.0
+xlsxwriter==3.3.6
+PyMuPDF==1.26.0
+pillow==12.2.0

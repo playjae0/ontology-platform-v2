@@ -1,0 +1,4 @@
+# 사전 점검 결과 파일(precheck.py) — 기기마다 다르므로 추적하지 않는다
+precheck_*.txt
+# API 설정 사본 — 키가 들어가므로 추적하지 않는다
+config/llm.json

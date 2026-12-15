@@ -211,11 +211,12 @@ v2에서 고치지 않는다(루트 core · parser 수정 금지). 원본 `playj
 ```
 python platform/backend/system_server.py --open          # mock 화면(기본 흐름 wb_reg), http://127.0.0.1:8765
 python platform/backend/system_server.py --probe         # 원본 실호출 경로 · 가짜 응답기(전송 0)
-python platform/tools/system_guard.py                    # 사본 지킴
+python platform/tools/precheck.py                        # 사전 점검(설치 직후 · 결과 txt 하나)
+python platform/tools/system_guard.py                    # 사본 지킴(git 없으면 해시 대조)
 python platform/tools/llm_points.py --check              # 지점 수 대조
 python platform/tools/path_compare.py                    # 화면 = CLI
 python platform/tools/llm_live.py replaycheck            # 테이프 재생
-python tools/io_compare.py --base 705739f                # v2 = 원본
+python tools/io_compare.py --base 705739f                # v2 = 원본(git 필요)
 ```
 
-필요한 것: Python 3.10 이상, `openpyxl`(path_compare는 `python-pptx`도). 설치 순서는 README.
+필요한 것: Python 3.10~3.14(3.11 권장), `platform/requirements-lock.txt`. 설치 · 인터넷 없는 설치 · API 설정 · 녹화 순서는 [`docs/20_반입_실행_안내.md`](docs/20_반입_실행_안내.md).

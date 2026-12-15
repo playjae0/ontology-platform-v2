@@ -41,3 +41,47 @@ jobs:
         env:
           PYTHONIOENCODING: utf-8
         run: python platform/tools/llm_live.py replaycheck
+  two_os_precheck:
+    # 반입 안내(platform/docs/20) 확인 — Windows · Linux, 지원 범위 양 끝 파이썬에서 고정 버전 설치 → 사전 점검(IPQC01 흐름 포함).
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ["3.10", "3.14"]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install -r platform/requirements-lock.txt
+      - name: 사본 지킴 — git 없이 해시로
+        run: python platform/tools/system_guard.py --hash
+      - name: 사전 점검(API 제외)
+        env:
+          PYTHONIOENCODING: utf-8
+        run: python platform/tools/precheck.py --no-api --out precheck_out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: precheck-${{ matrix.os }}-py${{ matrix.python }}
+          path: precheck_out/
+  windows_full:
+    # Windows에서 화면 = CLI 전 시나리오와 테이프 재생 — 실제 Windows 동작 확인
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install -r platform/requirements-lock.txt
+      - name: 화면 경로 ↔ CLI 경로(Windows)
+        env:
+          PYTHONIOENCODING: utf-8
+        run: python platform/tools/path_compare.py
+      - name: 테이프 재생(Windows)
+        env:
+          PYTHONIOENCODING: utf-8
+        run: python platform/tools/llm_live.py replaycheck
