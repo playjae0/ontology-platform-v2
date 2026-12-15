@@ -81,13 +81,42 @@ def _where(skip_files):
     return f"{rel.as_posix()}:{f.f_lineno} {f.f_code.co_name}"
 
 
+def _win_path(r, fn):
+    """Windows 긴 이름 · 짧은 이름(8.3) — 실패하면 None."""
+    try:
+        import ctypes
+        buf = ctypes.create_unicode_buffer(32768)
+        n = getattr(ctypes.windll.kernel32, fn)(str(r), buf, 32768)
+        return buf.value if 0 < n < 32768 else None
+    except Exception:  # noqa: BLE001 — 없으면 그 꼴만 빠진다
+        return None
+
+
+def root_forms(r):
+    """경로 하나가 글 속에 나타날 수 있는 꼴 — 고정 길이 목록(같은 차례 = 같은 꼴).
+
+    Windows는 같은 폴더가 짧은 이름(`RUNNER~1` · 한글 사용자 이름의 임시 폴더)과 긴 이름으로 섞여 찍히고,
+    JSON 안에서는 역슬래시가 두 번 · 네 번(JSON 속 JSON)으로 늘어난다. Linux에서는 모든 꼴이 원래 경로 하나다."""
+    r = str(r)
+    bases = [r, r, r, r]
+    if os.name == "nt":
+        bases[1] = _win_path(r, "GetLongPathNameW") or r
+        bases[2] = _win_path(r, "GetShortPathNameW") or r
+        with contextlib.suppress(OSError, RuntimeError):
+            bases[3] = str(Path(r).resolve())
+    out = []
+    for n in (4, 2, 1):
+        out += [b.replace("\\", "\\" * n) for b in bases]
+    out += [b.replace("\\", "/") for b in bases]
+    return out
+
+
 def norm_text(s, roots=()):
     """녹화 키용 정규형 — 임시 경로 · 시각 · ULID를 지운다. 줄끝(CRLF)과 JSON 속 역슬래시 경로(Windows)도 같은 꼴로."""
     s = s.replace("\r\n", "\n").replace("\\r\\n", "\\n")
-    for r in sorted({str(x) for x in roots if x}, key=len, reverse=True):
+    forms = {f for x in roots if x for f in root_forms(x) if f}
+    for r in sorted(forms, key=len, reverse=True):
         s = s.replace(r, "<ROOT>")
-        if "\\" in r:
-            s = s.replace(r.replace("\\", "\\\\"), "<ROOT>")
     s = ULID.sub("<ULID>", s)
     return ISO.sub("<T>", s)
 
@@ -843,7 +872,7 @@ def snap_of(run):
     sys.path.insert(0, str(ROOT))
     from tools import io_compare
     run = Path(run)
-    return io_compare.snapshot(run / "home", roots=(str(run / "home"), str(run / "fixtures"), str(run), str(ROOT)))
+    return io_compare.snapshot(run / "home", roots=tuple(root_forms(x) for x in (run / "home", run / "fixtures", run, ROOT)))
 
 
 def diff_snaps(sa, sb):
