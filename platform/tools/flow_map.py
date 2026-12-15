@@ -5,6 +5,7 @@
     python platform/tools/flow_map.py index OUT.json   # 추적기 색인(파일 → 문장 첫 줄 → 지도 줄 id)
     python platform/tools/flow_map.py render OUT.md    # 사람이 읽는 지도(줄마다 표 하나)
     python platform/tools/flow_map.py cover TRACE_DIR  # 추적 기록 → 지도 줄마다 닿았나(닿지 않은 줄 = 아직 시험이 없는 조건)
+    python platform/tools/flow_map.py mark --path DIR… --branch JSON… [--why WHY.json]   # 닿음 칸을 추적 결과로 다시 쓴다
 
 지도 기준은 코드다(파일:줄 · 줄 원문 일부 anchor). 줄 번호가 밀려도 anchor로 다시 찾는다(±40줄 → 파일 전체).
 anchor가 여러 줄에 걸친 문장의 가운데 줄이면 그 문장 첫 줄로 옮긴다(추적기는 문장 첫 줄에서 서기 때문 — ast로 찾는다).
@@ -244,6 +245,54 @@ def render(out):
     Path(out).write_text("\n".join(L), encoding="utf-8")
 
 
+def mark(argv):
+    """`mark --path DIR… --branch JSON… [--why WHY.json]` — 추적 결과로 지도 줄의 「닿음」 칸을 다시 쓴다.
+    화면=CLI 추적(path_compare --trace DIR)에 닿으면 「화면=CLI 대조」, 원본=v2 대조(branch_compare --out JSON의 v2 쪽)에 닿으면
+    「원본=v2 CLI 대조」, 둘 다 아니면 「못 닿음 — 사유」(사유는 WHY.json {id: 사유} → 없으면 지난 사유를 둔다).
+    지난번 닿았다가 이번에 빠진 줄은 따로 적는다(시험이 줄었거나 코드가 바뀐 것 — 사람이 본다)."""
+    paths, branches, why, cur = [], [], {}, None
+    for a in argv:
+        if a in ("--path", "--branch", "--why"):
+            cur = a
+        elif cur == "--path":
+            paths.append(a)
+        elif cur == "--branch":
+            branches.append(a)
+        elif cur == "--why":
+            why = json.loads(Path(a).read_text(encoding="utf-8"))
+    if not paths or not branches:
+        print("[flow_map mark] --path 와 --branch 를 둘 다 주어야 한다(빈 입력이면 모든 줄을 못 닿음으로 덮어쓴다)")
+        return 2
+    ph, bh = set(), set()
+    for d in paths:
+        for t in read_trace(d):
+            ph |= {rid(k) for k in (t.get("hits") or {})}
+    for f in branches:
+        for sides in json.loads(Path(f).read_text(encoding="utf-8")).values():
+            for st in sides.get("v2") or []:
+                bh |= {rid(k) for k in (st.get("trace") or {}).get("set", [])}
+    lost, n = [], {"화면": 0, "원본": 0, "못": 0}
+    for name in ORDER:
+        f = MAP / f"{name}.json"
+        rs = json.loads(f.read_text(encoding="utf-8"))
+        for r in rs:
+            old = r.get("reached") or ""
+            if r["id"] in ph:
+                r["reached"], k = "화면=CLI 대조", "화면"
+            elif r["id"] in bh:
+                r["reached"], k = "원본=v2 CLI 대조", "원본"
+            else:
+                k = "못"
+                if not old.startswith("못 닿음"):
+                    lost.append(r["id"])
+                r["reached"] = "못 닿음 — " + why[r["id"]] if r["id"] in why else (old if old.startswith("못 닿음") else "못 닿음")
+            n[k] += 1
+        f.write_text(json.dumps(rs, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    print(f"[flow_map mark] 화면=CLI 대조 {n['화면']} · 원본=v2 CLI 대조 {n['원본']} · 못 닿음 {n['못']}"
+          + (f" · 지난번 닿았는데 이번에 빠짐: {' '.join(lost)}" if lost else ""))
+    return 1 if lost else 0
+
+
 def main(argv):
     for f in (sys.stdout, sys.stderr):
         if hasattr(f, "reconfigure"):
@@ -260,6 +309,8 @@ def main(argv):
     if cmd == "cover":
         cover(argv[1])
         return 0
+    if cmd == "mark":
+        return mark(argv[1:])
     print(__doc__)
     return 2
 

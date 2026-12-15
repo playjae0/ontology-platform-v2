@@ -229,7 +229,7 @@
   "test_how": "--doc-type nosuch → 미선택",
   "scope": "범위 안",
   "defect": "",
-  "reached": "화면=CLI 대조"
+  "reached": "원본=v2 CLI 대조"
  },
  {
   "id": "ING-T-05",
@@ -366,15 +366,15 @@
    "note": ""
   },
   "screen": {
-   "match": "없음",
+   "match": "같음",
    "where": "",
-   "note": "변형 선택 자리 없음"
+   "note": "2바퀴에 화면 조작을 넣었다(변형 확정 · 형식 지정 조작) — 시나리오 probe_variant_confirm에서 화면 경로가 CLI와 같은 갈래로 닿음(path_compare 같음). 이전 판정: 없음 — 변형 선택 자리 없음"
   },
   "test": "t_ing_t_07_variant",
   "test_how": "같은 dt 변형 둘(헤더 다름) 등록 뒤 투입 → 완전 일치 변형 선택 / 둘 다 일치면 ambiguous",
   "scope": "범위 안",
   "defect": "",
-  "reached": "못 닿음"
+  "reached": "화면=CLI 대조"
  },
  {
   "id": "ING-T-08",
@@ -462,15 +462,15 @@
    "note": ""
   },
   "screen": {
-   "match": "없음",
+   "match": "같음",
    "where": "",
-   "note": "GUI에서 doc-type을 고를 수 없음"
+   "note": "2바퀴에 화면 조작을 넣었다(등록 뒤 이어 칠 조작) — 시나리오 wb_reg_more에서 화면 경로가 CLI와 같은 갈래로 닿음(path_compare 같음). 이전 판정: 없음 — GUI에서 doc-type을 고를 수 없음"
   },
   "test": "t_ing_t_09_ambiguous",
   "test_how": "같은 헤더 어댑터 둘 등록 → ambiguous",
   "scope": "범위 안",
   "defect": "",
-  "reached": "못 닿음"
+  "reached": "화면=CLI 대조"
  },
  {
   "id": "ING-T-10",
@@ -522,15 +522,15 @@
    "note": ""
   },
   "screen": {
-   "match": "없음",
+   "match": "같음",
    "where": "",
-   "note": ""
+   "note": "2바퀴에 화면 조작을 넣었다(형식 정해 인입 조작) — 시나리오 rfq_more에서 화면 경로가 CLI와 같은 갈래로 닿음(path_compare 같음). 이전 판정: 없음 — "
   },
   "test": "t_ing_t_10_zero_match",
   "test_how": "헤더 한 칸 바꾼 CP01 → ④갈래 누락1·잉여1 · next 줄",
   "scope": "범위 안",
   "defect": "",
-  "reached": "원본=v2 CLI 대조"
+  "reached": "화면=CLI 대조"
  },
  {
   "id": "ING-T-11",
@@ -761,15 +761,15 @@
    "note": ""
   },
   "screen": {
-   "match": "없음",
+   "match": "같음",
    "where": "",
-   "note": "--revise를 GUI에서 줄 수 없음 — 같은 이름 다른 폴더 문서는 GUI에서 막힘"
+   "note": "2바퀴에 화면 조작을 넣었다(등록 뒤 이어 칠 조작) — 시나리오 wb_reg_more에서 화면 경로가 CLI와 같은 갈래로 닿음(path_compare 같음). 이전 판정: 없음 — --revise를 GUI에서 줄 수 없음 — 같은 이름 다른 폴더 문서는 GUI에서 막힘"
   },
   "test": "t_ing_t_15_path_conflict",
   "test_how": "CP01을 다른 폴더에서 재투입 → FAIL · --revise면 진행",
   "scope": "범위 안",
   "defect": "",
-  "reached": "원본=v2 CLI 대조"
+  "reached": "화면=CLI 대조"
  },
  {
   "id": "ING-T-16",
@@ -1763,7 +1763,7 @@
   "test_how": "pair 줄에 u → 거부 · gate 줄에 a → 거부",
   "scope": "범위 안",
   "defect": "",
-  "reached": "못 닿음 — 실호출 답이 있어야 서는 갈래(녹화 뒤)"
+  "reached": "원본=v2 CLI 대조"
  },
  {
   "id": "ING-T-34",
@@ -2026,7 +2026,7 @@
   "test_how": "--step c c c q → 그래프 0 · doc_registry 없음",
   "scope": "범위 안",
   "defect": "화면 [k/7] 번호는 seq 자리+1이라 판정 예고는 [4/7] — 02 문서의 '[3/7] 좌표'와는 맞음",
-  "reached": "못 닿음"
+  "reached": "못 닿음 — 같은 물음 자리(ingest.go.judge_preview)는 화면에 섰으나 이 지도 지점(ingest.py:249)은 추적에 안 잡힘 — 지점 재확인 필요"
  },
  {
   "id": "ING-T-39",
@@ -2074,7 +2074,7 @@
   "test_how": "봉투 payload_kind 바꿔 run_document → held",
   "scope": "범위 안",
   "defect": "",
-  "reached": "못 닿음"
+  "reached": "못 닿음 — 예외 경계(payload_kind 닫힌 값 밖 · 층 없는 스키마) — 정상 파서는 만들지 않는 값"
  },
  {
   "id": "ING-T-40",
@@ -2697,7 +2697,7 @@
   "test_how": "표 투입 → ingest.human_gate need 0",
   "scope": "범위 안",
   "defect": "",
-  "reached": "못 닿음"
+  "reached": "못 닿음 — 표 문서에서 끝에 사람 후보가 남는 경우 — mock 표본 인입은 사람 후보 0, 실호출 판정 답이 있어야 섬"
  },
  {
   "id": "ING-T-51",

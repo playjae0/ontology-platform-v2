@@ -135,7 +135,7 @@
   "test_how": "gateway 호출 수를 0으로 고정한 채 bootstrap → 사용량 0 · rc 0",
   "scope": "범위 안",
   "defect": "",
-  "reached": "못 닿음"
+  "reached": "못 닿음 — 부정 사실(bootstrap은 build·query 판정을 거치지 않는다) — 지나는 줄이 없어 추적으로는 못 잡음, 코드 읽기로 확인(run.py:535)"
  },
  {
   "id": "BOOT-CAT-01",
@@ -421,15 +421,15 @@
    "note": ""
   },
   "screen": {
-   "match": "없음",
+   "match": "같음",
    "where": "platform/backend/system_server.py:163",
-   "note": "정보층 선언을 고치는 화면은 없다(층 config는 사람이 파일로 고친다) · bootstrap 화면 줄은 시작 전 패널에 원문으로 보인다(이번 회차) · 선언 변경 갈래는 branch_compare schema_* 로 원본=v2 확인"
+   "note": "2바퀴에 화면 조작을 넣었다(정보층 패널) — 시나리오 wb_boot_edit · wb_boot_fix에서 화면 경로가 CLI와 같은 갈래로 닿음(path_compare 같음). 이전 판정: 없음 — 정보층 선언을 고치는 화면은 없다(층 config는 사람이 파일로 고친다) · bootstrap 화면 줄은 시작 전 패널에 원문으로 보인다(이번 회차) · 선언 변경 갈래는 branch_compare schema_* 로 원본=v2 확인"
   },
   "test": "t_boot_cat_06_first_common",
   "test_how": "운영 루트에 층만 놓고 bootstrap → common.json 생김 · 한 층 선언 카테고리 home 자동 · parent_pairs 빈 목록",
   "scope": "범위 안",
   "defect": "",
-  "reached": "원본=v2 CLI 대조"
+  "reached": "화면=CLI 대조"
  },
  {
   "id": "BOOT-CAT-07",
@@ -469,15 +469,15 @@
    "note": "명세는 골격 모순을 ⓕⓖ로 부르나 코드 catalog.problems의 ⓕ=층 이름≠폴더 · ⓖ=value_categories · 골격 모순 문면에는 태그가 없다"
   },
   "screen": {
-   "match": "없음",
+   "match": "같음",
    "where": "platform/backend/system_server.py:163",
-   "note": "정보층 선언을 고치는 화면은 없다(층 config는 사람이 파일로 고친다) · bootstrap 화면 줄은 시작 전 패널에 원문으로 보인다(이번 회차) · 선언 변경 갈래는 branch_compare schema_* 로 원본=v2 확인"
+   "note": "2바퀴에 화면 조작을 넣었다(정보층 패널) — 시나리오 wb_boot_fix에서 화면 경로가 CLI와 같은 갈래로 닿음(path_compare 같음). 이전 판정: 없음 — 정보층 선언을 고치는 화면은 없다(층 config는 사람이 파일로 고친다) · bootstrap 화면 줄은 시작 전 패널에 원문으로 보인다(이번 회차) · 선언 변경 갈래는 branch_compare schema_* 로 원본=v2 확인"
   },
   "test": "t_boot_cat_07_skeleton_home",
   "test_how": "Process home을 quality로 바꾸고 quality 그래프에 Process 0 → 자동 교정 줄 · 노드 1 넣으면 rc1",
   "scope": "범위 안",
   "defect": "",
-  "reached": "원본=v2 CLI 대조"
+  "reached": "화면=CLI 대조"
  },
  {
   "id": "BOOT-CAT-08",
@@ -513,15 +513,15 @@
    "note": ""
   },
   "screen": {
-   "match": "없음",
+   "match": "같음",
    "where": "platform/backend/system_server.py:163",
-   "note": "정보층 선언을 고치는 화면은 없다(층 config는 사람이 파일로 고친다) · bootstrap 화면 줄은 시작 전 패널에 원문으로 보인다(이번 회차) · 선언 변경 갈래는 branch_compare schema_* 로 원본=v2 확인"
+   "note": "2바퀴에 화면 조작을 넣었다(정보층 패널) — 시나리오 wb_boot_edit에서 화면 경로가 CLI와 같은 갈래로 닿음(path_compare 같음). 이전 판정: 없음 — 정보층 선언을 고치는 화면은 없다(층 config는 사람이 파일로 고친다) · bootstrap 화면 줄은 시작 전 패널에 원문으로 보인다(이번 회차) · 선언 변경 갈래는 branch_compare schema_* 로 원본=v2 확인"
   },
   "test": "t_boot_cat_08_shared_category",
   "test_how": "process·quality 둘 다 새 카테고리 X 선언 → common.json에 X home \"\" 쓰고 rc1 · 한 층만 → home 자동 rc0",
   "scope": "범위 안",
   "defect": "",
-  "reached": "원본=v2 CLI 대조"
+  "reached": "화면=CLI 대조"
  },
  {
   "id": "BOOT-CAT-09",
@@ -555,15 +555,15 @@
    "note": ""
   },
   "screen": {
-   "match": "없음",
+   "match": "같음",
    "where": "platform/backend/system_server.py:163",
-   "note": "정보층 선언을 고치는 화면은 없다(층 config는 사람이 파일로 고친다) · bootstrap 화면 줄은 시작 전 패널에 원문으로 보인다(이번 회차) · 선언 변경 갈래는 branch_compare schema_* 로 원본=v2 확인"
+   "note": "2바퀴에 화면 조작을 넣었다(정보층 패널) — 시나리오 wb_boot_fix에서 화면 경로가 CLI와 같은 갈래로 닿음(path_compare 같음). 이전 판정: 없음 — 정보층 선언을 고치는 화면은 없다(층 config는 사람이 파일로 고친다) · bootstrap 화면 줄은 시작 전 패널에 원문으로 보인다(이번 회차) · 선언 변경 갈래는 branch_compare schema_* 로 원본=v2 확인"
   },
   "test": "t_boot_cat_09_drop_stuck",
   "test_how": "층 config에서 카테고리 하나 지우기 → 노드 0이면 common에서 사라짐 · 노드 있으면 rc1",
   "scope": "범위 안",
   "defect": "",
-  "reached": "원본=v2 CLI 대조"
+  "reached": "화면=CLI 대조"
  },
  {
   "id": "BOOT-CAT-10",
@@ -597,15 +597,15 @@
    "note": ""
   },
   "screen": {
-   "match": "없음",
+   "match": "같음",
    "where": "platform/backend/system_server.py:163",
-   "note": "정보층 선언을 고치는 화면은 없다(층 config는 사람이 파일로 고친다) · bootstrap 화면 줄은 시작 전 패널에 원문으로 보인다(이번 회차) · 선언 변경 갈래는 branch_compare schema_* 로 원본=v2 확인"
+   "note": "2바퀴에 화면 조작을 넣었다(정보층 패널) — 시나리오 wb_boot_moved에서 화면 경로가 CLI와 같은 갈래로 닿음(path_compare 같음). 이전 판정: 없음 — 정보층 선언을 고치는 화면은 없다(층 config는 사람이 파일로 고친다) · bootstrap 화면 줄은 시작 전 패널에 원문으로 보인다(이번 회차) · 선언 변경 갈래는 branch_compare schema_* 로 원본=v2 확인"
   },
   "test": "t_boot_cat_10_home_moved",
   "test_how": "인입 후 비골격 카테고리 home을 다른 층으로 고침 → rc1 · 문면에 옛 그래프 노드 수",
   "scope": "범위 안",
   "defect": "",
-  "reached": "원본=v2 CLI 대조"
+  "reached": "화면=CLI 대조"
  },
  {
   "id": "BOOT-CAT-11",
@@ -639,15 +639,15 @@
    "note": ""
   },
   "screen": {
-   "match": "없음",
+   "match": "같음",
    "where": "platform/backend/system_server.py:163",
-   "note": "정보층 선언을 고치는 화면은 없다(층 config는 사람이 파일로 고친다) · bootstrap 화면 줄은 시작 전 패널에 원문으로 보인다(이번 회차) · 선언 변경 갈래는 branch_compare schema_* 로 원본=v2 확인"
+   "note": "2바퀴에 화면 조작을 넣었다(정보층 패널) — 시나리오 wb_boot_edit · wb_boot_fix에서 화면 경로가 CLI와 같은 갈래로 닿음(path_compare 같음). 이전 판정: 없음 — 정보층 선언을 고치는 화면은 없다(층 config는 사람이 파일로 고친다) · bootstrap 화면 줄은 시작 전 패널에 원문으로 보인다(이번 회차) · 선언 변경 갈래는 branch_compare schema_* 로 원본=v2 확인"
   },
   "test": "t_boot_cat_11_used_by",
   "test_how": "common.json used_by를 손으로 바꿈 → bootstrap 후 원복 · common_version +1",
   "scope": "범위 안",
   "defect": "",
-  "reached": "원본=v2 CLI 대조"
+  "reached": "화면=CLI 대조"
  },
  {
   "id": "BOOT-CAT-12",
@@ -687,15 +687,15 @@
    "note": ""
   },
   "screen": {
-   "match": "없음",
+   "match": "같음",
    "where": "platform/backend/system_server.py:163",
-   "note": "정보층 선언을 고치는 화면은 없다(층 config는 사람이 파일로 고친다) · bootstrap 화면 줄은 시작 전 패널에 원문으로 보인다(이번 회차) · 선언 변경 갈래는 branch_compare schema_* 로 원본=v2 확인"
+   "note": "2바퀴에 화면 조작을 넣었다(정보층 패널) — 시나리오 wb_boot_edit · wb_boot_fix · wb_boot_moved에서 화면 경로가 CLI와 같은 갈래로 닿음(path_compare 같음). 이전 판정: 없음 — 정보층 선언을 고치는 화면은 없다(층 config는 사람이 파일로 고친다) · bootstrap 화면 줄은 시작 전 패널에 원문으로 보인다(이번 회차) · 선언 변경 갈래는 branch_compare schema_* 로 원본=v2 확인"
   },
   "test": "t_boot_cat_12_write_then_stop",
   "test_how": "ask 상황 → common.json에 빈칸 항목이 써진 채 rc1 · 층 그래프 미변경",
   "scope": "범위 안",
   "defect": "",
-  "reached": "원본=v2 CLI 대조"
+  "reached": "화면=CLI 대조"
  },
  {
   "id": "BOOT-CAT-13",
@@ -883,15 +883,15 @@
    "note": ""
   },
   "screen": {
-   "match": "없음",
+   "match": "같음",
    "where": "platform/backend/system_server.py:163",
-   "note": "작업대는 --dry-run을 부르지 않는다"
+   "note": "2바퀴에 화면 조작을 넣었다(정보층 패널) — 시나리오 wb_boot_edit에서 화면 경로가 CLI와 같은 갈래로 닿음(path_compare 같음). 이전 판정: 없음 — 작업대는 --dry-run을 부르지 않는다"
   },
   "test": "t_boot_dry_01_same_checks",
   "test_how": "멈출 상황 각각에서 --dry-run rc와 실제 rc가 같고 --dry-run 뒤 layers·data 해시 불변",
   "scope": "범위 안",
   "defect": "",
-  "reached": "원본=v2 CLI 대조"
+  "reached": "화면=CLI 대조"
  },
  {
   "id": "BOOT-SEED-01",
@@ -1129,15 +1129,15 @@
    "note": ""
   },
   "screen": {
-   "match": "없음",
+   "match": "같음",
    "where": "platform/backend/system_server.py:163",
-   "note": "정보층 선언을 고치는 화면은 없다(층 config는 사람이 파일로 고친다) · bootstrap 화면 줄은 시작 전 패널에 원문으로 보인다(이번 회차) · 선언 변경 갈래는 branch_compare schema_* 로 원본=v2 확인"
+   "note": "2바퀴에 화면 조작을 넣었다(정보층 패널) — 시나리오 wb_boot_edit · wb_boot_fix · wb_boot_moved에서 화면 경로가 CLI와 같은 갈래로 닿음(path_compare 같음). 이전 판정: 없음 — 정보층 선언을 고치는 화면은 없다(층 config는 사람이 파일로 고친다) · bootstrap 화면 줄은 시작 전 패널에 원문으로 보인다(이번 회차) · 선언 변경 갈래는 branch_compare schema_* 로 원본=v2 확인"
   },
   "test": "t_boot_seed_05_idempotent",
   "test_how": "bootstrap 2회 → 노드·엣지 수·id 동일",
   "scope": "범위 안",
   "defect": "",
-  "reached": "원본=v2 CLI 대조"
+  "reached": "화면=CLI 대조"
  },
  {
   "id": "BOOT-SEED-06",
@@ -1681,7 +1681,7 @@
   "test_how": "seed를 깨뜨린 fixtures로 세계 준비 → setup bootstrap rc 1인데 흐름 단계가 그대로 시작되는지",
   "scope": "범위 안",
   "defect": "bootstrap rc≠0이어도 세계 준비가 멈추지 않는다",
-  "reached": "못 닿음"
+  "reached": "못 닿음 — v2 서버 코드(원본 밖) — 화면 세계를 만들 때마다 지나지만 원본 추적 대상이 아님 · ui_any_check · ui_header_check로 확인"
  },
  {
   "id": "SCH-01",
@@ -1730,7 +1730,7 @@
   "test_how": "common.json Process home을 quality로(골격도 옮김) → coord_layer()=quality · 등록 패키지 몫·태깅 층 바뀜 / home 삭제 → 인입 NoCoordLayer",
   "scope": "범위 안",
   "defect": "",
-  "reached": "못 닿음"
+  "reached": "못 닿음 — 표본 스키마에 없는 선언 조합(좌표 카테고리의 home 없음) — 고정 표본을 새로 만들어야 섬"
  },
  {
   "id": "SCH-02",
@@ -1770,7 +1770,7 @@
   "test_how": "스키마 entity category를 카탈로그 밖 이름으로 → 인입 시 invalid_category 1 · 노드 0 (단, 사전 점검 G4C에서 먼저 멈추는지도 확인)",
   "scope": "범위 안",
   "defect": "",
-  "reached": "못 닿음"
+  "reached": "못 닿음 — 표본 스키마에 없는 선언 조합(카탈로그 밖 카테고리) — 고정 표본을 새로 만들어야 섬"
  },
  {
   "id": "SCH-03",
@@ -1810,7 +1810,7 @@
   "test_how": "common home만 바꿈(스키마 그대로) → bootstrap 재대조 FAIL · ingest-file 사전 점검 멈춤",
   "scope": "범위 안",
   "defect": "",
-  "reached": "못 닿음"
+  "reached": "못 닿음 — 표본 스키마에 없는 선언 조합(target_layer와 home이 다름) — 고정 표본을 새로 만들어야 섬"
  },
  {
   "id": "SCH-04",
@@ -2382,7 +2382,7 @@
   "test_how": "품질 문서에 골격 밖 FailureEffect 표기 → orphan_anchor · Process 골격 밖 표기 → 잠정 노드",
   "scope": "범위 안",
   "defect": "",
-  "reached": "못 닿음"
+  "reached": "못 닿음 — 표본 스키마에 없는 선언 조합(닫힌 골격 개체 미매칭) — 고정 표본을 새로 만들어야 섬"
  },
  {
   "id": "SCH-17",
@@ -2714,7 +2714,7 @@
   "test_how": "registry.json 삭제 후 register·ingest → 산출 불변(현 동작 고정)",
   "scope": "범위 안",
   "defect": "",
-  "reached": "못 닿음"
+  "reached": "못 닿음 — 상수 선언만 — 운영 경로에서 읽는 자리 없음(코드 읽기)"
  },
  {
   "id": "SCH-25",

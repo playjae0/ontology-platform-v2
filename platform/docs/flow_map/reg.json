@@ -226,7 +226,7 @@
   "test_how": "두 변형과 헤더가 겹치는 표본 → 종료 문구",
   "scope": "범위 안",
   "defect": "",
-  "reached": "못 닿음"
+  "reached": "못 닿음 — 등록 상태 조합 필요(같은 헤더 양식이 둘 등록) — mock 고정 어댑터로 못 만듦"
  },
  {
   "id": "REG-GEN-06",
@@ -386,7 +386,7 @@
   "test_how": "같다 물음에 n → 종료",
   "scope": "범위 안",
   "defect": "",
-  "reached": "못 닿음"
+  "reached": "못 닿음 — 등록 상태 조합 필요(헤더 지문이 있는 등록분) — 고정 어댑터 cp는 지문이 없어 물음 없이 이름 중복 거부로 감(확인함)"
  },
  {
   "id": "REG-GEN-09",
@@ -572,15 +572,15 @@
    "note": ""
   },
   "screen": {
-   "match": "없음",
+   "match": "같음",
    "where": "",
-   "note": "고정 명령 흐름(flows.py) — 이 갈래를 일으킬 인자·조작이 없음"
+   "note": "2바퀴에 화면 조작을 넣었다(등록 뒤 이어 칠 조작 · 등록 이어 칠 조작) — 시나리오 wb_reg_fail · wb_reg_more에서 화면 경로가 CLI와 같은 갈래로 닿음(path_compare 같음). 이전 판정: 없음 — 고정 명령 흐름(flows.py) — 이 갈래를 일으킬 인자·조작이 없음"
   },
   "test": "t_reg_gen_12_as",
   "test_how": "등록된 ipqc 표본으로 --as ipqc2 → 새 형식 생성",
   "scope": "범위 안",
   "defect": "",
-  "reached": "원본=v2 CLI 대조"
+  "reached": "화면=CLI 대조"
  },
  {
   "id": "REG-GEN-13",
@@ -626,15 +626,15 @@
    "note": ""
   },
   "screen": {
-   "match": "없음",
+   "match": "같음",
    "where": "",
-   "note": "고정 명령 흐름(flows.py) — 이 갈래를 일으킬 인자·조작이 없음"
+   "note": "2바퀴에 화면 조작을 넣었다(등록 이어 칠 조작) — 시나리오 wb_reg_fail에서 화면 경로가 CLI와 같은 갈래로 닿음(path_compare 같음). 이전 판정: 없음 — 고정 명령 흐름(flows.py) — 이 갈래를 일으킬 인자·조작이 없음"
   },
   "test": "t_reg_gen_13_revise",
   "test_how": "미등록 이름 --revise → 종료 / 등록 이름 → 새 판",
   "scope": "범위 안",
   "defect": "",
-  "reached": "원본=v2 CLI 대조"
+  "reached": "화면=CLI 대조"
  },
  {
   "id": "REG-GEN-14",
@@ -730,15 +730,15 @@
    "note": "재생성·이어하기 입력은 패키지+대장+지난 FAIL"
   },
   "screen": {
-   "match": "없음",
+   "match": "같음",
    "where": "",
-   "note": "고정 명령 흐름(flows.py) — 이 갈래를 일으킬 인자·조작이 없음"
+   "note": "2바퀴에 화면 조작을 넣었다(등록 뒤 이어 칠 조작 · 등록 이어 칠 조작) — 시나리오 wb_reg_fail · wb_reg_more에서 화면 경로가 CLI와 같은 갈래로 닿음(path_compare 같음). 이전 판정: 없음 — 고정 명령 흐름(flows.py) — 이 갈래를 일으킬 인자·조작이 없음"
   },
   "test": "t_reg_gen_15_resume_nopkg",
   "test_how": "패키지 없이 --resume → 종료",
   "scope": "범위 안",
   "defect": "",
-  "reached": "원본=v2 CLI 대조"
+  "reached": "화면=CLI 대조"
  },
  {
   "id": "REG-GEN-16",
@@ -778,15 +778,15 @@
    "note": "PASS면 초안 유지"
   },
   "screen": {
-   "match": "없음",
+   "match": "같음",
    "where": "",
-   "note": "고정 명령 흐름(flows.py) — 이 갈래를 일으킬 인자·조작이 없음"
+   "note": "2바퀴에 화면 조작을 넣었다(등록 뒤 이어 칠 조작 · 등록 이어 칠 조작) — 시나리오 wb_reg_fail · wb_reg_more에서 화면 경로가 CLI와 같은 갈래로 닿음(path_compare 같음). 이전 판정: 없음 — 고정 명령 흐름(flows.py) — 이 갈래를 일으킬 인자·조작이 없음"
   },
   "test": "t_reg_gen_16_resume_pass",
   "test_how": "PASS 초안 두고 --resume → LLM 0 · 뷰",
   "scope": "범위 안",
   "defect": "",
-  "reached": "원본=v2 CLI 대조"
+  "reached": "화면=CLI 대조"
  },
  {
   "id": "REG-GEN-17",
@@ -826,15 +826,15 @@
    "note": ""
   },
   "screen": {
-   "match": "없음",
+   "match": "같음",
    "where": "",
-   "note": "고정 명령 흐름(flows.py) — 이 갈래를 일으킬 인자·조작이 없음"
+   "note": "2바퀴에 화면 조작을 넣었다(등록 이어 칠 조작) — 시나리오 wb_reg_fail에서 화면 경로가 CLI와 같은 갈래로 닿음(path_compare 같음). 이전 판정: 없음 — 고정 명령 흐름(flows.py) — 이 갈래를 일으킬 인자·조작이 없음"
   },
   "test": "t_reg_gen_17_resume_fail",
   "test_how": "FAIL 초안 두고 --resume → rev+1",
   "scope": "범위 안",
   "defect": "",
-  "reached": "원본=v2 CLI 대조"
+  "reached": "화면=CLI 대조"
  },
  {
   "id": "REG-GEN-18",
@@ -874,15 +874,15 @@
    "note": ""
   },
   "screen": {
-   "match": "없음",
+   "match": "같음",
    "where": "",
-   "note": "고정 명령 흐름(flows.py) — 이 갈래를 일으킬 인자·조작이 없음"
+   "note": "2바퀴에 화면 조작을 넣었다(등록 이어 칠 조작) — 시나리오 wb_reg_fail에서 화면 경로가 CLI와 같은 갈래로 닿음(path_compare 같음). 이전 판정: 없음 — 고정 명령 흐름(flows.py) — 이 갈래를 일으킬 인자·조작이 없음"
   },
   "test": "t_reg_gen_18_resume_nodraft",
   "test_how": "패키지만 두고 --resume(mock fixture 없음) → 종료",
   "scope": "범위 안",
   "defect": "",
-  "reached": "못 닿음"
+  "reached": "화면=CLI 대조"
  },
  {
   "id": "REG-GEN-19",
@@ -1254,7 +1254,7 @@
   "test_how": "stdin 닫고 다시트 표본 → 종료",
   "scope": "범위 안",
   "defect": "",
-  "reached": "못 닿음 — 비대화형 갈래(작업대는 늘 대화형)"
+  "reached": "원본=v2 CLI 대조"
  },
  {
   "id": "REG-SHT-07",
@@ -1614,15 +1614,15 @@
    "note": ""
   },
   "screen": {
-   "match": "없음",
+   "match": "같음",
    "where": "",
-   "note": "고정 명령 흐름(flows.py) — 이 갈래를 일으킬 인자·조작이 없음"
+   "note": "2바퀴에 화면 조작을 넣었다(내 파일 흐름 · 등록 뒤 이어 칠 조작) — 시나리오 any_rfq_basic · wb_reg_more에서 화면 경로가 CLI와 같은 갈래로 닿음(path_compare 같음). 이전 판정: 없음 — 고정 명령 흐름(flows.py) — 이 갈래를 일으킬 인자·조작이 없음"
   },
   "test": "t_reg_frm_07_use_basic",
   "test_how": "pptx+xlsx 섞임 --use-basic → 거부",
   "scope": "범위 안",
   "defect": "",
-  "reached": "원본=v2 CLI 대조"
+  "reached": "화면=CLI 대조"
  },
  {
   "id": "REG-FRM-08",
@@ -1947,7 +1947,7 @@
   "test_how": "문답 두 번째 → n → dropped",
   "scope": "범위 안",
   "defect": "",
-  "reached": "못 닿음"
+  "reached": "못 닿음 — 등록 상태 조합 필요(이전 문답 묶음이 남은 상태에서 다시 generate) — mock 문답 재생으로 못 만듦"
  },
  {
   "id": "REG-IV-02",
@@ -2171,7 +2171,7 @@
   "test_how": "--hint 글 → 요약 물음",
   "scope": "범위 안",
   "defect": "",
-  "reached": "못 닿음"
+  "reached": "원본=v2 CLI 대조"
  },
  {
   "id": "REG-IV-06",
@@ -2391,7 +2391,7 @@
   "test_how": "fixture 없는 형식 mock generate → 종료",
   "scope": "범위 안",
   "defect": "",
-  "reached": "원본=v2 CLI 대조"
+  "reached": "화면=CLI 대조"
  },
  {
   "id": "REG-MG-01",
@@ -3573,7 +3573,7 @@
   "test_how": "파싱 실패 초안 → 블록",
   "scope": "범위 안",
   "defect": "",
-  "reached": "못 닿음"
+  "reached": "못 닿음 — 등록 상태 조합 필요(관문 PASS인데 리허설 파싱 실패) — mock 고정 답으로 못 만듦"
  },
  {
   "id": "REG-FIN-03",
@@ -3710,7 +3710,7 @@
   "test_how": "DOC01 고정 후 --instruct → 거부",
   "scope": "범위 안",
   "defect": "",
-  "reached": "못 닿음"
+  "reached": "원본=v2 CLI 대조"
  },
  {
   "id": "REG-REV-03",
@@ -3814,7 +3814,7 @@
   "test_how": "fixture 없는 rev → 경고·revision 증가 확인",
   "scope": "범위 안",
   "defect": "revision·이력이 오른 채 초안은 옛 판 — 판 번호와 내용 어긋남",
-  "reached": "못 닿음"
+  "reached": "못 닿음 — mock 고정 답 한계(지시 뒤 재생성 어댑터가 None) — mock 재생성은 늘 어댑터를 내줌, 실호출 답이 있어야 섬"
  },
  {
   "id": "REG-REV-05",
@@ -3856,7 +3856,7 @@
   "test_how": "FAIL state로 review → 블록·view.html",
   "scope": "범위 안",
   "defect": "",
-  "reached": "못 닿음"
+  "reached": "원본=v2 CLI 대조"
  },
  {
   "id": "REG-REV-06",
@@ -4409,7 +4409,7 @@
   "test_how": "--by 없이 → 종료(관문 뒤)",
   "scope": "범위 안",
   "defect": "",
-  "reached": "못 닿음"
+  "reached": "원본=v2 CLI 대조"
  },
  {
   "id": "REG-CNF-05",
@@ -4447,15 +4447,15 @@
    "note": ""
   },
   "screen": {
-   "match": "없음",
+   "match": "같음",
    "where": "",
-   "note": "고정 명령 흐름(flows.py) — 이 갈래를 일으킬 인자·조작이 없음 (--variant 없음)"
+   "note": "2바퀴에 화면 조작을 넣었다(변형 확정 · 형식 지정 조작) — 시나리오 probe_variant_confirm에서 화면 경로가 CLI와 같은 갈래로 닿음(path_compare 같음). 이전 판정: 없음 — 고정 명령 흐름(flows.py) — 이 갈래를 일으킬 인자·조작이 없음 (--variant 없음)"
   },
   "test": "t_reg_cnf_05_variant_conflict",
   "test_how": "충돌 남은 변형 confirm → 1",
   "scope": "범위 안",
   "defect": "",
-  "reached": "못 닿음"
+  "reached": "화면=CLI 대조"
  },
  {
   "id": "REG-CNF-06",
@@ -4501,15 +4501,15 @@
    "note": "스키마 1 + 어댑터 N, 하네스 ④ 호환"
   },
   "screen": {
-   "match": "없음",
+   "match": "같음",
    "where": "",
-   "note": "고정 명령 흐름(flows.py) — 이 갈래를 일으킬 인자·조작이 없음"
+   "note": "2바퀴에 화면 조작을 넣었다(변형 확정 · 형식 지정 조작) — 시나리오 probe_variant_confirm에서 화면 경로가 CLI와 같은 갈래로 닿음(path_compare 같음). 이전 판정: 없음 — 고정 명령 흐름(flows.py) — 이 갈래를 일으킬 인자·조작이 없음"
   },
   "test": "t_reg_cnf_06_variant_added",
   "test_how": "칸 더한 변형 → 다른 변형 gate_all",
   "scope": "범위 안",
   "defect": "",
-  "reached": "못 닿음"
+  "reached": "화면=CLI 대조"
  },
  {
   "id": "REG-CNF-07",
@@ -4543,15 +4543,15 @@
    "note": ""
   },
   "screen": {
-   "match": "없음",
+   "match": "같음",
    "where": "",
-   "note": "고정 명령 흐름(flows.py) — 이 갈래를 일으킬 인자·조작이 없음"
+   "note": "2바퀴에 화면 조작을 넣었다(등록 이어 칠 조작) — 시나리오 wb_reg_fail에서 화면 경로가 CLI와 같은 갈래로 닿음(path_compare 같음). 이전 판정: 없음 — 고정 명령 흐름(flows.py) — 이 갈래를 일으킬 인자·조작이 없음"
   },
   "test": "t_reg_cnf_07_schema_only",
   "test_how": "변형을 깨는 스키마 → 1",
   "scope": "범위 안",
   "defect": "",
-  "reached": "못 닿음"
+  "reached": "화면=CLI 대조"
  },
  {
   "id": "REG-CNF-08",
@@ -4689,15 +4689,15 @@
    "note": "status는 다시 돈다"
   },
   "screen": {
-   "match": "없음",
+   "match": "같음",
    "where": "",
-   "note": "고정 명령 흐름(flows.py) — 이 갈래를 일으킬 인자·조작이 없음 — status 흐름 없음"
+   "note": "2바퀴에 화면 조작을 넣었다(등록 뒤 이어 칠 조작 · 등록 이어 칠 조작 · 변형 확정 · 형식 지정 조작) — 시나리오 probe_variant_confirm · wb_reg_fail · wb_reg_more에서 화면 경로가 CLI와 같은 갈래로 닿음(path_compare 같음). 이전 판정: 없음 — 고정 명령 흐름(flows.py) — 이 갈래를 일으킬 인자·조작이 없음 — status 흐름 없음"
   },
   "test": "t_reg_sts_01_registered",
   "test_how": "확정된 ipqc status → PASS",
   "scope": "범위 안",
   "defect": "",
-  "reached": "못 닿음"
+  "reached": "화면=CLI 대조"
  },
  {
   "id": "REG-STS-02",
@@ -4729,15 +4729,15 @@
    "note": ""
   },
   "screen": {
-   "match": "없음",
+   "match": "같음",
    "where": "",
-   "note": "고정 명령 흐름(flows.py) — 이 갈래를 일으킬 인자·조작이 없음"
+   "note": "2바퀴에 화면 조작을 넣었다(등록 이어 칠 조작) — 시나리오 wb_reg_fail에서 화면 경로가 CLI와 같은 갈래로 닿음(path_compare 같음). 이전 판정: 없음 — 고정 명령 흐름(flows.py) — 이 갈래를 일으킬 인자·조작이 없음"
   },
   "test": "t_reg_sts_02_none",
   "test_how": "없는 이름 status → 종료",
   "scope": "범위 안",
   "defect": "",
-  "reached": "원본=v2 CLI 대조"
+  "reached": "화면=CLI 대조"
  },
  {
   "id": "REG-STS-03",
@@ -4771,15 +4771,15 @@
    "note": "B60 ①"
   },
   "screen": {
-   "match": "없음",
+   "match": "같음",
    "where": "",
-   "note": "고정 명령 흐름(flows.py) — 이 갈래를 일으킬 인자·조작이 없음"
+   "note": "2바퀴에 화면 조작을 넣었다(등록 이어 칠 조작) — 시나리오 wb_reg_fail에서 화면 경로가 CLI와 같은 갈래로 닿음(path_compare 같음). 이전 판정: 없음 — 고정 명령 흐름(flows.py) — 이 갈래를 일으킬 인자·조작이 없음"
   },
   "test": "t_reg_sts_03_fail",
   "test_how": "view_gate FAIL → status 1",
   "scope": "범위 안",
   "defect": "",
-  "reached": "원본=v2 CLI 대조"
+  "reached": "화면=CLI 대조"
  },
  {
   "id": "REG-STS-04",
@@ -4813,14 +4813,14 @@
    "note": ""
   },
   "screen": {
-   "match": "없음",
+   "match": "같음",
    "where": "",
-   "note": "고정 명령 흐름(flows.py) — 이 갈래를 일으킬 인자·조작이 없음"
+   "note": "2바퀴에 화면 조작을 넣었다(등록 뒤 이어 칠 조작) — 시나리오 wb_reg_more에서 화면 경로가 CLI와 같은 갈래로 닿음(path_compare 같음). 이전 판정: 없음 — 고정 명령 흐름(flows.py) — 이 갈래를 일으킬 인자·조작이 없음"
   },
   "test": "t_reg_sts_04_pass",
   "test_how": "PASS → confirm 줄",
   "scope": "범위 안",
   "defect": "",
-  "reached": "못 닿음"
+  "reached": "화면=CLI 대조"
  }
 ]

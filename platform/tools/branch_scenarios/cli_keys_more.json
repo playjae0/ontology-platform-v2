@@ -1,0 +1,90 @@
+{
+ "what": "글로 답하는 갈래 — 단계 물음에 허용 밖 글쇠 · 찾기(?) (ING-T-33) · 진행 보폭 2 · 기본 어댑터 등록 뒤 --instruct 거부(REG-REV-02)",
+ "steps": [
+  {
+   "run": [
+    "bootstrap"
+   ],
+   "say": []
+  },
+  {
+   "run": [
+    "ingest-file",
+    "tests/fixtures/raw/CP01.xlsx",
+    "--allow-mock",
+    "--step"
+   ],
+   "say": [
+    "c",
+    "c",
+    "a",
+    "?",
+    "?조립",
+    "s",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c"
+   ]
+  },
+  {
+   "run": [
+    "ingest-file",
+    "tests/fixtures/raw/PFMEA01.xlsx",
+    "--allow-mock",
+    "--step",
+    "--progress-every",
+    "2"
+   ],
+   "say": [
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c"
+   ]
+  },
+  {
+   "run": [
+    "register",
+    "generate",
+    "rfq2",
+    "quality",
+    "tests/fixtures/raw/RFQ01.xlsx",
+    "--allow-mock",
+    "--use-basic"
+   ],
+   "say": [
+    ""
+   ]
+  },
+  {
+   "run": [
+    "register",
+    "review",
+    "rfq2",
+    "--allow-mock",
+    "--instruct",
+    "헤더는 1행"
+   ],
+   "say": []
+  }
+ ]
+}

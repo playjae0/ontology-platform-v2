@@ -36,11 +36,11 @@
   - 없음 = 화면에서 그 갈래를 일으킬 조작이 없다(CLI 옵션 · 정보층 선언 편집 등). 원본=v2 동작은 branch_compare로 따로 잰다.
   - 해당 없음 = 비대화형 갈래(작업대는 늘 대화형 --io json이라 서지 않는다).
   - 다름 = 화면이 원본과 **다르게 동작**한다 — 0이어야 한다(있으면 v2 결함으로 고친다).
-- reached: `flow_map.py cover <추적 폴더>` 결과를 적는다. 화면=CLI는 path_compare · ui_header_check, 원본=v2는 branch_compare.
+- reached: `flow_map.py mark --path <path_compare 추적 폴더> --branch <branch_compare 결과.json…> --why why_unreached.json`이 다시 쓴다. 화면=CLI는 path_compare, 원본=v2는 branch_compare. 못 닿은 줄의 사유는 [`why_unreached.json`](why_unreached.json)(없으면 지난 사유를 둔다). 지난번 닿았다가 빠진 줄이 있으면 mark가 rc 1로 알린다.
 - 요청문(docs/안건, B번호 요청문)은 근거로 쓰지 않는다.
 
 시험 도구(이 회차)
-- `platform/tools/flow_map.py check | index | render | cover` — 근거 검사 · 추적 색인 · 사람용 표 · 닿은 줄 집계
+- `platform/tools/flow_map.py check | index | render | cover | mark` — 근거 검사 · 추적 색인 · 사람용 표 · 닿은 줄 집계 · 닿음 칸 다시 쓰기
 - `platform/tools/flow_trace/` — 흐름 추적기(켤 때만 · core·parser 무수정). 지도 줄의 코드 근거에 닿은 차례·횟수를 프로세스마다 적는다.
 - `platform/tools/path_compare.py --trace DIR` — 화면 경로 ↔ CLI 경로, 단계마다 산출물 + **닿은 지도 줄(조건 갈래)** 대조
 - `platform/tools/branch_compare.py` — 원본(기준 커밋 사본) ↔ v2, 화면이 일으키지 않는 갈래(정보층 선언 변경 · CLI 옵션 · 실패 길) 대조

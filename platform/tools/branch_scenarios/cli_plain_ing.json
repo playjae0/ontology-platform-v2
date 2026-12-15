@@ -1,0 +1,57 @@
+{
+ "what": "비대화형 인입 — 없는 형식 지정(ING-T-04) · 산문 문서 좌표 제안(ING-P-19) · 시트 기록 없는 거절(ING-P-13) · 잠정 골격(ING-T-37) · 진행 보폭(ING-T-44) · 시트 LLM 끔(ING-P-10)",
+ "steps": [
+  {
+   "run": [
+    "bootstrap"
+   ],
+   "say": []
+  },
+  {
+   "run": [
+    "ingest-file",
+    "tests/fixtures/raw/CP01.xlsx",
+    "--doc-type",
+    "nosuch",
+    "--allow-mock"
+   ],
+   "say": []
+  },
+  {
+   "run": [
+    "ingest-file",
+    "tests/fixtures/raw/RFQ01.xlsx",
+    "--allow-mock"
+   ],
+   "plain": true
+  },
+  {
+   "run": [
+    "ingest-file",
+    "tests/fixtures/raw/PFMEA01.xlsx",
+    "--allow-mock"
+   ],
+   "plain": true
+  },
+  {
+   "run": [
+    "ingest-file",
+    "tests/fixtures/raw/CP01.xlsx",
+    "--allow-mock",
+    "--progress-every",
+    "1"
+   ],
+   "plain": true
+  },
+  {
+   "run": [
+    "ingest-file",
+    "tests/fixtures/raw/PFMEA01.xlsx",
+    "--allow-mock",
+    "--no-sheet-llm",
+    "--revise"
+   ],
+   "say": []
+  }
+ ]
+}

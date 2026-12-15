@@ -384,15 +384,15 @@
    "note": "안 읽음"
   },
   "screen": {
-   "match": "없음",
+   "match": "같음",
    "where": "platform/backend/flows.py",
-   "note": "화면 갈래 없음"
+   "note": "2바퀴에 화면 조작을 넣었다(등록 뒤 이어 칠 조작) — 시나리오 wb_reg_more에서 화면 경로가 CLI와 같은 갈래로 닿음(path_compare 같음). 이전 판정: 없음 — 화면 갈래 없음"
   },
   "test": "t_ing_p_07_revise",
   "test_how": "다른 폴더 같은 이름 두 번 → FAIL · --revise → 진행",
   "scope": "범위 안",
   "defect": "",
-  "reached": "원본=v2 CLI 대조"
+  "reached": "화면=CLI 대조"
  },
  {
   "id": "ING-P-08",
@@ -676,7 +676,7 @@
   "test_how": "stdin 비대화형 · 시트 여럿 → FAIL · LLM 0",
   "scope": "범위 안",
   "defect": "",
-  "reached": "못 닿음 — 비대화형 갈래(작업대는 늘 대화형)"
+  "reached": "원본=v2 CLI 대조"
  },
  {
   "id": "ING-P-14",
@@ -2215,7 +2215,7 @@
   "test_how": "호출 전부 실패 → extract/<doc>.json 없음",
   "scope": "범위 안",
   "defect": "B247: 실패 결함 줄은 fanout.later로 원래 차례 · 조건 같음",
-  "reached": "못 닿음"
+  "reached": "못 닿음 — 예외 경계(추출 후보 전부 실패) — mock 추출은 실패하지 않음"
  },
  {
   "id": "ING-P-44",

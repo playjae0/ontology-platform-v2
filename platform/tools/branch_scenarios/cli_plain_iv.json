@@ -1,0 +1,61 @@
+{
+ "what": "이전 문답이 있는 형식 다시 생성 — 대화형 n(REG-IV-01) · 비대화형 넣고 진행(REG-IV-02) · --drop-interview",
+ "steps": [
+  {
+   "run": [
+    "bootstrap"
+   ],
+   "say": []
+  },
+  {
+   "run": [
+    "register",
+    "generate",
+    "ipqc",
+    "process",
+    "tests/fixtures/raw/IPQC01.xlsx",
+    "--allow-mock"
+   ],
+   "say": []
+  },
+  {
+   "run": [
+    "register",
+    "generate",
+    "ipqc",
+    "process",
+    "tests/fixtures/raw/IPQC01.xlsx",
+    "--allow-mock",
+    "--revise"
+   ],
+   "say": [
+    "n"
+   ]
+  },
+  {
+   "run": [
+    "register",
+    "generate",
+    "ipqc",
+    "process",
+    "tests/fixtures/raw/IPQC01.xlsx",
+    "--allow-mock",
+    "--revise"
+   ],
+   "plain": true
+  },
+  {
+   "run": [
+    "register",
+    "generate",
+    "ipqc",
+    "process",
+    "tests/fixtures/raw/IPQC01.xlsx",
+    "--allow-mock",
+    "--revise",
+    "--drop-interview"
+   ],
+   "say": []
+  }
+ ]
+}

@@ -13,6 +13,7 @@
 
 매 사본은 제 임시 mock 루트에서 `init --fresh --all`로 시작하고, 시나리오의 `steps`를 차례로 돈다:
   `{"run": [argv…], "say": [답…]}` — `--io json --by 시험`으로 돌리며 need마다 다음 답(떨어지면 EOF)
+  `{"run": [argv…], "plain": true}` — 통로 없이 표준 입력을 닫고(비대화형 — 배치 · CI가 치는 길) 돌린다
   `{"edit": "layers/<층>/config.json", "path": ["categories"], "put": [이름, 정의문] | "remove" | "set" | "append" | "delete"}` — 상태 루트의 층 파일을 고친다
   `{"copy": "tests/fixtures/raw/X.xlsx", "to": "x.xlsx"}` — 표본을 `{GEN}` 자리로
   `{"write": "layers/common.draft.json", "text": "{}"}` · `{"unlink": "layers/process/skeleton.json"}` — 상태 루트의 파일 하나를 쓰거나 치운다
@@ -141,7 +142,12 @@ def one(side, sc, work):
             out.append({"step": f"사본 {st['to']}"})
             continue
         argv = [a.replace("{GEN}", str(gen)) for a in st["run"]]
-        screen, needs, _ev, rc = drive_json(argv, st.get("say") or [], cwd=t, env=env, by=BY, wait=600)
+        if st.get("plain"):                                      # 비대화형(사람 없는 배치 · CI) — 통로 없이 표준 입력 닫고
+            r = subprocess.run([sys.executable, str(t / "run.py"), *argv], cwd=str(t), env=env, stdin=subprocess.DEVNULL,
+                               capture_output=True, timeout=600)
+            screen, needs, rc = (r.stdout + r.stderr).decode("utf-8", "replace"), [], r.returncode
+        else:
+            screen, needs, _ev, rc = drive_json(argv, st.get("say") or [], cwd=t, env=env, by=BY, wait=600)
         out.append({"step": " ".join(st["run"]), "rc": rc, "needs": [(n.get("site"), n.get("kind")) for n in needs],
                     "snap": snapshot(home_, roots=(str(run), str(t), str(gen))), "trace": _trace(tdir, side["miss"]),
                     "tail": [ln for ln in screen.splitlines() if ln.strip()][-6:]})

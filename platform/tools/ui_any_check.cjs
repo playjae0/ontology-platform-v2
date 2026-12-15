@@ -58,7 +58,7 @@ const FLOW = 'wb_any';
     $('start').click();
     for (let t0 = Date.now(); Date.now() - t0 < 300000;) {
       if ($('instr') && row(A)) break;
-      const go = D.querySelector('.need.now button.go[data-pick]') || D.querySelector('.need.now button.go');
+      const go = D.querySelector('.need.now button[data-pick="go"]') || D.querySelector('.need.now button.go[data-pick]') || D.querySelector('.need.now button.go');   // 문답은 「진행(문답 끝)」
       if (go && !go.disabled) { go.click(); await sleep(1200); continue; }
       await sleep(300);
     }
@@ -80,7 +80,7 @@ const FLOW = 'wb_any';
     $('ingest').click(); await sleep(800);
     for (let t0 = Date.now(); Date.now() - t0 < 400000;) {
       const s = await st(); if (!s.running && s.steps[s.steps.length - 1].cmd[0] === 'ingest-file') break;
-      const go = D.querySelector('.need.now button.go[data-pick]') || D.querySelector('.need.now button.go');
+      const go = D.querySelector('.need.now button[data-pick="go"]') || D.querySelector('.need.now button.go[data-pick]') || D.querySelector('.need.now button.go');   // 문답은 「진행(문답 끝)」
       if (go && !go.disabled) { go.click(); await sleep(1200); continue; }
       await sleep(400);
     }
