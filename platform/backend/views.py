@@ -55,8 +55,13 @@ def ledger_view(home, doc_type):
     if not cols or not st:
         return {"none": True, "doc_type": doc_type}
     exp = {}
+    cur = d / "adapter.py"                         # 지시 뒤에는 state.adapter가 새 판(adapter_revN.py)을 가리킨다
+    if isinstance(st.get("adapter"), str):
+        p = Path(home) / "registry" / st["adapter"]
+        if p.is_file():
+            cur = p
     try:
-        for k, v in _EXP.findall((d / "adapter.py").read_text(encoding="utf-8")):
+        for k, v in _EXP.findall(cur.read_text(encoding="utf-8")):
             exp[k] = json.loads(v)                 # 뒤의 것이 이긴다 — 사람 지시 구획(B220 ③)이 어댑터 끝에 붙는다
     except OSError:
         pass

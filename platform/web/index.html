@@ -189,6 +189,7 @@ details.dev>summary{font-size:12.5px;color:var(--sub);cursor:pointer}
 textarea.instr{width:100%;box-sizing:border-box;border:1px solid var(--line);resize:vertical;color:inherit}
 details.llm{background:var(--paper,#fff);border:1px solid var(--line);border-radius:6px;padding:3px 6px;margin:4px 0;white-space:normal}
 details.llm pre{white-space:pre-wrap;word-break:break-all;max-height:260px;overflow:auto;background:var(--soft);margin:2px 0 6px;padding:4px;font-size:12px}
+details.prep{margin:4px 0;font-size:12px}details.prep pre{white-space:pre-wrap;word-break:break-all;max-height:260px;overflow:auto;background:var(--soft);margin:2px 0 6px;padding:4px;font-size:12px}
 .llmk{font-size:12px;color:var(--sub);margin-top:4px}.tag{font-size:11.5px;border-radius:4px;padding:0 5px;background:#fdecc8;color:#8a5a00}.tag.live{background:#d7f0dd;color:#1d6b35}
 .read .yes{color:var(--acc)}.read .no{color:var(--undec)}.read .back{color:#b7791f}
 svg#mg{width:100%;height:240px;display:block}
@@ -220,7 +221,7 @@ table.rd{border-collapse:collapse;font-size:12px;margin:8px 0}table.rd td,table.
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let ST=null, GRID=null, FLOWS=[], sheet=0, err='', busy=false, home=false, gridFor=null;
-const P0=()=>({hdr:null,data:null,roles:{},fields:{}});
+const P0=()=>({hdr:null,hdrEnd:false,data:null,roles:{},fields:{}});   // hdr = [첫 행, 끝 행](헤더 범위 — 한 행이면 둘이 같다)
 let LLMX=null, DRAFT={auto:'',text:''};   // LLM 관측(/api/llm) · 보낼 지시 칸(클릭이 짓는 초안 + 사람이 고친 글)
 let LEDGER=null, SCHEMA=null, PARSED=null, CELLS=null, SEL=null, LIT=null, OVER=true, viewSig='', PEND=P0(), HL=null;
 
@@ -377,7 +378,7 @@ function renderSheet(){
  const reg=regOn(), ing=!reg&&(PARSED&&!PARSED.none||CELLS&&!CELLS.none);
  const L=reg?LEDGER:null, led=L?Object.fromEntries(L.columns.map(c=>[c.col,c])):{};
  const hs=reg?span(L.header_row):null, ds=reg?+L.data_start_row:null;
- const ph=PEND.hdr, pd=PEND.data;
+ const ph=PEND.hdr, phe=ph?ph[1]:null, pd=PEND.data;
  const hdrRow=ing?((PARSED?.header||CELLS?.header||{})[sh.name]||{}).row:null;
  const cellsOn=ing&&CELLS&&!CELLS.none, bands=ing&&OVER?bandOf():{};
  const ditto=new Map((ing&&OVER?PARSED?.ditto||[]:[]).map(d=>[d.cell,d]));
@@ -392,14 +393,14 @@ function renderSheet(){
  h+='</tr></thead><tbody>';
  for(let r=1;r<=sh.max_row;r++){
   const k=sh.name+'!'+r, f=focus.has(k)||focus.has('*!'+r), d=done.get(k), cls=[f?'focus':'',d&&!f?'done':''];
-  if(reg){const he=ph??hs?.[1], de=pd??ds;
-   if(hs&&r>=hs[0]&&r<=hs[1]&&ph==null)cls.push('hdr'); else if(ph!=null&&r===ph)cls.push('hdr');
-   if(he!=null&&r<he&&!(hs&&r>=hs[0]))cls.push('pre');
-   if(r===he)cls.push(ph!=null&&ph!==hs?.[1]?'cutHp':'cutH');
+  if(reg){const he=phe??hs?.[1], h0=ph?ph[0]:hs?.[0], de=pd??ds;
+   if(hs&&r>=hs[0]&&r<=hs[1]&&ph==null)cls.push('hdr'); else if(ph&&r>=ph[0]&&r<=ph[1])cls.push('hdr');
+   if(h0!=null&&r<h0)cls.push('pre');
+   if(r===he)cls.push(ph&&(ph[0]!==hs?.[0]||ph[1]!==hs?.[1])?'cutHp':'cutH');
    if(r===de)cls.push(pd!=null&&pd!==ds?'cutDp':'cutD');}
   else if(hdrRow){if(r===hdrRow)cls.push('hdr','cutH');if(r<hdrRow)cls.push('pre')}
   const pr=ing&&OVER?PARSED?.rows?.[k]:null, band=pr?bands[pr.process||pr.group]:null;
-  h+=`<tr class="${cls.join(' ')}" id="r${r}"><td class="rn ${reg?'click':''}" data-row="${r}" ${reg?'tabindex="0" role="button" title="누르면 헤더 끝 → 한 번 더 누르면 데이터 시작"':''} ${band?`style="box-shadow:inset 5px 0 0 ${band}" title="${esc(pr.process||'')}"`:''}>${r}</td>`;
+  h+=`<tr class="${cls.join(' ')}" id="r${r}"><td class="rn ${reg?'click':''}" data-row="${r}" ${reg?'tabindex="0" role="button" title="① 헤더 첫 행 → ② 헤더 끝 행(같은 행을 한 번 더 = 한 행 헤더) → ③ 데이터 첫 행"':''} ${band?`style="box-shadow:inset 5px 0 0 ${band}" title="${esc(pr.process||'')}"`:''}>${r}</td>`;
   for(let c=0;c<sh.max_col;c++){
    const col=colName(c), a=col+r; if(hidden.has(a))continue;
    const m=merge[a], sp=m?` rowspan="${m[0]}" colspan="${m[1]}"`:'';
@@ -407,9 +408,9 @@ function renderSheet(){
    const td=[bold.has(a)?'b':''], key=sh.name+'!'+a;
    let extra=(c===sh.max_col-1&&d)?`<span class="rtag">${esc(d)}</span>`:'';
    if(reg){const x=led[col], role=PEND.roles[col]||x?.role, de=pd??ds;
-    if(x&&String(x.status).startsWith('open')&&!PEND.roles[col]&&r>=(ph??hs?.[1]??0))td.push('colOrph');
+    if(x&&String(x.status).startsWith('open')&&!PEND.roles[col]&&r>=(phe??hs?.[1]??0))td.push('colOrph');
     if(role==='unmappable'&&de&&r>=de)td.push('colOff');
-    if(HL?.cols?.includes(col)&&r>=(ph??hs?.[1]??0))td.push('hlc')}
+    if(HL?.cols?.includes(col)&&r>=(phe??hs?.[1]??0))td.push('hlc')}
    if(NM.cols.has(col)&&!td.includes('hlc'))td.push('hlc');                    // 판단 자리가 가리키는 열(변형 다른 헤더 · 남는 열)
    const dt=ditto.get(key); if(dt)extra+=`<span class="ditto" title="상동 — 위 값을 이어 받음">→ ${esc(dt.value)}</span>`;
    const v=cellsOn?CELLS.cells[key]:null;
@@ -439,8 +440,12 @@ function renderSheet(){
  const fr=[...focus.keys()][0]; if(fr){const el=$('r'+fr.split('!').pop()); el&&el.scrollIntoView({block:'center'})}
 }
 function pickRow(r){
- if(PEND.hdr==null||PEND.data!=null)PEND={...PEND,hdr:r,data:null};
- else if(r<=PEND.hdr)PEND={...PEND,hdr:r};
+ // ① 헤더 첫 행 → ② 헤더 끝 행(같은 행 = 한 행 헤더) → ③ 데이터 첫 행. 원본은 header_row를 [시작, 끝]으로 받는다
+ // (parser/preflight.span) — 한 행 고름만 보내면 여러 행 헤더를 그 한 행으로 바꿔 버린다.
+ const h=PEND.hdr;
+ if(h==null||PEND.data!=null||r<h[0])PEND={...PEND,hdr:[r,r],hdrEnd:false,data:null};
+ else if(!PEND.hdrEnd)PEND={...PEND,hdr:[h[0],r],hdrEnd:true};
+ else if(r<=h[1])PEND={...PEND,hdr:[h[0],r]};
  else PEND={...PEND,data:r};
  render();
 }
@@ -477,7 +482,7 @@ function openMenu(col,el){
 document.addEventListener('click',e=>{const m=$('menu');if(m&&!m.hidden&&!m.contains(e.target)&&!e.target.closest('th.click'))m.hidden=true});
 document.addEventListener('keydown',e=>{const m=$('menu');if(e.key==='Escape'&&m&&!m.hidden)m.hidden=true});
 function instructText(){
- const p=[];if(PEND.hdr!=null)p.push(`헤더는 ${PEND.hdr}행`);if(PEND.data!=null)p.push(`데이터는 ${PEND.data}행부터`);
+ const p=[], H=PEND.hdr;if(H)p.push(H[0]===H[1]?`헤더는 ${H[0]}행`:`헤더는 ${H[0]}~${H[1]}행`);if(PEND.data!=null)p.push(`데이터는 ${PEND.data}행부터`);
  for(const [f,c] of Object.entries(PEND.fields).sort((a,b)=>a[1].localeCompare(b[1])))p.push(`${f}${josa(f)} ${c}열`);
  for(const [c,r] of Object.entries(PEND.roles).sort())p.push(`${c}열은 ${r}`);
  return p.join('\n');
@@ -787,7 +792,7 @@ function sentenceReport(text){
 }
 function readPlain(x){
  const ok=/사실 ✔/.test(x.rest), v=x.val.replace(/^'|'$/g,'');
- const what=x.key==='header_row'?`헤더 ${v}행`:x.key==='data_start_row'?`데이터 시작 ${v}행`:x.key.startsWith('role.')?`${x.key.slice(5)}열 → 역할 ${ROLE[v]?.[0]||v}`:x.key.startsWith('columns.')?`필드 ${x.key.slice(8)} → ${v}열`:x.key;
+ const what=x.key==='header_row'?`헤더 ${v.replace(/^\[\s*(\d+)\s*,\s*(\d+)\s*\]$/,'$1~$2')}행`:x.key==='data_start_row'?`데이터 시작 ${v}행`:x.key.startsWith('role.')?`${x.key.slice(5)}열 → 역할 ${ROLE[v]?.[0]||v}`:x.key.startsWith('columns.')?`필드 ${x.key.slice(8)} → ${v}열`:x.key;
  if(!ok){const why=(/사실 ✗ ([^·→]+)/.exec(x.rest)||/— (.+?) → 적용 0/.exec(x.rest)||[])[1]||x.rest;const cand=/코드가 본 후보: header_row \[(\d+), (\d+)\]/.exec(x.rest);
   return `<li class="no">✗ ${esc(what)} — 받지 않았습니다: ${esc(why.trim())}${cand?` (시스템이 본 헤더: ${cand[1]===cand[2]?cand[1]:cand[1]+'~'+cand[2]}행)`:''}</li>`}
  let back='';
@@ -809,7 +814,7 @@ function regPane(){
    <li class="yes">✔ 열 판정 대장 — 연결 ${linked.length}열 · 미정 ${open.length}열 <span class="small">(registry/review/${esc(L.doc_type)}/columns.json)</span></li>
    ${S?`<li class="yes">✔ 스키마 — ${esc(S.schema_file)} · 층 ${esc(S.layer)} · 블록 ${esc(S.use_blocks.join(', '))}</li>`:''}
    <li class="${ap?'yes':'chk'}">${ap?`✔ 등록 확정 — 승인 ${esc(ap.by)} · adapters/${esc(L.doc_type)}.py · schemas/${esc(L.doc_type)}.json 활성`:'○ 등록 확정 — 아직'}</li></ul>`;
- const body=`<p class="hint">행 번호를 누르면 <b>헤더 끝</b>, 한 번 더 누르면 <b>데이터 시작</b>. 열 머리(A, B…)를 누르면 그 열에 연결할 <b>스키마 필드</b> 메뉴 — 오른쪽 아래 스키마 패널과 서로 강조됩니다.</p>
+ const body=`<p class="hint">행 번호를 차례로 누르면 <b>헤더 첫 행</b> → <b>헤더 끝 행</b>(같은 행을 한 번 더 누르면 한 행 헤더) → <b>데이터 첫 행</b>. 헤더가 여러 행이면 「헤더는 3~5행」으로 보낸다. 열 머리(A, B…)를 누르면 그 열에 연결할 <b>스키마 필드</b> 메뉴 — 오른쪽 아래 스키마 패널과 서로 강조됩니다.</p>
   ${ap?'':`<div class="small">보낼 지시 — 격자를 누르면 초안이 쓰이고, 고치거나 직접 더 써도 됩니다. <b>쓴 그대로</b> 시스템(지금은 mock)에 갑니다.</div>
    <textarea class="instr" id="instr" rows="${Math.max(3,DRAFT.text.split('\n').length+1)}" placeholder="예: D열은 attribute&#10;판정기준이 빈칸이면 규격을 참고해 줘">${esc(DRAFT.text)}</textarea>
    <div class="acts"><button class="go" id="send" type="button" ${txt?'':'disabled'}>이 지시로 다시 돌리기</button><button id="clear" type="button">지시 칸 · 고른 것 지우기</button></div>`}
@@ -926,7 +931,8 @@ function flowBox(){
   <ol class="cmds">${(ST.steps||[]).map((s,i)=>`<li class="${s.ask?'':'auto'}"><code>python run.py ${esc(s.cmd.join(' '))}</code> ${s.ask?'<b>사람</b>':'<span class="small">준비 · 기본 답 자동</span>'}</li>`).join('')}</ol>
   <p class="small">이 흐름의 판단 자리: ${esc((cur.sites||[]).join(' · '))}</p>
   <div class="acts"><button class="go" id="start" type="button">시작</button></div>
-  <p class="small">세계: ${esc((ST.setup||[]).map(([a,rc])=>a.join(' ')+' rc '+rc).join(' · '))}</p></div>
+  <p class="small">세계: ${esc((ST.setup||[]).map(([a,rc])=>a.join(' ')+' rc '+rc).join(' · '))}</p>
+  ${(ST.setup_out||[]).filter(o=>o.cmd.startsWith('bootstrap')||o.rc).map(o=>`<details class="prep"${o.rc?' open':''}><summary>${o.rc?'⚠ ':''}정보층 준비 <code>python run.py ${esc(o.cmd)}</code> rc ${esc(String(o.rc))}${o.rc?' — 시스템이 멈춘 까닭(원문)':' — 시스템 화면 줄'}</summary><pre class="raw">${esc(o.lines.join('\n'))}</pre></details>`).join('')}</div>
   ${Object.entries(by).map(([fn,fs])=>`<h2>${esc(fn)}</h2><ul class="queue flows">${fs.map(f=>`<li class="${f.id===ST.flow?'sel':''}"><span>${esc(f.label)}</span><button type="button" class="mini" data-flow="${esc(f.id)}">${f.id===ST.flow?'고름':'고르기'}</button></li>`).join('')}</ul>`).join('')}`;
 }
 function renderJudge(){

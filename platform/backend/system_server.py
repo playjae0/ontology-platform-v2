@@ -149,8 +149,17 @@ class World:
         return {"book": str(ROOT / own["book"]) if own.get("book") else (self.server_probe or {}).get("book"),
                 "tape": (self.server_probe or {}).get("tape")}
 
+    def _prep(self, a, res):
+        """준비 줄 하나 — `(argv, rc)`를 돌려주고, 그 화면 줄(시스템 문면 그대로 · 끝 60줄)은 `setup_out`에 둔다.
+        정보층 준비(bootstrap)가 멈추면 원본은 그 까닭과 다음 줄을 화면 줄로 말한다 — 작업대도 rc만이 아니라 그 줄을 보인다."""
+        rc, out = res
+        lines = out.splitlines() if isinstance(out, str) else [str(x) for x in (out or [])]
+        self.setup_out.append({"cmd": " ".join(a), "rc": rc, "lines": [ln for ln in lines if ln.strip()][-60:]})
+        return (a, rc)
+
     def fresh(self, flow=None):
         self.stop()
+        self.setup_out = []
         if flow:
             self.flow = flows.BY_ID[flow]
             self.probe = self._probe_of(self.flow)
@@ -160,15 +169,15 @@ class World:
         if self.probe is None:
             shutil.copytree(ROOT / "tests" / "fixtures", self.work / "fixtures", ignore=shutil.ignore_patterns("__pycache__"))
             self.env = mock_env(self.work)
-            self.setup = [(a, system(a, self.env)[0]) for a in (["init", "--fresh", "--all"], ["bootstrap"])]
+            self.setup = [self._prep(a, system(a, self.env)) for a in (["init", "--fresh", "--all"], ["bootstrap"])]
         else:
             self.env = probe_env(self.work, self.probe.get("book"), self.probe.get("tape"))
             # 실호출 루트는 레포 seed를 덮지 않는다(운영과 같다 — 사내는 사람이 층 자산을 놓는다) · 여기서는 mock 세계와 같은 레포 seed 층을 놓는다
             shutil.copytree(ROOT / "layers", self.home() / "layers", ignore=shutil.ignore_patterns("__pycache__"))
-            self.setup = [(a, system(a, self.env)[0]) for a in (["init", "--fresh", "--all", "--yes"], ["bootstrap"])]
+            self.setup = [self._prep(a, system(a, self.env)) for a in (["init", "--fresh", "--all", "--yes"], ["bootstrap"])]
             for dt, layer, doc in PREP_BUILTIN:
                 for a in (["register", "generate", dt, layer, doc], ["register", "confirm", dt, "--by", self.by]):
-                    self.setup.append((a, drive_auto(a, self.env, self.by)[0]))
+                    self.setup.append(self._prep(a, drive_auto(a, self.env, self.by)))
         self.setup += [(["준비", json.dumps(x, ensure_ascii=False)], self._pre(x)) for x in self.flow.get("pre", [])]
         self.needs, self.events, self.screen, self.answers, self.rejected = [], [], [], {}, {}
         self.rc, self.cmd = None, None
@@ -404,7 +413,7 @@ class World:
             ver = self.ver
         with self.lock:
             return {"ver": ver, "mode": "probe" if self.probe is not None else "mock", "notes": self.notes, "flow": self.flow["id"], "doc": self.doc(), "by": self.by, "cmd": self.cmd, "running": self.running(),
-                    "rc": self.rc, "at": self.at, "steps": self.steps, "setup": self.setup, "needs": self.needs,
+                    "rc": self.rc, "at": self.at, "steps": self.steps, "setup": self.setup, "setup_out": self.setup_out, "needs": self.needs,
                     "answers": {f"{k[0]}:{k[1]}": v for k, v in self.answers.items()},
                     "rejected": {f"{k[0]}:{k[1]}": v for k, v in self.rejected.items()},
                     "events": self.events, "screen": self.screen[-600:], "home": str(self.home())}
