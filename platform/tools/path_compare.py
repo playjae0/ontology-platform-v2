@@ -66,7 +66,8 @@ WAIT = 600
 def snap(home, work):
     """io_compare의 스냅샷(그래프 정규형 해시 · data · registry) + 작업 단(인입 기록 · 파싱 결과 · 내보낸 판정표)
     + 층별 그래프 노드 · 엣지 수(다를 때 사람이 읽을 숫자)."""
-    home, roots = Path(home), (str(work),)
+    import llm_live
+    home, roots = Path(home), (llm_live.root_forms(work),)   # 한 자리 = 그 경로의 모든 꼴(Windows 짧은 · 긴 이름)
     s = snapshot(home, roots)
     nm, counts = {}, {}
     for layer in sorted(p.name for p in (home / "data").iterdir() if p.is_dir()) if (home / "data").is_dir() else []:

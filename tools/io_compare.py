@@ -212,7 +212,8 @@ def _canon(x, nm, roots=()):
         return sorted((_canon(v, nm, roots) for v in x), key=lambda v: json.dumps(v, ensure_ascii=False, sort_keys=True))
     if isinstance(x, str):
         for i, r in enumerate(roots):
-            x = x.replace(r, f"<자리{i}>")
+            for f in (sorted(r, key=len, reverse=True) if isinstance(r, (list, tuple)) else (r,)):  # 한 자리의 여러 꼴(Windows 짧은 · 긴 이름 · 역슬래시 겹침)
+                x = x.replace(f, f"<자리{i}>")
         return STAMP.sub("<때>", ULID.sub(lambda m: nm.get(m.group(), "<id>"), x))
     return x
 

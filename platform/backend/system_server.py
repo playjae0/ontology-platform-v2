@@ -77,10 +77,22 @@ def live_env(work, config):
     return env
 
 
-def capture_missing():
-    """쪽 캡처 길(PyMuPDF)이 이 기계에 없는가 — 없으면 실호출 pptx · pdf 인입은 사전 점검이 파싱 전에 멈춘다(preflight)."""
+def capture_missing(doc=None):
+    """쪽 캡처 길이 이 기계에 없는가 — 없으면 실호출 pptx · pdf 인입은 사전 점검이 파싱 전에 멈춘다(preflight).
+    판정은 원본 `parser.render.capture_path` 그대로(PyMuPDF + PDF 문서 · 옆 PDF · LibreOffice 중 하나).
+    PyMuPDF는 있는데 LibreOffice가 없는 기계(흔한 Windows)도 PPTX는 캡처 길이 없다."""
     import importlib.util
-    return importlib.util.find_spec("pymupdf") is None and importlib.util.find_spec("fitz") is None
+    if importlib.util.find_spec("pymupdf") is None and importlib.util.find_spec("fitz") is None:
+        return True
+    if doc is None:
+        return False
+    try:
+        if str(ROOT) not in sys.path:
+            sys.path.insert(0, str(ROOT))
+        from parser import render
+        return not render.capture_path(doc)[0]
+    except Exception:  # noqa: BLE001 — 판정을 못 하면 원본 사전 점검에 맡긴다
+        return False
 
 
 def probe_env(work, book=None, tape=None):
@@ -227,10 +239,11 @@ class World:
         if self.probe is None:
             return out
         out = [c for c in out if c != "--allow-mock"]            # 실호출 경로 — mock 산출 허락은 필요 없다(11 판정표 「맞음」)
-        if out[:1] == ["ingest-file"] and "--no-capture" not in out and capture_missing() \
-                and any(c.lower().endswith((".pptx", ".ppt", ".pdf")) for c in out[1:]):
+        doc = next((c for c in out[1:] if c.lower().endswith((".pptx", ".ppt", ".pdf"))), None)
+        if out[:1] == ["ingest-file"] and "--no-capture" not in out and doc and capture_missing(doc):
             out.append("--no-capture")                           # 원본이 안내하는 대체 손잡이 — 화면 줄에 이유를 남긴다
-            note = "쪽 캡처 길(PyMuPDF)이 이 기계에 없다 — 원본 사전 점검이 파싱 전에 멈추므로 --no-capture를 붙였다"
+            note = ("쪽 캡처 길(PyMuPDF와 LibreOffice 또는 옆 PDF)이 이 기계에 없다 — 원본 사전 점검이 파싱 전에 멈추므로 "
+                    "--no-capture를 붙였다")
             if note not in self.notes:
                 self.notes.append(note)
         return out
