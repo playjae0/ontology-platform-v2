@@ -199,6 +199,35 @@ FLOWS += [
      "hint": "json 통로는 아직 확정을 받지 않는다(B255 — 뷰 대조를 통로로 받을지 사용자 결정 대기). 흐름 뷰를 보이고 거부 문면으로 멈춘다."},
 ]
 
+#: 지저분한 표 표본(흐름 지도 점검 — 헤더 구간 · platform/precards/make_messy.py) — 실호출 경로 · 가짜 생성 답. 등록 작업대(stage reg)로 띄워
+#: 생성 뒤 격자에서 헤더 범위 · 데이터 첫 행을 고르고(지시) → 확정 → 같은 문서 인입까지 간다(헤더가 뒤 단계 값에 미치는 영향).
+REGWB = {"func": "등록", "stage": "reg", "reg_type": "ipqc", "layer": "process", "then": ["instruct", "confirm", "ingest"]}
+
+
+def _messy(fid, doc, book, label, hint, sites):
+    return {"id": fid, **REGWB, "label": label, "doc": "{GEN}/" + doc, "pre": [{"copy": PC + "docs/" + doc, "to": doc}],
+            "probe": {"book": PC + "books/" + book}, "steps": _ask(_gen("ipqc", "process", "{GEN}/" + doc)), "hint": hint, "sites": sites}
+
+
+FLOWS += [
+    _messy("reg_h35", "IPQC01_h35d8.xlsx", "messy_h35_one.json",
+           "IPQC01_h35d8 — 헤더 3~5행 · 데이터 8행부터(생성 답이 이름 행 하나만 짚음 · 가짜 답)",
+           "3행 묶음(병합) · 4행 이름 · 5행 단위 · 6행 메모 · 7행 빈 행 · 8행부터 데이터. 가짜 생성 답은 헤더 4행 · 데이터 5행. 격자 행 번호를 "
+           "3 → 5 → 8 차례로 누르면 지시 「헤더는 3~5행 · 데이터는 8행부터」가 쓰인다.", ["register.view(격자 · 지시 글)"]),
+    _messy("reg_h35_group", "IPQC01_h35d8.xlsx", "messy_h35_group.json",
+           "IPQC01_h35d8 — 생성 답이 묶음 행(3행) 하나만 헤더로 짚음(G26 · 헤더 범위 · 가짜 답)",
+           "가짜 생성 답이 헤더를 3행(병합 묶음)으로 짚어 매핑한 열 이름이 서지 않는다 — 관문 G26 → 원본이 헤더 범위를 묻거나 후보를 제안한다.",
+           ["register.header_range"]),
+    _messy("reg_t5h", "IPQC01_title5h.xlsx", "messy_t5h_one.json",
+           "IPQC01_title5h — 제목 · 결재란 1~4행 · 5~6행 병합 2단 헤더(생성 답이 6행만 · 가짜 답)",
+           "K열 「적용모델」은 5~6행 세로 병합 — 6행만 헤더로 잡으면 K 이름이 빈다. 격자에서 5 → 6 → 7을 누르면 「헤더는 5~6행 · 데이터는 7행부터」.",
+           ["register.view(격자 · 지시 글)", "register.header_range"]),
+    _messy("reg_blankhead", "IPQC01_blankhead.xlsx", "messy_blankhead.json",
+           "IPQC01_blankhead — 머리 빈칸인데 값이 든 Q열(가짜 답 — 참조 어댑터 그대로)",
+           "Q열은 헤더 칸이 비어 있고 값만 있다. 원본은 머리 빈 열을 헤더 이름 목록에서 뺀다(parser/preflight.header_labels) — 남는 열로 묻는지 본다.",
+           ["register.view(격자 · 지시 글)"]),
+]
+
 BY_ID = {f["id"]: f for f in FLOWS}
 
 

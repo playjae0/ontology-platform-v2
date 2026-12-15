@@ -1,0 +1,66 @@
+{
+ "what": "머리 빈칸 Q열 — 생성(참조 어댑터 그대로) → 확정 → 인입 · 남는 열 물음이 서는지",
+ "flow": "reg_blankhead",
+ "probe": true,
+ "book": "platform/precards/books/messy_blankhead.json",
+ "stages": [
+  {
+   "name": "생성",
+   "screen": {
+    "start": true
+   },
+   "cli": [
+    {
+     "argv": [
+      "register",
+      "generate",
+      "ipqc",
+      "process",
+      "{GEN}/IPQC01_blankhead.xlsx",
+      "--allow-mock"
+     ]
+    }
+   ],
+   "expect_tags": [
+    "generate"
+   ],
+   "may_fail": true
+  },
+  {
+   "name": "확정",
+   "screen": {
+    "more": "confirm"
+   },
+   "cli": [
+    {
+     "argv": [
+      "register",
+      "confirm",
+      "ipqc",
+      "--allow-mock"
+     ]
+    }
+   ],
+   "may_fail": true
+  },
+  {
+   "name": "인입",
+   "screen": {
+    "more": "ingest"
+   },
+   "cli": [
+    {
+     "argv": [
+      "ingest-file",
+      "{GEN}/IPQC01_blankhead.xlsx",
+      "--doc-type",
+      "ipqc",
+      "--allow-mock",
+      "--step"
+     ]
+    }
+   ],
+   "may_fail": true
+  }
+ ]
+}

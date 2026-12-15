@@ -1,0 +1,86 @@
+{
+ "what": "제목 · 결재란 · 5~6행 2단 헤더 — 생성(6행만) → 격자 지시 「헤더는 5~6행 · 데이터는 7행부터」 → 확정 → 인입",
+ "flow": "reg_t5h",
+ "probe": true,
+ "book": "platform/precards/books/messy_t5h_one.json",
+ "stages": [
+  {
+   "name": "생성",
+   "screen": {
+    "start": true
+   },
+   "cli": [
+    {
+     "argv": [
+      "register",
+      "generate",
+      "ipqc",
+      "process",
+      "{GEN}/IPQC01_title5h.xlsx",
+      "--allow-mock"
+     ]
+    }
+   ],
+   "expect_tags": [
+    "generate"
+   ],
+   "may_fail": true
+  },
+  {
+   "name": "지시",
+   "screen": {
+    "more": "instruct",
+    "text": "헤더는 5~6행\n데이터는 7행부터"
+   },
+   "cli": [
+    {
+     "argv": [
+      "register",
+      "review",
+      "ipqc",
+      "--allow-mock",
+      "--instruct",
+      "헤더는 5~6행\n데이터는 7행부터"
+     ]
+    }
+   ],
+   "may_fail": true
+  },
+  {
+   "name": "확정",
+   "screen": {
+    "more": "confirm"
+   },
+   "cli": [
+    {
+     "argv": [
+      "register",
+      "confirm",
+      "ipqc",
+      "--allow-mock"
+     ]
+    }
+   ],
+   "may_fail": true
+  },
+  {
+   "name": "인입",
+   "screen": {
+    "more": "ingest"
+   },
+   "cli": [
+    {
+     "argv": [
+      "ingest-file",
+      "{GEN}/IPQC01_title5h.xlsx",
+      "--doc-type",
+      "ipqc",
+      "--allow-mock",
+      "--step"
+     ]
+    }
+   ],
+   "may_fail": true
+  }
+ ]
+}

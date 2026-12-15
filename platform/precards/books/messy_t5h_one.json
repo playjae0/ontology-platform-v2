@@ -1,0 +1,50 @@
+[
+ {
+  "tag": "generate",
+  "contains": "doc_type\\\": \\\"ipqc",
+  "$note": "가짜 답(녹화 뒤 진짜 답으로 재확인) — 제목 · 결재란 · 5~6행 2단 헤더 표본에 header_row 6(이름 행) — 세로 병합 열(K) 이름이 6행에서 비는 갈래",
+  "answer": {
+   "$py": "generate",
+   "args": {
+    "first": [
+     "platform/precards/answers/ipqc_t5h_one.py",
+     "platform/precards/answers/ipqc_t5h_one.json"
+    ],
+    "regen": [
+     "platform/precards/answers/ipqc_t5h_one.py",
+     "platform/precards/answers/ipqc_t5h_one.json"
+    ]
+   }
+  }
+ },
+ {
+  "tag": "generate",
+  "$note": "mock 갈래가 고르는 fixture(<이름>_rev<n> → <이름> · 내장 포함)를 실응답 꼴로 · pfmea_live는 어댑터가 읽지 않는 스키마 필드(effect_detail)를 뺀다 — 내장 자산이 현 관문 G4G를 못 넘기 때문(원본 안건)",
+  "answer": {
+   "$py": "generate_mock",
+   "args": {
+    "alias": {
+     "cp_live": "cp",
+     "pfmea_live": "pfmea"
+    },
+    "drop_unread": [
+     "pfmea_live"
+    ]
+   }
+  }
+ },
+ {
+  "tag": "judge",
+  "$note": "mock 고정 로직(core/matcher.py mock 갈래) — 2차 판정은 uncertain(=1차 그대로)",
+  "answer": {
+   "$py": "judge"
+  }
+ },
+ {
+  "tag": "extract",
+  "$note": "mock 문형 규칙을 그 호출의 재료로(호출 단위는 실호출 그대로 — 슬라이드 묶음)",
+  "answer": {
+   "$py": "extract"
+  }
+ }
+]
