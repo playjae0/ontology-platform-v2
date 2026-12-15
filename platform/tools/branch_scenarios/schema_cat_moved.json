@@ -1,0 +1,87 @@
+{
+ "what": "인입 뒤 Unit home을 공통·층 선언 모두 quality로 옮김 → 옛 그래프 노드가 있어 moved 멈춤 (BOOT-CAT-10 · SCH-03)",
+ "steps": [
+  {
+   "run": [
+    "bootstrap"
+   ],
+   "say": []
+  },
+  {
+   "run": [
+    "ingest-file",
+    "tests/fixtures/raw/CP01.xlsx",
+    "--allow-mock",
+    "--step"
+   ],
+   "say": [
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c"
+   ]
+  },
+  {
+   "edit": "layers/process/config.json",
+   "path": [
+    "categories"
+   ],
+   "remove": "Unit"
+  },
+  {
+   "edit": "layers/quality/config.json",
+   "path": [
+    "categories"
+   ],
+   "put": [
+    "Unit",
+    "공정을 수행하는 물리 장비의 기종"
+   ]
+  },
+  {
+   "edit": "layers/common.json",
+   "path": [
+    "categories",
+    "Unit",
+    "home"
+   ],
+   "set": "quality"
+  },
+  {
+   "run": [
+    "bootstrap"
+   ],
+   "say": []
+  },
+  {
+   "run": [
+    "ingest-file",
+    "tests/fixtures/raw/CP01.xlsx",
+    "--allow-mock",
+    "--step"
+   ],
+   "say": [
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c"
+   ]
+  }
+ ]
+}

@@ -87,7 +87,7 @@
   "test_how": "generate X --revise 만 쳐서 사용법 종료 확인",
   "scope": "범위 안",
   "defect": "",
-  "reached": "못 닿음"
+  "reached": "원본=v2 CLI 대조"
  },
  {
   "id": "REG-GEN-03",
@@ -1030,7 +1030,7 @@
   "test_how": "표본 2개 + --sheets → 종료",
   "scope": "범위 안",
   "defect": "",
-  "reached": "못 닿음"
+  "reached": "원본=v2 CLI 대조"
  },
  {
   "id": "REG-SHT-02",
@@ -1628,7 +1628,7 @@
   "test_how": "pptx+xlsx 섞임 --use-basic → 거부",
   "scope": "범위 안",
   "defect": "",
-  "reached": "못 닿음"
+  "reached": "원본=v2 CLI 대조"
  },
  {
   "id": "REG-FRM-08",

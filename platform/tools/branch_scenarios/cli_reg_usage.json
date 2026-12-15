@@ -1,0 +1,59 @@
+{
+ "what": "등록 생성 사용법 · 시트 지정 · --use-basic 갈래 (REG-GEN-02 · REG-SHT-01 · REG-FRM-07)",
+ "steps": [
+  {
+   "run": [
+    "bootstrap"
+   ],
+   "say": []
+  },
+  {
+   "run": [
+    "register",
+    "generate",
+    "--allow-mock"
+   ],
+   "say": []
+  },
+  {
+   "run": [
+    "register",
+    "generate",
+    "ipqc",
+    "--revise",
+    "--allow-mock"
+   ],
+   "say": []
+  },
+  {
+   "run": [
+    "register",
+    "generate",
+    "ipqc",
+    "quality",
+    "tests/fixtures/raw/IPQC01.xlsx",
+    "tests/fixtures/raw/CP01.xlsx",
+    "--sheets",
+    "*:read",
+    "--allow-mock"
+   ],
+   "say": []
+  },
+  {
+   "run": [
+    "register",
+    "generate",
+    "pp",
+    "process",
+    "tests/fixtures/raw/PPT_basic.pptx",
+    "--use-basic",
+    "--allow-mock"
+   ],
+   "say": [
+    "",
+    "",
+    ""
+   ]
+  }
+ ]
+}

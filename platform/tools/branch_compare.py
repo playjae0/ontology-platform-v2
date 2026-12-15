@@ -15,6 +15,7 @@
   `{"run": [argv…], "say": [답…]}` — `--io json --by 시험`으로 돌리며 need마다 다음 답(떨어지면 EOF)
   `{"edit": "layers/<층>/config.json", "path": ["categories"], "put": [이름, 정의문] | "remove" | "set" | "append" | "delete"}` — 상태 루트의 층 파일을 고친다
   `{"copy": "tests/fixtures/raw/X.xlsx", "to": "x.xlsx"}` — 표본을 `{GEN}` 자리로
+  `{"write": "layers/common.draft.json", "text": "{}"}` · `{"unlink": "layers/process/skeleton.json"}` — 상태 루트의 파일 하나를 쓰거나 치운다
 지도 줄 대조는 흐름 추적기(`flow_trace`)를 두 사본에 같이 걸고, 사본마다 제 코드로 지은 색인을 쓴다(줄 번호는 anchor로 다시 찾는다).
 원본에서 anchor를 못 찾는 줄(판단 통로가 바꾼 자리)은 대조에서 빼고 그 수를 적는다.
 종료 코드 0 = 모두 같음 · 1 = 다름.
@@ -126,6 +127,14 @@ def one(side, sc, work):
         if "edit" in st:
             _edit(home_, st)
             out.append({"step": f"고침 {st['edit']} {st['path']}"})
+            continue
+        if "write" in st or "unlink" in st:
+            p = home_ / (st.get("write") or st["unlink"])
+            if "write" in st:
+                p.write_text(st["text"], encoding="utf-8")
+            elif p.exists():
+                p.unlink()
+            out.append({"step": f"{'씀' if 'write' in st else '치움'} {st.get('write') or st['unlink']}"})
             continue
         if "copy" in st:
             shutil.copy(t / st["copy"], gen / st["to"])

@@ -177,7 +177,7 @@
   "test_how": "common.draft.json 놓고 bootstrap → 한 줄 · rc 불변",
   "scope": "범위 안",
   "defect": "",
-  "reached": "못 닿음"
+  "reached": "원본=v2 CLI 대조"
  },
  {
   "id": "BOOT-CAT-02",
@@ -477,7 +477,7 @@
   "test_how": "Process home을 quality로 바꾸고 quality 그래프에 Process 0 → 자동 교정 줄 · 노드 1 넣으면 rc1",
   "scope": "범위 안",
   "defect": "",
-  "reached": "못 닿음"
+  "reached": "원본=v2 CLI 대조"
  },
  {
   "id": "BOOT-CAT-08",
@@ -605,7 +605,7 @@
   "test_how": "인입 후 비골격 카테고리 home을 다른 층으로 고침 → rc1 · 문면에 옛 그래프 노드 수",
   "scope": "범위 안",
   "defect": "",
-  "reached": "못 닿음"
+  "reached": "원본=v2 CLI 대조"
  },
  {
   "id": "BOOT-CAT-11",
@@ -987,7 +987,7 @@
   "test_how": "process/skeleton.json 치우기 → rc1 · quality는 심김 · 문면에 「좌표 층」 줄",
   "scope": "범위 안",
   "defect": "",
-  "reached": "못 닿음"
+  "reached": "원본=v2 CLI 대조"
  },
  {
   "id": "BOOT-SEED-03",
