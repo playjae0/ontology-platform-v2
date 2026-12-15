@@ -1,0 +1,47 @@
+{
+ "what": "형태 판정이 안 서는 FONT01 — 사람이 산문 · 표 각각 (REG-FRM-03~05)",
+ "steps": [
+  {
+   "run": [
+    "bootstrap"
+   ],
+   "say": []
+  },
+  {
+   "run": [
+    "register",
+    "generate",
+    "bfont",
+    "process",
+    "tests/fixtures/raw/FONT01.xlsx",
+    "--allow-mock"
+   ],
+   "say": [
+    "prose",
+    "",
+    "",
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "run": [
+    "register",
+    "generate",
+    "bfont2",
+    "process",
+    "tests/fixtures/raw/FONT01.xlsx",
+    "--allow-mock"
+   ],
+   "say": [
+    "table",
+    "",
+    "",
+    "",
+    "",
+    ""
+   ]
+  }
+ ]
+}

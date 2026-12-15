@@ -1,0 +1,118 @@
+{
+ "what": "같은 내용 다른 이름 · 같은 이름 다른 경로 · --revise (ING-T-40 · 15)",
+ "steps": [
+  {
+   "run": [
+    "bootstrap"
+   ],
+   "say": []
+  },
+  {
+   "run": [
+    "ingest-file",
+    "tests/fixtures/raw/CP01.xlsx",
+    "--allow-mock"
+   ],
+   "say": [
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c"
+   ]
+  },
+  {
+   "copy": "tests/fixtures/raw/CP01.xlsx",
+   "to": "CP01b.xlsx"
+  },
+  {
+   "run": [
+    "ingest-file",
+    "{GEN}/CP01b.xlsx",
+    "--doc-type",
+    "cp",
+    "--allow-mock"
+   ],
+   "say": [
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c"
+   ]
+  },
+  {
+   "copy": "tests/fixtures/raw/CP01.xlsx",
+   "to": "CP01.xlsx"
+  },
+  {
+   "run": [
+    "ingest-file",
+    "{GEN}/CP01.xlsx",
+    "--doc-type",
+    "cp",
+    "--allow-mock"
+   ],
+   "say": [
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c"
+   ]
+  },
+  {
+   "run": [
+    "ingest-file",
+    "{GEN}/CP01.xlsx",
+    "--doc-type",
+    "cp",
+    "--allow-mock",
+    "--revise"
+   ],
+   "say": [
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c"
+   ]
+  }
+ ]
+}

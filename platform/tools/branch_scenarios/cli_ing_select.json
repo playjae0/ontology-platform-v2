@@ -1,0 +1,48 @@
+{
+ "what": "인입 선택 갈래 — 옛 형식(.doc) 거부 · --dry-run 선택만 · 지정 없는 스캔 (ING-T-03 · 20 · 07~10)",
+ "steps": [
+  {
+   "run": [
+    "bootstrap"
+   ],
+   "say": []
+  },
+  {
+   "copy": "tests/fixtures/raw/CP01.xlsx",
+   "to": "CP01.doc"
+  },
+  {
+   "run": [
+    "ingest-file",
+    "{GEN}/CP01.doc",
+    "--allow-mock"
+   ],
+   "say": []
+  },
+  {
+   "run": [
+    "ingest-file",
+    "tests/fixtures/raw/CP01.xlsx",
+    "--allow-mock",
+    "--dry-run"
+   ],
+   "say": []
+  },
+  {
+   "run": [
+    "ingest-file",
+    "tests/fixtures/raw/PPT_basic.pptx",
+    "--allow-mock"
+   ],
+   "say": []
+  },
+  {
+   "run": [
+    "ingest-file",
+    "tests/fixtures/raw/NL01.xlsx",
+    "--allow-mock"
+   ],
+   "say": []
+  }
+ ]
+}

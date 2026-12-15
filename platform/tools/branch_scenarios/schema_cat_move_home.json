@@ -1,0 +1,56 @@
+{
+ "what": "인입 뒤 Unit 선언을 process에서 quality로 옮기기 → home 변경 막기(moved)",
+ "steps": [
+  {
+   "run": [
+    "bootstrap"
+   ],
+   "say": []
+  },
+  {
+   "run": [
+    "ingest-file",
+    "tests/fixtures/raw/CP01.xlsx",
+    "--allow-mock",
+    "--step"
+   ],
+   "say": [
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c"
+   ]
+  },
+  {
+   "edit": "layers/process/config.json",
+   "path": [
+    "categories"
+   ],
+   "remove": "Unit"
+  },
+  {
+   "edit": "layers/quality/config.json",
+   "path": [
+    "categories"
+   ],
+   "put": [
+    "Unit",
+    "공정을 수행하는 물리 장비의 기종"
+   ]
+  },
+  {
+   "run": [
+    "bootstrap"
+   ],
+   "say": []
+  }
+ ]
+}

@@ -1,0 +1,96 @@
+{
+ "what": "--as 새 이름 · 확정 뒤 --revise 새 판 · --resume 이어하기 (REG-GEN-12 · 13 · 15~18)",
+ "steps": [
+  {
+   "run": [
+    "bootstrap"
+   ],
+   "say": []
+  },
+  {
+   "run": [
+    "register",
+    "generate",
+    "cp",
+    "process",
+    "tests/fixtures/raw/CP02_drift.xlsx",
+    "--allow-mock",
+    "--as",
+    "cp2"
+   ],
+   "say": [
+    "",
+    "",
+    "",
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "run": [
+    "register",
+    "generate",
+    "ipqc",
+    "quality",
+    "tests/fixtures/raw/IPQC01.xlsx",
+    "--allow-mock"
+   ],
+   "say": [
+    "",
+    "",
+    "",
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "run": [
+    "register",
+    "confirm",
+    "ipqc",
+    "--by",
+    "시험",
+    "--allow-mock"
+   ],
+   "say": []
+  },
+  {
+   "run": [
+    "register",
+    "generate",
+    "ipqc",
+    "quality",
+    "tests/fixtures/raw/IPQC01.xlsx",
+    "--allow-mock",
+    "--revise"
+   ],
+   "say": [
+    "",
+    "",
+    "",
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "run": [
+    "register",
+    "generate",
+    "ipqc",
+    "--resume",
+    "--allow-mock"
+   ],
+   "say": [
+    "",
+    "",
+    "",
+    "",
+    "",
+    ""
+   ]
+  }
+ ]
+}

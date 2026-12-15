@@ -1,0 +1,86 @@
+{
+ "what": "깨진 표 · 열이 어긋난 표 인입 (ING-T-24 · 25 · 39)",
+ "steps": [
+  {
+   "run": [
+    "bootstrap"
+   ],
+   "say": []
+  },
+  {
+   "run": [
+    "ingest-file",
+    "tests/fixtures/raw/CP03_bad.xlsx",
+    "--doc-type",
+    "cp",
+    "--allow-mock"
+   ],
+   "say": [
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c"
+   ]
+  },
+  {
+   "run": [
+    "ingest-file",
+    "tests/fixtures/raw/CP04_unlabeled.xlsx",
+    "--doc-type",
+    "cp",
+    "--allow-mock"
+   ],
+   "say": [
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c"
+   ]
+  },
+  {
+   "run": [
+    "ingest-file",
+    "tests/fixtures/raw/CP02_drift.xlsx",
+    "--doc-type",
+    "cp",
+    "--allow-mock"
+   ],
+   "say": [
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c"
+   ]
+  }
+ ]
+}

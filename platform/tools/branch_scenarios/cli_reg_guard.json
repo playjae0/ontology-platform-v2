@@ -1,0 +1,67 @@
+{
+ "what": "등록 생성 입구 검사 — 인자 없음 · 없는 표본 · 없는 층 · 이미 등록된 cp 다시 생성(세 길 안내) (REG-GEN-02 · 19 · 04/08)",
+ "steps": [
+  {
+   "run": [
+    "bootstrap"
+   ],
+   "say": []
+  },
+  {
+   "run": [
+    "register",
+    "generate"
+   ],
+   "say": []
+  },
+  {
+   "run": [
+    "register",
+    "generate",
+    "ipqc",
+    "process",
+    "{GEN}/없는파일.xlsx",
+    "--allow-mock"
+   ],
+   "say": []
+  },
+  {
+   "run": [
+    "register",
+    "generate",
+    "ipqc",
+    "nolayer",
+    "tests/fixtures/raw/IPQC01.xlsx",
+    "--allow-mock"
+   ],
+   "say": []
+  },
+  {
+   "run": [
+    "register",
+    "generate",
+    "cp",
+    "process",
+    "tests/fixtures/raw/CP01.xlsx",
+    "--allow-mock"
+   ],
+   "say": [
+    "n"
+   ]
+  },
+  {
+   "run": [
+    "register",
+    "generate",
+    "cp",
+    "process",
+    "tests/fixtures/raw/CP01.xlsx",
+    "--allow-mock",
+    "--variant",
+    "--as",
+    "x"
+   ],
+   "say": []
+  }
+ ]
+}
