@@ -58,6 +58,11 @@ def by_git(base):
 
 
 def main(argv):
+    for st in (sys.stdout, sys.stderr):  # Windows 콘솔(cp1252·cp949)에서도 한글·기호가 깨져 멈추지 않게
+        try:
+            st.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):
+            pass
     base = argv[argv.index("--base") + 1] if "--base" in argv else BASE
     changed = None if "--hash" in argv else by_git(base)
     how = "git"
