@@ -52,7 +52,10 @@ TAP = ROOT / "platform" / "backend" / "llm_tap.py"
 #: 게이트웨이 설정 키 — 하위 실행에서 뺀다(시스템 `core/llm/gateway.CONFIG_KEYS`와 같은 목록 · import 하지 않으려고 적어 둔다)
 CONFIG_KEYS = ("LLM_GATEWAY_URL", "LLM_API_KEY", "CHAT_MODEL", "EMBED_MODEL", "EMBED_BACKEND", "EMBED_GATEWAY_URL",
                "CANDIDATE_NARROW", "CHAT_TEMPERATURE", "PROGRESS_EVERY", "LLM_TIMEOUT", "LLM_RETRY", "LLM_CONTEXT_TOKENS",
-               "EMBED_BATCH", "EMBED_SAVE_EVERY", "IMAGE_MAX_EDGE", "IMAGE_QUALITY")
+               "LLM_CONCURRENCY", "EMBED_BATCH", "EMBED_SAVE_EVERY", "IMAGE_MAX_EDGE", "IMAGE_QUALITY",
+               "CHAT_MODEL_BY_POINT", "REASONING_EFFORT", "REASONING_EFFORT_BY_POINT")   # 원본 05b65d8(B247 동시 수 · B252 지점별 모델)
+#: 실호출 탐침의 LLM 동시 수 — 기본 1(요청 차례까지 화면=CLI 대조) · `PROBE_CONCURRENCY`로 바꾼다(병렬 대조 — path_compare --concurrency)
+PROBE_CONCURRENCY = "PROBE_CONCURRENCY"
 
 
 #: 실호출 탐침 — 가짜 게이트웨이 주소 · 모델(`platform/tools/llm_live.py`의 FAKE_URL · FAKE_MODEL · FAKE_EMBED와 같다)
@@ -111,7 +114,8 @@ def probe_env(work, book=None, tape=None):
                CHAT_MODEL="probe-chat", EMBED_MODEL="probe-embed", LLM_RETRY="0", LLM_TIMEOUT="5",
                PYTHONIOENCODING="utf-8", PYTHONUTF8="1", PYTHONDONTWRITEBYTECODE="1",
                ONTO_LIVE_OUT=str(work / "live" / "setup"), ONTO_LIVE_ROOTS=str(work),
-               ONTO_LIVE_ANSWER="replay" if tape else "book", ONTO_LIVE_BOOK=str(book or DEFAULT_BOOK))
+               ONTO_LIVE_ANSWER="replay" if tape else "book", ONTO_LIVE_BOOK=str(book or DEFAULT_BOOK),
+               LLM_CONCURRENCY=os.environ.get(PROBE_CONCURRENCY) or "1")
     if tape:
         env["ONTO_LIVE_TAPE"] = str(tape)
     env["PYTHONPATH"] = os.pathsep.join(filter(None, (str(LIVE_SITE), env.get("PYTHONPATH"))))
@@ -563,9 +567,11 @@ class World:
                     rc = msg.get("rc")
                 else:
                     self.events.append(msg)
-                    if msg.get("ev") == "통로 오류" and msg.get("need") in self.answers:
-                        # 시스템이 그 답을 거부했다 — 같은 need를 다시 묻고 있다(화면에 다시 연다)
-                        self.rejected[msg["need"]] = {"answer": self.answers.pop(msg["need"]), "why": msg.get("why")}
+                    key = (step, msg.get("need"))
+                    if msg.get("ev") == "통로 오류" and key in self.answers:
+                        # 시스템이 그 답을 거부했다 — 같은 need를 다시 묻고 있다(화면에 다시 연다). 답 · 거부 기록의 열쇠는 (단계, need) —
+                        # need만으로 찾으면 늘 빗나가 답이 남고 화면이 「처리 중」에 멈춘다(12-16 고침)
+                        self.rejected[key] = {"answer": self.answers.pop(key), "why": msg.get("why")}
         if auto is not None:
             self._send(msg, auto, "관문 자동" if msg.get("gate") else "자동")
         self._bump()

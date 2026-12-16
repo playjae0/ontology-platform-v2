@@ -1,6 +1,6 @@
 """원본 변경 대장 — 원본 ontology_system의 기준 커밋 이후 변경을 흐름 지도 줄에 대어 적는다(SYNC.md ②·③).
 
-v2는 원본의 어느 한 커밋(기준, 지금 e37fedc)을 사본으로 따른다. 원본이 그 뒤로 바뀌면 이 도구가
+v2는 원본의 어느 한 커밋(기준, 지금 05b65d8)을 사본으로 따른다. 원본이 그 뒤로 바뀌면 이 도구가
   ② 원본 커밋마다 — 바뀐 파일, 커밋 글의 B번호 · hub 번호, 영향받는 흐름 지도 줄(줄이 바뀜 / 같은 함수가 바뀜),
      v2가 얹은 파일과 겹치는지
   ③ v2가 얹은 변경 — v2 루트(시스템 사본)에서 기준 커밋과 다른 파일, 그 파일을 바꾼 v2 커밋
@@ -9,8 +9,8 @@ v2는 원본의 어느 한 커밋(기준, 지금 e37fedc)을 사본으로 따른
 흐름이 같은지 다른지는 정적으로 알 수 없다 — `--compare`를 주면 `branch_compare --base <대상 커밋>`을 돌려
 (v2 = 지금 사본, 원본 = 대상 커밋) 같은/다른 시나리오와 줄을 대장에 함께 적는다. 원본 레포는 읽기만 한다(git log · show · archive).
 
-    python3 platform/tools/sync_ledger.py                      # 기준 e37fedc → 원본 HEAD
-    python3 platform/tools/sync_ledger.py --to 96978e9 --compare
+    python3 platform/tools/sync_ledger.py                      # 기준 05b65d8 → 원본 HEAD
+    python3 platform/tools/sync_ledger.py --to <원본 커밋> --compare
     python3 platform/tools/sync_ledger.py --check              # 대장이 원본 HEAD까지 와 있는지(늦으면 rc 1)
 """
 from __future__ import annotations
@@ -31,7 +31,7 @@ sys.path.insert(0, str(HERE))
 import flow_map  # noqa: E402
 
 ORIG = Path(os.environ.get("ONTO_ORIGINAL_REPO", "/home/claude/playjae0/ontology_system"))
-BASE = "e37fedc"
+BASE = "05b65d8"
 OUT = PLAT / "docs" / "sync" / "ledger.json"
 SYNC_MD = PLAT / "docs" / "SYNC.md"
 MARK = ("<!-- ledger:start -->", "<!-- ledger:end -->")

@@ -11,7 +11,7 @@ from core import matcher, paths
 from core.graph import GraphStore
 from core.llm import gateway
 from core.state import catalog, fixtures, registry, store
-from cli import _screen
+from cli import _screen, need_material
 from cli.register import REVIEW, _load, _save_state, _state, gate, samples as samples_mod, variant as V, write_file
 from cli.register import draft as draft_mod
 from parser import normalizer, preflight as pf
@@ -245,7 +245,8 @@ def _confirm(m, remake):
                   f"   ▶ 다음 줄 — 그 파일의 '이번 헤더'를 고치고(고친 줄은 근거 '사람') · 헤더는 header_row · data_start_row와 '헤더 사람': true — "
                   f"같은 명령을 다시 친다 · 또는 --io json 통로로 답한다")
             return 1
-        a = _screen.answer("   고칠 줄 > ", "text", eof=None, need=_screen.need("register.variant", "컬럼 대응", doc_type=m["work"]))
+        a = _screen.answer("   고칠 줄 > ", "text", eof=None, need=_screen.need("register.variant", "컬럼 대응", doc_type=m["work"],
+                           **need_material.colmap(m, lambda r: _tag(r, matcher.threshold()), _says)))
         if a is not None and a == last:
             return print(f"   같은 답이 두 번이다 — 대응표 {paths.show(path(m['work']))}를 남기고 멈춘다") or 1
         last = a
@@ -266,7 +267,9 @@ def _confirm(m, remake):
 def _three(m, remake):
     """G4L 줄을 맞다고 했다 — 한 물음: ① 새 doc_type ② 스키마 판 ③ 그 컬럼을 안 읽음(그 필드 없이 다시)."""
     print("   이 양식은 기존 스키마로 담을 수 없다 — ① 새 doc_type ② 스키마 판 ③ 그 컬럼을 안 읽음")
-    a = _screen.answer("   고른다 [1/2/3] > ", "text", eof=None, need=_screen.need("register.variant", "담을 수 없음", doc_type=m["work"]))
+    a = _screen.answer("   고른다 [1/2/3] > ", "text", eof=None, need=_screen.need("register.variant", "담을 수 없음", doc_type=m["work"], **need_material.keys(
+        "이 양식은 기존 스키마로 담을 수 없다 — " + " · ".join(f'{r["기존 헤더"]} → {r["이번 헤더"]}' for r in m["rows"] if r.get("주의")),
+        (("1", "새 doc_type"), ("2", "스키마 판"), ("3", "그 컬럼을 안 읽음")))))
     if a == "3":
         _ = [r.update({"이번 헤더": None, "근거": None, "확신": None, "주의": None}) for r in m["rows"] if r.get("주의")]
         fix(m, "")
@@ -325,7 +328,9 @@ def _exception(m, st, samples, pkg, fails):
     code, label, detail = fails[0] if fails else ("", "판정 줄 없음", "")
     print(f"   가장 가까운 양식의 읽기 코드로 이 표를 읽지 못했다 — {code} {label}" + (f": {detail[:120]}" if detail else ""))
     go = _screen.interactive() and _screen.answer("   예외 길 — LLM이 이 표를 읽는 코드를 새로 쓴다(스키마 고정 · LLM 호출) [y/N] > ", "yes", eof=False,
-                                                 need=_screen.need("register.variant", "예외 길", doc_type=m["work"]))
+                                                 need=_screen.need("register.variant", "예외 길", doc_type=m["work"], **need_material.yn(
+                                                     "가장 가까운 양식의 읽기 코드로 이 표를 읽지 못했다", [f"[FAIL] {c} {l}" + (f" — {d[:160]}" if d else "") for c, l, d in fails],
+                                                     "예외 길 — LLM이 읽는 코드를 새로 씀", "아니오")))
     if not go:
         return print("   ▶ 다음 줄 — 같은 명령을 대화형으로 다시 치고 예외 길을 고른다 · 또는 새 doc_type(--as)") or 1
     st["revision"] = 1

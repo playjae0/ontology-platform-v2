@@ -109,3 +109,21 @@ def decisions(ds, retry=False):
                         {"verb": "fix", "say": "수정 {n}", "n": "int", "label": "수정(번호)"},
                         {"verb": "add", "say": "추가 {text}", "text": "text", "label": "추가(문장)"},
                         *([{"verb": "retry", "say": "n", "label": "요약 다시(1회)"}] if retry else [])]}
+
+
+def colmap(m, tag, says):
+    """변형 등록 컬럼 대응표(B250 · B251) — 이번 문서(시트 · 헤더 · 데이터 행 · 컬럼과 표본) · 헤더 후보 · 대응 줄(기존 컬럼 · 역할 · 이번 컬럼 ·
+    근거 · 확신 · 꼬리표 · 표본 · 까닭 · 주의) · 안 읽음 · 문서 정보 칸 · 글쇠(Enter = 확정 · 고칠 줄 · n) · need 키워드. 값은 화면 줄과 같은 대응표 그대로."""
+    rows = [{"i": i, "field": r.get("field"), "old": r["기존 헤더"], "role": says(r), "new": r["이번 헤더"], "by": r["근거"], "conf": r["확신"],
+             "tag": tag(r).strip(), "old_vals": list(r.get("기존 값") or [])[:3], "why": r.get("까닭"), "warn": r.get("주의"), "drop": r.get("버림"),
+             "definition": r.get("정의")} for i, r in enumerate(m["rows"], 1)]
+    return {"material": {"kind": "colmap", "work": m["work"], "old_type": m["기존"], "sheet": m["시트"], "header_row": m["header_row"],
+                         "data_start_row": m["data_start_row"], "header_check": bool(m["헤더 확인"]), "header_human": bool(m.get("헤더 사람")),
+                         "heads": [{"name": h, "vals": list(v or [])[:3]} for h, v in m["이번 헤더"].items()],
+                         "candidates": [list(c) if isinstance(c, (list, tuple)) else c for c in (m.get("후보") or [])],
+                         "candidate_rows": {str(k): v for k, v in (m.get("줄") or {}).items()},
+                         "rows": rows, "extra": [e["헤더"] for e in m["extra"]],
+                         "cells": [{"key": k, "old": c["기존"], "new": c["이번"]} for k, c in m["cells"].items()]},
+            "options": [{"verb": "enter", "say": "", "label": "이대로 확정"},
+                        {"verb": "fix", "say": "{text}", "text": "text", "label": "고칠 줄(3=공정명 · 5=없음 · 가=4 · 헤더=4 · 데이터=5)"},
+                        {"verb": "no", "say": "n", "label": "다른 종류의 문서"}]}

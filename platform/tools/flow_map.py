@@ -222,7 +222,7 @@ def _cell(x):
 
 
 def render(out):
-    L = ["# 원본 흐름 지도", "", "기준: 코드(v2 루트 = 원본 e37fedc 코드 트리) · 구조도/명세는 원본 96978e9. 양식은 README.md.", ""]
+    L = ["# 원본 흐름 지도", "", "기준: 코드(v2 루트 = 원본 05b65d8 사본 + cli/ S2) · 구조도/명세는 원본 05b65d8. 양식은 README.md.", ""]
     cur = None
     for r in rows():
         if r["_file"] != cur:

@@ -3,16 +3,17 @@
 | 항목 | 값 |
 |---|---|
 | 원본 레포 | playjae0/ontology_system |
-| 원본 커밋 | c30abd7 (Merge pull request #209) |
-| 이 레포의 사본 커밋 | 705739f — 원본 c30abd7과 트리 동일 |
-| 얹은 변경 | S1 판단 통로(원본 e37fedc, 원본 PR #210과 트리 동일) · S2 첫 자리(인입 골격 칸 처분의 재료·선택지·pick 답, `show grid`) |
+| 원본 커밋 | 05b65d8 (Merge pull request #216 — B252까지) |
+| 이 레포의 반영 커밋 | e691d81 — 원본 e37fedc..05b65d8 변경분을 얹음. core·parser·kit·run.py는 원본 05b65d8과 같다 |
+| 처음 사본 | 705739f — 원본 c30abd7과 트리 동일(S1은 원본 e37fedc로 들어감) |
+| 얹은 변경 | S2 판단 통로(`cli/` 묻는 자리의 재료·선택지·pick 답, `show grid`) · `platform/` |
 
 ## 사본 규칙
 
-1. `core/`, `parser/`는 사본 커밋(705739f)과 같아야 한다. 통로와 재료 내보내기는 `cli/` 층에서만 한다.
+1. `core/`, `parser/`는 원본 커밋(05b65d8)과 같아야 한다. 통로와 재료 내보내기는 `cli/` 층에서만 한다.
    검사: `python platform/tools/system_guard.py` (PR마다 GitHub Actions가 돌린다).
 2. 통로 변경(S1·S2 …)은 회차마다 커밋을 나눈다. 시스템이 완성되면 새 원본 커밋 위에 같은 변경을 다시 얹는다.
-3. 다시 얹은 뒤 `python tools/io_compare.py --base <새 사본 커밋>`으로 원본과 같은 결과인지 확인한다.
+3. 다시 얹은 뒤 `python tools/io_compare.py --base <원본 커밋>`으로 원본과 같은 결과인지 확인한다(원본 커밋을 로컬에 fetch해 둔다 — `git fetch <원본 경로> main:refs/remotes/orig/main`).
 
 ## 구조
 

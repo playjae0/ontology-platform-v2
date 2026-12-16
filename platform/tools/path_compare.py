@@ -46,6 +46,10 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "platform" / "backend"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from tools.io_compare import RS, _canon, _delta, _sha, snapshot  # noqa: E402 — 정규형 스냅샷은 io_compare와 한 규칙
+from tools import io_compare as _ioc  # noqa: E402
+# 실호출 경로의 인입 기록 「LLM 갈래」 줄에 걸린 시간 `secs`(원본 05b65d8 B247 — 갈래 · 지점별 사용량)가 실린다 — 실행마다 다른 시각 값이라
+# 정규형에서 뺀다(io_compare의 시각 키 TS에 더함 · 원본 파일은 고치지 않는다. mock 길에는 그 줄이 없어 io_compare에는 영향이 없다)
+_ioc.TS = tuple(dict.fromkeys(_ioc.TS + ("secs",)))
 import views  # noqa: E402 — 층 그래프 읽기(GraphStore.for_layer 한 입구)
 import layers_edit  # noqa: E402 — 정보층 패널 조작(층 config · 공통 config 고침)
 import system_server  # noqa: E402 — 세계 준비(fixture 사본 · init · bootstrap · pre)를 화면과 같은 코드로
@@ -366,6 +370,11 @@ def _req_text(r):
     return json.dumps({k: r.get(k) for k in ("messages", "schema", "temperature", "n_inputs", "sample")}, ensure_ascii=False, sort_keys=True)
 
 
+#: 병렬 대조(`--concurrency N`, N>1) — 동시 호출은 보내는 차례가 실행마다 갈리므로 모든 태그를 **차례 없이**(보낸 요청 · 건수 · 부른 자리 ·
+#: 산출물은 그대로) 대조한다. 기본(동시 수 1)은 차례까지 대조한다
+PARALLEL = {"on": False}
+
+
 def req_compare(a, b, work_a, work_b):
     """두 길의 요청 목록 → 태그별 `{화면, CLI, 같음, 첫 차이}` · 전체 같음. 같음 = 태그마다 녹화 키의 **차례까지** 같다."""
     import llm_live
@@ -378,11 +387,17 @@ def req_compare(a, b, work_a, work_b):
         # 같음 = 녹화 키(요청 정규형) + 부른 자리(원본 코드의 파일:줄 함수)가 차례까지 같다
         ka = [(r["key"], r.get("at")) for r in a if r.get("tag") == t and r.get("kind") in ("chat", "embed")]
         kb = [(r["key"], r.get("at")) for r in b if r.get("tag") == t and r.get("kind") in ("chat", "embed")]
-        same = ka == kb
+        # 임베딩은 **차례 없이** 대조한다 — 원본 05b65d8(B247 ⑤)부터 판정 좁히기 벡터를 저장 벡터로 만들며 만들 글을 노드 id(ULID —
+        # 실행마다 새로 난다) 차례로 보낸다(`core/query/vectors._split`의 sorted). 같은 길을 두 번 돌려도 차례가 갈린다(원본 동작).
+        # 보낸 글 · 건수 · 부른 자리는 그대로 같아야 한다
+        unordered = t == "embed" or PARALLEL["on"]
+        same = sorted(ka) == sorted(kb) if unordered else ka == kb
         first = None
         if not same:
             ra = [r for r in a if r.get("tag") == t and r.get("kind") in ("chat", "embed")]
             rb = [r for r in b if r.get("tag") == t and r.get("kind") in ("chat", "embed")]
+            if unordered:
+                ra, rb = sorted(ra, key=lambda r: r["key"]), sorted(rb, key=lambda r: r["key"])
             for i in range(max(len(ra), len(rb))):
                 if i >= len(ra) or i >= len(rb):
                     first = f"{i + 1}번째 요청이 {'화면' if i >= len(ra) else 'CLI'} 쪽에 없다"
@@ -506,9 +521,13 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description="화면 경로 ↔ CLI 경로 단계별 동치 검사")
     ap.add_argument("only", nargs="*")
     ap.add_argument("--keep", action="store_true")
+    ap.add_argument("--concurrency", type=int, default=1, help="실호출 탐침의 LLM 동시 수(원본 B247 LLM_CONCURRENCY) — 기본 1은 요청 차례까지 "
+                    "대조 · 2 이상이면 두 길 모두 그 동시 수로 돌리고 요청은 차례 없이 대조한다")
     ap.add_argument("--trace", metavar="DIR", help="흐름 추적기를 켠다 — 단계마다 지도 줄(조건 · 갈래) 닿음을 두 길에서 대조하고 DIR에 남긴다"
                     " (덮음: platform/tools/flow_map.py cover DIR)")
     a = ap.parse_args(argv)
+    os.environ["PROBE_CONCURRENCY"] = str(max(1, a.concurrency))   # 화면 서버(probe_env) · CLI 세계(llm_live.live_env)가 같은 값을 읽는다
+    PARALLEL["on"] = a.concurrency > 1
     if a.trace:
         trace_on(a.trace)
     for f in (sys.stdout, sys.stderr):

@@ -53,7 +53,7 @@
    ],
    "answers": [
     "",
-    "y",
+    "",
     "y"
    ],
    "expect_tags": [
@@ -62,7 +62,6 @@
    ],
    "expect_sites": [
     "register.variant",
-    "register.orphans",
     "register.coord_llm"
    ]
   },

@@ -207,17 +207,17 @@ FLOWS += [
      "pre": [MOCK_REGEN], "steps": _auto(_gen("ipqc", "process", RAW + "IPQC01.xlsx"), _confirm("ipqc"))
      + _ask(_gen("ipqc", "process", RAW + "IPQC02.xlsx")), "sites": ["register.variant"],
      "hint": "준비 단계가 IPQC01로 ipqc를 등록 · 확정해 둔다. 같은 헤더의 IPQC02를 같은 이름으로 생성하면 원본이 「그 새 판으로 고칠까」를 묻는다."},
-    {"id": "reg_variant_new", "func": "등록", "label": "IPQC01_extra — 헤더 하나 다른 새 양식 · 남는 열 · 좌표 미스(실호출 경로 · 가짜 답)",
+    {"id": "reg_variant_new", "func": "등록", "label": "IPQC01_extra — 헤더 하나 다른 새 양식 · 컬럼 대응표 · 좌표 미스(실호출 경로 · 가짜 답)",
      "doc": "{GEN}/IPQC01_extra.xlsx",
      "pre": [{"copy": PC + "docs/IPQC01_extra.xlsx", "to": "IPQC01_extra.xlsx"}],
      "probe": {"book": PC + "books/variant_orphans.json"},
      "steps": _auto(_gen("ipqc", "process", RAW + "IPQC01.xlsx"), _confirm("ipqc"))
      + _ask(_gen("ipqc", "process", "{GEN}/IPQC01_extra.xlsx"), _review("ipqc@IPQC01_extra")),
-     "hint": "① 「비고」 열이 더 있어 새 양식(변형) 이름을 묻는다 — 엔터(기본 이름 IPQC01_extra)로 가야 ③ 검수 명령이 맞는다 · ② 생성 답(가짜 — 레포 "
-             "참조 어댑터)이 「비고」를 읽지 않아 남는 열을 묻는다 · ③ 검수 리허설에서 골격에 없는 공정 이름(레이저 마킹)이 좌표 미스로 잡혀 LLM 보조를 "
-             "켤지 묻는다(mock은 묻지 않고 끈다).",
+     "hint": "① 「비고」 열이 더 있어 새 양식(변형) 이름을 묻는다 — 엔터(기본 이름 IPQC01_extra)로 가야 ③ 검수 명령이 맞는다 · ② 컬럼 대응표(원본 "
+             "B250): 기존 컬럼 ↔ 이번 컬럼 한 화면, 이번에만 있는 「비고」 · 「최근 불량 이력」은 표 안에서 안 읽음 — 엔터면 확정 · ③ 검수 리허설에서 골격에 "
+             "없는 공정 이름(레이저 마킹)이 좌표 미스로 잡혀 LLM 보조를 켤지 묻는다(mock은 묻지 않고 끈다).",
      "reg_type": "ipqc", "layer": "process", "then": ["confirm", "status", "ingest_auto", "ingest_dt"],
-     "sites": ["register.variant", "register.orphans", "register.coord_llm"]},
+     "sites": ["register.variant", "register.coord_llm"]},
     {"id": "reg_header", "func": "등록", "label": "IPQC01_2head — 헤더 2행, 헤더 끝 · 데이터 첫 행 고르기(실호출 경로 · 가짜 답)",
      "doc": "{GEN}/IPQC01_2head.xlsx", "pre": [{"copy": PC + "docs/IPQC01_2head.xlsx", "to": "IPQC01_2head.xlsx"}],
      "probe": {"book": PC + "books/header_range.json"},

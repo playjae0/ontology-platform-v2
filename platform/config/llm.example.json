@@ -6,5 +6,9 @@
   "EMBED_MODEL": "<임베딩 모델 이름>",
   "EMBED_BACKEND": "gateway",
   "LLM_TIMEOUT": 60,
-  "LLM_RETRY": 2
+  "LLM_RETRY": 2,
+  "LLM_CONCURRENCY": 4,
+  "CHAT_MODEL_BY_POINT": {},
+  "REASONING_EFFORT": "",
+  "REASONING_EFFORT_BY_POINT": {}
 }

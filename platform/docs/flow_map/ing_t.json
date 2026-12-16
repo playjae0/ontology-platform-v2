@@ -2846,7 +2846,7 @@
   "flow": "인입-표",
   "stage": "판정 후보 좁힘(임베딩/겹침)",
   "input": "--narrow · 설정 narrow · embed_model · mock",
-  "condition": "narrow_choice: 플래그/설정이 auto 아니면 그것 · auto면 mock → 겹침 · embed_model 있으면 임베딩 · 없으면 겹침. 후보 임베딩은 실행 중 메모리 _VEC에 한 번",
+  "condition": "narrow_choice: 플래그/설정이 auto 아니면 그것 · auto면 mock → 겹침 · embed_model 있으면 임베딩 · 없으면 겹침. 판정 벡터는 ④작업의 저장 벡터(종류 「판정」 — 같은 판이면 다음 실행부터 다시 만들지 않음, B247)",
   "site": null,
   "options": [
    "--narrow embed|overlap|auto"
@@ -2871,15 +2871,15 @@
    },
    {
     "file": "core/matcher.py",
-    "line": 188,
+    "line": 184,
     "func": "_vec",
-    "anchor": "if text not in _VEC:"
+    "anchor": "out = vectors.vectors(\"판정\", texts)"
    }
   ],
   "structure_doc": {
    "ref": "03_구축.md 154행 판정 근거",
-   "match": "일치",
-   "note": "matcher._VEC 실행 중 메모리 — v2와 일치(단 96978e9 코드와는 어긋남)"
+   "match": "어긋남",
+   "note": "문서는 실행 중 메모리 _VEC — 원본 05b65d8 B247에서 저장 벡터로 바뀜(문서가 뒤처짐)"
   },
   "spec": {
    "ref": "미확인",
