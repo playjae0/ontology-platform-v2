@@ -194,3 +194,30 @@ ul.opts{margin:4px 0 6px;padding-left:18px;font-size:13.5px}ul.opts li{margin:3p
 .sch .cats{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 8px}
 .lt.sf tr[data-field]{cursor:pointer}.lt.sf tr[data-field]:hover{background:var(--soft)}.lt.sf tr.hl{background:var(--mist)}.lt.sf tr.empty td:first-child b{color:var(--undec)}
 .lt.sf .col{font-weight:700;font-family:ui-monospace,monospace}.lt.sf .col.pend{outline:1.5px dashed var(--ink);border-radius:4px;padding:0 3px}
+/* 엑셀 산문 — 청크 띠 · 머리 · 무시 · 제목 · 추출 값 */
+.g tr.pChunk td:not(.rn){}
+.g tr.pSel td:not(.rn){box-shadow:inset 0 0 0 9999px light-dark(rgba(47,111,228,.07),rgba(47,111,228,.16))}
+.g tr.pHum td:not(.rn){outline:1px dashed var(--undec);outline-offset:-1px}
+.g tr.pHead td:not(.rn){background:light-dark(rgba(124,77,219,.10),rgba(124,77,219,.20));font-weight:700}
+.g tr.pIgn td:not(.rn){opacity:.45;text-decoration:line-through}
+.g tr.pTit td:not(.rn){border-top:2px solid var(--anchor)}
+.g tr.pPar td{box-shadow:inset 0 0 0 2px var(--undec)}
+.g tr.dragsel td{background:light-dark(rgba(217,72,72,.12),rgba(217,72,72,.22))}
+.g td.rn.click{user-select:none}
+.ppar{display:inline-block;font-size:10.5px;color:var(--sub);margin-left:6px;font-weight:400}
+.g td.pEnt{box-shadow:inset 0 -2px 0 var(--acc)}
+.srole{font-style:normal;font-size:10.5px;padding:0 6px;border-radius:999px;margin-left:5px;border:1px solid var(--line)}
+.srole.read{background:var(--mist);color:var(--acc);border-color:var(--acc)}
+.srole.ref{background:light-dark(#fff4e0,#3a2c10);color:#b06a00;border-color:#e0a040}
+.srole.skip{color:var(--sub);text-decoration:line-through}
+.srole.spread{background:var(--undec);color:#fff;border-color:var(--undec)}
+.sw.pb{background:#2f6fe4}.sw.ph{background:rgba(124,77,219,.35)}.sw.pi{background:var(--line)}.sw.pt{background:var(--anchor)}.sw.pe{background:var(--acc)}
+ul.toc{list-style:none;padding:0;margin:4px 0 8px;font-size:13px;max-height:280px;overflow:auto}ul.toc li{margin:3px 0}
+a.ck{font-size:12px;color:var(--acc)}a.ck.on{font-weight:700}
+.pills{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 8px}
+button.pill{cursor:pointer;font-size:12px;padding:2px 8px;min-height:24px}button.pill.on{background:var(--acc);color:var(--bg)}
+button.pill.vm{background:var(--v-match)}button.pill.vn{background:var(--v-new)}button.pill.vu{background:var(--v-unc)}button.pill.vh{background:var(--v-hold)}
+button.mini.on{background:var(--acc);color:var(--bg);border-color:var(--acc)}
+table.lt.sr tr.on{background:var(--mist)}
+ul.rels{font-size:12.5px;margin:2px 0 8px;padding-left:18px}
+.warn{color:var(--undec)}

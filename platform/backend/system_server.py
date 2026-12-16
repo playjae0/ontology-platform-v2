@@ -686,6 +686,8 @@ class World:
             return views.parsed_view(self.home(), self.doc_id(), self.grid())
         if what == "cells":
             return views.cells_view(self.home(), self.doc_id(), self.grid())
+        if what == "prose":
+            return views.prose_view(self.home(), self.doc_id(), self.grid())
         return {"none": True}
 
     def grid(self):
@@ -731,7 +733,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, self.world.state(since, wait=min(float(qs.get("wait", "0") or 0), 25.0)))
         if path == "/api/grid":
             return self._send(200, self.world.grid())
-        if path in ("/api/ledger", "/api/schema", "/api/parsed", "/api/cells"):
+        if path in ("/api/ledger", "/api/schema", "/api/parsed", "/api/cells", "/api/prose"):
             return self._send(200, self.world.views(path.rsplit("/", 1)[1]))
         if path == "/api/llm":
             return self._send(200, self.world.llm())

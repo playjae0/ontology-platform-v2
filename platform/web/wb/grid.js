@@ -36,7 +36,15 @@ WB.renderSheets=L=>{const G=WB.GRID, sh=WB.sheetNow();if(!sh){L.innerHTML='<div 
  L.innerHTML=`${WB.fileBar(M.legend?`<span class="legend">${M.legend}</span>`:'')}${tabs}${M.note?`<div class="hint" style="padding:6px 10px">${M.note}</div>`:''}<div class="gridwrap"><table class="g ${WB.kind()==='prose'?'prose':''}">${h}</table>${more}</div>`;
  L.querySelectorAll('[data-sheet]').forEach(t=>t.onclick=()=>{WB.UI.sheet=+t.dataset.sheet;WB.UI.lit=null;WB.render()});
  const T=L.querySelector('table.g');
- T.onclick=e=>{const th=e.target.closest('th[data-col]'), rn=e.target.closest('td[data-row]'), td=e.target.closest('td[data-a]');
+ // 행 번호 끌기 — 여러 행 고르기(H.rowRange가 있을 때)
+ let drag=null, dragged=false;
+ if(clickRow&&H.rowRange){
+  T.onmousedown=e=>{const rn=e.target.closest('td[data-row]');if(!rn||e.button)return;drag=+rn.dataset.row;dragged=false;e.preventDefault()};
+  T.onmouseover=e=>{if(drag==null)return;const rn=e.target.closest('td[data-row]');if(!rn)return;const a=Math.min(drag,+rn.dataset.row), b=Math.max(drag,+rn.dataset.row);
+   T.querySelectorAll('tr.dragsel').forEach(x=>x.classList.remove('dragsel'));if(a!==b)for(let r=a;r<=b;r++)T.querySelector(`td[data-row="${r}"]`)?.parentElement.classList.add('dragsel')};
+  T.onmouseup=e=>{if(drag==null)return;const rn=e.target.closest('td[data-row]'), a=drag;drag=null;
+   if(rn&&+rn.dataset.row!==a){dragged=true;H.rowRange(a,+rn.dataset.row,rn,e)}else T.querySelectorAll('tr.dragsel').forEach(x=>x.classList.remove('dragsel'))}}
+ T.onclick=e=>{if(dragged){dragged=false;e.stopPropagation();return}const th=e.target.closest('th[data-col]'), rn=e.target.closest('td[data-row]'), td=e.target.closest('td[data-a]');
   if(th&&clickCol)return H.col(th.dataset.col,th,e);if(rn&&clickRow)return H.row(+rn.dataset.row,rn,e);if(td&&clickCell)return H.cell(td.dataset.a,td,e)};
  if(WB.UI.lit){const el=T.querySelector(`[data-a="${WB.UI.lit}"]`)||T.querySelector(`td[data-row="${String(WB.UI.lit).replace(/\D/g,'')}"]`);if(el&&WB.UI.scroll){el.scrollIntoView({block:'center',inline:'nearest'});WB.UI.scroll=false}}};
 // 원문의 한 자리로 가기(셀 주소 'B7' · 시트 이름) — 노드 · 값 클릭에서 부른다
