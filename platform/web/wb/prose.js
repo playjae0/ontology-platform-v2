@@ -37,10 +37,23 @@ const replies=()=>{const sc=WB.ST?.screen||[], out=[], cur=structSheet();
   const m=/^ {3}(\S.*?) — (적용.*|바뀐 것 없음.*|버림: .*)$/.exec(l);if(m&&/R\d/.test(m[1]))out.unshift({cmd:m[1],res:m[2]});
   const h=/^ {3}힌트 (\d+) — (.*)$/.exec(l);if(h)out.unshift({cmd:`말 힌트 ${h[1]}개로 다시 판단`,res:'적용 · '+h[2]})}
  return out};
+// 원본 명령 글을 사람 말로(받음 줄 표시용 — 보내는 글은 그대로)
+const human=c=>{let m;c=String(c);
+ if(m=/^R(\d+)~R(\d+) (붙임|무시|나눔)$/.exec(c))return `${m[1]}~${m[2]}행 ${m[3]==='붙임'?'한 청크로 붙임':m[3]==='나눔'?'나눔':'무시'}`;
+ if(m=/^R(\d+) 머리$/.exec(c))return `${m[1]}행을 머리로`;
+ if(m=/^R(\d+) 제목 아님$/.exec(c))return `${m[1]}행은 제목 아님`;
+ if(m=/^R(\d+) 제목$/.exec(c))return `${m[1]}행을 제목으로`;
+ if(m=/^R(\d+) 부모 R(\d+)$/.exec(c))return `${m[1]}행을 ${m[2]}행 아래로`;
+ if(m=/^R(\d+) 역할 (\S+)$/.exec(c))return `${m[1]}행 역할 ${m[2]}`;
+ if(m=/^R(\d+) 대상 ?(.*)$/.exec(c))return `${m[1]}행 대상 ${m[2]||'없음'}`;
+ return c};
 // 이 물음 줄에서 경고 줄(약한 구조 · 처분 갈림)
 // 힌트가 번질 시트(물음 「같은 줄이 있는 시트 1개(사양(2))도 …」)
 const spreadOf=n=>{const l=blk(n).concat([n?.prompt||'']).find(x=>/같은 줄이 있는 시트/.test(x))||'';const m=/시트 (\d+)개\((.*)\)도/.exec(l);return m?{k:+m[1],names:m[2].split(/\s*[,·]\s*/)}:{k:0,names:[]}};
-const warns=n=>blk(n).filter(l=>/\[(약한 구조|처분 갈림)\]/.test(l)).map(l=>l.trim());
+const warns=n=>blk(n).filter(l=>/\[(약한 구조|처분 갈림)\]/.test(l)).map(l=>{l=l.trim();let m;
+ if(m=/^\[약한 구조\] 시트 '([^']+)' — (.*)$/.exec(l))return `시트 「${m[1]}」은 구조가 약합니다 — ${m[2]}`;
+ if(m=/^\[처분 갈림\] R(\d+) (「[^」]*」) — 시트 사이 처분 갈림\((.*)\)$/.exec(l))return `${m[1]}행 ${m[2].replace(/\s+」$/,'」')} — 같은 줄이 시트마다 다르게 처리됐습니다(${m[3]})`;
+ return l.replace(/^\[[^\]]+\]\s*/,'')});
 
 // ---------------------------------------------------------------- 원문 위 표시
 WB.sheetTag=(s)=>{if(!isP())return '';const n=need(), m=n?.site==='ingest.sheet_roles'?n.material:null;
@@ -57,13 +70,13 @@ WB.marks.push(sh=>{if(!isP())return {};fresh();const Vp=V();if(!Vp)return {};
   if(!u&&c.r1>1&&!rows[c.r1-1]){const t=String(Object.entries(sh.cells||{}).find(([A])=>WB.addr(A)?.r===c.r1-1)?.[1]||'').trim(), last=String(c.path||c.section||'').split('›').pop().trim();
    if(t&&last&&(t===last||last.endsWith(t)||t.endsWith(last)))rows[c.r1-1]={cls:'pTit',tag:'제목',title:`제목 「${t}」 — 청크 ${kOf(c)}의 경로`}}});
  if(u){if(u.head!=null)rows[u.head]={...(rows[u.head]||{}),cls:(rows[u.head]?.cls||'')+' pHead',tag:'머리',title:'시트 머리 — 청크 경로의 맨 위'};
-  for(const [a,b,by] of u.ignore)for(let r=a;r<=b;r++)rows[r]={...(rows[r]||{}),cls:(rows[r]?.cls||'').replace(/pChunk/,'')+' pIgn',tag:r===a?`무시${by==='사람'?'*':''}`:'',title:`무시 R${a}~R${b}${by==='사람'?' — 사람 고침':''}`};
+  for(const [a,b,by] of u.ignore)for(let r=a;r<=b;r++)rows[r]={...(rows[r]||{}),cls:(rows[r]?.cls||'').replace(/pChunk/,'')+' pIgn',tag:r===a?`무시${by==='사람'?'*':''}`:'',title:`무시 ${a}~${b}행${by==='사람'?' — 사람 고침':''}`};
   const ol=Vp.outline?.[sh.name]||{};
-  for(const h of u.headings){const o=ol[String(h.row)], par=h.parent!=null?` · 부모 R${h.parent}`:'';
+  for(const h of u.headings){const o=ol[String(h.row)], par=h.parent!=null?` · 부모 ${h.parent}행`:'';
    rows[h.row]={...(rows[h.row]||{}),cls:(rows[h.row]?.cls||'')+` pTit ${P.parent===h.row?'pPar':''}`,
     tag:`${h.role||'제목'}${h.by==='사람'?'*':''}${o?.target?' → '+o.target:''}`,title:`제목 「${h.text||''}」 — 역할 ${h.role||'없음'}${h.name?' · 이름 '+h.name:''}${par}${h.cut?' · 청크 경계':''}`};
    for(const [A] of Object.entries(sh.cells||{}).filter(([A])=>WB.addr(A)?.r===h.row).slice(0,1))
-    cells[A]={...(cells[A]||{}),style:`padding-left:${6+14*(h.depth||0)}px;font-weight:700`,html:h.parent!=null?`<span class="ppar">↳ R${h.parent}</span>`:''}}}
+    cells[A]={...(cells[A]||{}),style:`padding-left:${6+14*(h.depth||0)}px;font-weight:700`,html:h.parent!=null?`<span class="ppar">↳ ${h.parent}행</span>`:''}}}
  // 추출 값 · 판정 — 값이 적힌 원문 칸에
  let nv=0;const tally={};
  for(const c of cs){const put=(A,name,cls,title,nid)=>{const x=cells[A]||{};const names=new Set(x._n||[]);names.add(name);
@@ -77,7 +90,7 @@ WB.marks.push(sh=>{if(!isP())return {};fresh();const Vp=V();if(!Vp)return {};
  let note='';
  if(role==='ref')note='이 시트는 「참고」 — 통째 한 청크로 싣고 추출하지 않습니다.';
  else if(role==='skip')note='이 시트는 「건너뜀」 — 읽지 않습니다.';
- else if(on)note=P.parent?`R${P.parent}의 새 부모를 고르는 중 — 부모가 될 제목 행 번호를 누릅니다(다른 행을 누르면 취소).`:'행 번호를 누르면 그 행을 고치는 명령이 나옵니다(머리 · 제목 · 역할 · 부모 · 무시). 행 번호를 끌어 여러 행을 고르면 무시 · 붙임 · 나눔.';
+ else if(on)note=P.parent?`${P.parent}행의 새 부모를 고르는 중 — 부모가 될 제목 행 번호를 누릅니다(다른 행을 누르면 취소).`:'행 번호를 누르면 그 행에서 고칠 것이 나옵니다(머리 · 제목 · 역할 · 부모 · 무시). 행 번호를 끌어 여러 행을 고르면 무시 · 붙임 · 나눔.';
  else if(cs.length&&!u)note='이 시트의 청크는 규칙 나눔(번호 붙은 제목 줄)으로 섰습니다 — 구조 판단을 묻는 자리는 실호출 경로에서만 섭니다.';
  return {rows,cells,legend:leg.join(' '),note}});
 
@@ -85,10 +98,10 @@ WB.marks.push(sh=>{if(!isP())return {};fresh();const Vp=V();if(!Vp)return {};
 const menuAt=(el,html,bind)=>{const m=$('menu');if(!m||!el)return;const rc=el.getBoundingClientRect();m.innerHTML=html;
  m.style.left=Math.max(4,Math.min(rc.right+4,innerWidth-330))+'px';m.style.top=Math.max(4,Math.min(rc.top,innerHeight-380))+'px';m.hidden=false;
  m.querySelectorAll('button[data-cmd]').forEach(b=>b.onclick=e=>{e.stopPropagation();m.hidden=true;send(b.dataset.cmd)});if(bind)bind(m)};
-const cmdBtn=(cmd,what,why='')=>`<button type="button" data-cmd="${esc(cmd)}" title="${esc(why)}"><span><b>${esc(what)}</b> <small>${esc(cmd)}</small></span></button>`;
+const cmdBtn=(cmd,what,why='')=>`<button type="button" data-cmd="${esc(cmd)}" title="${esc(why)}"><span><b>${esc(what)}</b></span></button>`;
 function rowMenu(r,el){const sh=WB.sheetNow(), u=V().units[sh.name], h=u.headings.find(x=>x.row===r), txt=Object.entries(sh.cells||{}).find(([A])=>WB.addr(A)?.r===r)?.[1]||'';
  const ign=inIgn(u,r);
- menuAt(el,`<div class="sec"><b>R${r}</b> 「${esc(String(txt).slice(0,40))}」 — ${h?`제목 · ${esc(h.role||'역할 없음')}${h.parent!=null?' · 부모 R'+h.parent:''}`:u.head===r?'머리':ign?'무시':'본문'}</div>`+
+ menuAt(el,`<div class="sec"><b>${r}행</b> 「${esc(String(txt).slice(0,40))}」 — ${h?`제목 · ${esc(h.role||'역할 없음')}${h.parent!=null?' · 부모 '+h.parent+'행':''}`:u.head===r?'머리':ign?'무시':'본문'}</div>`+
   (u.head!==r?cmdBtn(`R${r} 머리`,'이 행을 시트 머리로','머리 아래 줄들이 이 행을 경로 맨 위로 갖습니다'):'')+
   (h?cmdBtn(`R${r} 제목 아님`,'제목에서 빼기','이 행은 본문 — 청크 경계가 아닙니다'):cmdBtn(`R${r} 제목`,'제목으로','이 행에서 청크가 나뉩니다'))+
   (h?`<div class="sec">역할</div>${['묶음','주제'].filter(x=>x!==h.role).map(x=>cmdBtn(`R${r} 역할 ${x}`,`역할 → ${x}`)).join('')}
@@ -103,7 +116,7 @@ WB.click.prose={
   if(P.parent){const c=P.parent;P.parent=null;if(r!==c&&u.headings.some(h=>h.row===r))return send(`R${c} 부모 R${r}`);WB.render();return}
   rowMenu(r,document.querySelector(`#left td[data-row="${r}"]`)||el)},
  rowRange(a,b,el){if(a===b)return;const x=Math.min(a,b), y=Math.max(a,b);
-  menuAt(document.querySelector(`#left td[data-row="${x}"]`)||el,`<div class="sec"><b>R${x}~R${y}</b> — ${y-x+1}행</div>`+
+  menuAt(document.querySelector(`#left td[data-row="${x}"]`)||el,`<div class="sec"><b>${x}~${y}행</b> — ${y-x+1}줄</div>`+
    cmdBtn(`R${x}~R${y} 무시`,'이 범위 무시','청크에서 뺍니다')+cmdBtn(`R${x}~R${y} 붙임`,'한 청크로 붙임','사이 제목을 넘어 한 덩어리로')+cmdBtn(`R${x}~R${y} 나눔`,'이 범위를 따로 나눔','범위 앞뒤로 청크를 끊습니다'))},
  cellOn:()=>isP()&&!!V()?.chunks?.length,
  cell(A){const sh=WB.sheetNow(), r=WB.addr(A)?.r, c=chunkAt(sh.name,r);if(!c)return;P.sel=c.n;
@@ -160,20 +173,20 @@ WB.site['ingest.sheet_roles']=n=>{const m=n.material||{}, ss=m.sheets||[];
 // 구조 확인 — 시트 하나
 WB.site['ingest.structure.sheet']=n=>{fresh();const name=structSheet(), Vp=V(), u=Vp?.units?.[name], cs=chunksOf(name), rp=replies(), w=warns(n);
  if(name&&WB.sheetNow()?.name!==name&&WB.GRID?.sheets&&P.auto!==WB.key(n)){P.auto=WB.key(n);const i=WB.GRID.sheets.findIndex(s=>s.name===name);if(i>=0){WB.UI.sheet=i;setTimeout(WB.render,0)}}
- const ign=(u?.ignore||[]).map(([a,b])=>a===b?`R${a}`:`R${a}~R${b}`).join(' · ');
+ const ign=(u?.ignore||[]).map(([a,b])=>a===b?`${a}행`:`${a}~${b}행`).join(' · ');
  const tree=[...(u?.headings||[])].sort((a,b)=>a.row-b.row);
  const depth=h=>{let k=0,p=h.parent;while(p!=null&&k<6){k++;p=tree.find(x=>x.row===p)?.parent}return k};
  const after=h=>cs.find(c=>c.r1>h.row&&!tree.some(t=>t.row>h.row&&t.row<c.r1)&&c.r1<=(tree.find(t=>t.row>h.row)?.row??1e9));
  const used=new Set();
  return {kicker:'구조',title:`시트 「${name||'?'}」 — 제목 · 청크를 원문 위에서 고칩니다`,
   html:`<div class="nums"><div><b>${u?.head!=null?'R'+u.head:'없음'}</b><span>머리</span></div><div><b>${tree.length}</b><span>제목</span></div><div><b>${cs.length}</b><span>청크</span></div><div><b>${esc(ign||'없음')}</b><span>무시</span></div></div>
-   ${rp.length?`<ul class="read">${rp.map(x=>`<li class="${/^적용/.test(x.res)?'yes':'no'}">${/^적용/.test(x.res)?'✔':'✗'} ${esc(x.cmd)} — ${esc(x.res)}</li>`).join('')}</ul>`:''}
+   ${rp.length?`<ul class="read">${rp.map(x=>`<li class="${/^적용/.test(x.res)?'yes':'no'}">${/^적용/.test(x.res)?'✔':'✗'} ${esc(human(x.cmd))} — ${esc(x.res.replace(/ · 기록 [^·]*/,''))}</li>`).join('')}</ul>`:''}
    <p class="small">목차 — 줄을 누르면 원문 그 행, 청크를 누르면 그 범위</p>
    <ul class="toc">${tree.map(h=>{const c=after(h);if(c)used.add(c.n);
     return `<li style="padding-left:${depth(h)*16}px"><a href="#" data-row="${h.row}">${h.row}행 ${esc(h.text||'')}</a> <small>${esc(h.role||'역할 없음')}${h.name&&!String(h.text||'').includes(h.name)?' · '+esc(h.name):''}${h.by==='사람'?' · 사람 고침':''}</small>${c?`<br><a href="#" class="ck" data-chunk="${c.n}" style="margin-left:${depth(h)*16+12}px">✂ 청크 ${kOf(c)} · ${rowsTxt(c)}</a>`:''}</li>`}).join('')}
     ${cs.filter(c=>!used.has(c.n)).map(c=>`<li><a href="#" class="ck" data-chunk="${c.n}">✂ 청크 ${kOf(c)} · ${rowsTxt(c)} — ${esc(c.path||'')}</a></li>`).join('')}</ul>
    ${w.length?`<p class="small warn">${w.map(esc).join('<br>')}</p>`:''}
-   <p class="small">행 번호를 누르거나 끌어 고치면 원본 명령(예 「R3 머리」 「R1~R2 무시」)이 바로 걸립니다. 말로 고치려면 아래에 적습니다 — 이 시트만 다시 판단합니다.</p>
+   <p class="small">행 번호를 누르거나 끌어서 고르면 그 자리에 바로 걸립니다. 말로 고치려면 아래에 적습니다 — 이 시트만 다시 판단합니다.</p>
    <textarea id="hint" class="instr" rows="2" placeholder="예: 개요 본문 1~2는 무시"></textarea>
    <div class="acts">${WB.btn('말로 다시 판단','id="hs"')}${WB.btn('이 시트 확정','data-go="c"','go')}${WB.has(n,'stop')?WB.btn('여기서 그만두기','data-go="q"'):''}</div>`,
   bind(r){r.querySelectorAll('a[data-row]').forEach(a=>a.onclick=e=>{e.preventDefault();WB.goRow(name,+a.dataset.row)});bindChunk(r);WB.bindGoStop(r);

@@ -24,10 +24,17 @@ const nodeOf=id=>V()?.nodes?.[id];
 const send=t=>WB.pick(need()?.site==='ingest.deck'?'fix':'text',{text:t});
 const site=()=>need()?.site||'';
 const boxChips=(bs,cls='')=>(bs||[]).map(b=>`<a href="#" class="bx ${cls} ${Q.ev.includes(b)?'on':''}" data-box="${esc(b)}">${esc(b)}</a>`).join(' ');
+// 답 줄을 사람 말로 — 기록 파일 이름과 내부 필드 이름은 「상세 보기」에만 남긴다
+const FW={title:'제목',continues:'이어짐',subject:'다루는 것',processes:'공정',overview:'개요'};
+const tidy=t=>{t=String(t).replace(/ · 기록 [^·]*/,'');
+ let m=/^슬라이드 (\d+) (\w+)/.exec(t);if(m)return `슬라이드 ${m[1]} ${FW[m[2]]||m[2]}을 고쳤습니다 — 다시 읽었습니다(LLM 0)`;
+ m=/^쪽 (\d+) 자세히 (\S+)/.exec(t);if(m)return `쪽 ${m[1]} — ${m[2]}를 자세히 보고 다시 해석했습니다(다른 쪽은 그대로)`;
+ m=/^쪽 (\d+) 다시 「(.*)」/.exec(t);if(m)return `쪽 ${m[1]} — 「${m[2]}」대로 다시 해석했습니다(다른 쪽은 그대로)`;
+ return t.replace(/ · 다시 파싱한다.*$/,'')};
 // 원본이 고침에 단 답 줄(「고침 — 슬라이드 2 title · 기록 …」 · 「덱 글에 없는 표기 — …」)
 const replies=()=>{const sc=WB.ST?.screen||[], out=[];
  for(let j=sc.length-1;j>=0&&out.length<3;j--){const l=String(sc[j]);if(/^■ |^\s*해석 끝|^\s*덱 끝/.test(l)&&out.length)break;
-  let m=/^ {3}고침 — (.*)$/.exec(l);if(m){out.unshift({ok:true,t:m[1]});continue}
+  let m=/^ {3}고침 — (.*)$/.exec(l);if(m){out.unshift({ok:true,t:tidy(m[1])});continue}
   m=/^ {3}(덱 글에 없는 표기 — .*)$/.exec(l);if(m)out.unshift({ok:false,t:m[1]})}
  return out};
 
@@ -38,10 +45,10 @@ WB.slideMarks.push(s=>{if(!isK())return {};fresh();const Vp=V()||{};
  for(const b of Q.ev)if(String(b).startsWith(`S${n}-`))shapes[b]={...(shapes[b]||{}),cls:'ev',title:'고른 해석 줄의 근거 상자'};
  // 청크 · 추출 값 · 판정
  for(const c of cs){for(const id of c.own)shapes[id]={...(shapes[id]||{}),cls:(shapes[id]?.cls||'')+' own',title:`따로 선 청크 ${c.loc}`};
-  const put=(id,name,cls,t,nid)=>{const x=shapes[id]||{};const ns=new Set(x._n||[]);ns.add(name);shapes[id]={...x,_n:[...ns],cls:`${x.cls||''} ${cls}`,title:t,badge:[...ns].slice(0,3).join(' · ')+(ns.size>3?` 외 ${ns.size-3}`:''),node:nid||x.node}};
+  const put=(id,name,cls,t,nid)=>{const x=shapes[id]||{};const ns=new Set(x._n||[]);ns.add(name);shapes[id]={...x,_n:[...ns],cls:`${x.cls||''} ${cls}`,title:t,badge:[...ns].slice(0,3).join(' · ')+(ns.size>3?` 외 ${ns.size-3}`:''),_ids:[...(x._ids||[]),...(nid?[nid]:[])]}};
   if(c.verdicts.length)for(const v of c.verdicts){for(const b of v.boxes.slice(0,1))put(b,v.surface,VCLS[v.verdict]||'',`「${v.surface}」 ${VWORD[v.verdict]||v.verdict}${v.canonical?' → '+short(v.canonical):''}`,v.node_id)}
   else for(const e of c.entities)for(const b of e.boxes.slice(0,1))put(b,e.surface,'xEnt',`추출 「${e.surface}」 ${e.category||''}`)}
- for(const x of Object.values(shapes)){if(x._n){if(Q.lit&&x.node===Q.lit)x.cls+=' hl';delete x._n;delete x.node}}
+ for(const x of Object.values(shapes)){if(x._n){if(Q.lit&&(x._ids||[]).includes(Q.lit))x.cls+=' hl';delete x._n;delete x._ids}}
  // 슬라이드 옆 — 덱 구조 한 줄 + 해석 머리
  let side='';
  if(d){const fx=new Set(d.fixed||[]);const f=k=>fx.has(k)?'<b class="fx">*</b>':'';
@@ -60,7 +67,7 @@ const shapeMenu=(slide,id,el)=>{const m=$('menu');if(!m||!el)return;const rc=el.
  const pg=pageOf(slide), lines=pg?cites(pg,id):[];
  m.innerHTML=`<div class="sec"><b>${esc(id)}</b> ${esc(sh.kind||'')} — ${esc(String(sh.text||'').slice(0,50))}</div>
   ${lines.length?`<div class="sec">이 상자를 근거로 든 해석 ${lines.length}줄</div>${lines.slice(0,6).map(l=>`<div class="mi">${esc(l.slice(0,90))}</div>`).join('')}`:'<div class="sec">이 상자를 근거로 든 해석 줄이 없습니다</div>'}
-  ${site()==='ingest.interpret'&&pg?`<button type="button" data-cmd="${esc(`${pg.page} 자세히 ${id}`)}"><span><b>이 상자를 자세히 보고 다시 해석</b> <small>${esc(`${pg.page} 자세히 ${id}`)}</small></span></button>`:''}`;
+  ${site()==='ingest.interpret'&&pg?`<button type="button" data-cmd="${esc(`${pg.page} 자세히 ${id}`)}"><span><b>이 상자를 자세히 보고 다시 해석</b></span></button>`:''}`;
  m.style.left=Math.max(4,Math.min(rc.right+4,innerWidth-340))+'px';m.style.top=Math.max(4,Math.min(rc.top,innerHeight-320))+'px';m.hidden=false;
  m.querySelectorAll('button[data-cmd]').forEach(b=>b.onclick=e=>{e.stopPropagation();m.hidden=true;send(b.dataset.cmd)})};
 WB.click.ppt={
@@ -86,7 +93,7 @@ WB.site['ingest.deck']=n=>{fresh();const m=n.material||{}, rows=m.rows||[], Vp=V
      <td><select data-f="이어짐"><option value="없음">아님</option>${rows.filter(x=>x['슬라이드']<r['슬라이드']).map(x=>`<option value="${x['슬라이드']}" ${r['이어짐']===x['슬라이드']?'selected':''}>${x['슬라이드']}쪽에서</option>`).join('')}</select></td>
      <td><input data-f="다루는 것" value="${esc(r['다루는것']||'')}" placeholder="${r['개체없음']?'개체 없음':'—'}" class="${fx.has('subject')?'fx':''}"></td>
      <td><input data-f="공정" value="${esc((r['공정']||[]).join(', '))}" placeholder="없음" class="${fx.has('processes')?'fx':''}"></td></tr>`}).join('')}</table>
-   <p class="small">칸을 고치고 Enter를 누르면 그 칸만 원본 명령(예 「2 공정 노칭」)으로 바로 걸립니다 — 다시 파싱해도 LLM은 부르지 않습니다. 공정은 슬라이드에 적힌 표기 그대로 씁니다. 칸을 누르면 왼쪽이 그 슬라이드로 갑니다.</p>
+   <p class="small">칸을 고치고 Enter를 누르면 그 칸만 바로 걸립니다 — 다시 파싱해도 LLM은 부르지 않습니다. 공정은 슬라이드에 적힌 표기 그대로 씁니다. 칸을 누르면 왼쪽이 그 슬라이드로 갑니다.</p>
    ${WB.goStop(n,'이 구조로 계속')}`,
   bind(r){WB.bindGoStop(r);
    const go=sl=>{Q.pg=sl;WB.UI.lit=null;WB.UI.scroll=true;WB.render()};
