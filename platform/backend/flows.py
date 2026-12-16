@@ -46,6 +46,11 @@ DECK = {"ppt": "B233S.pptx"}
 #: 레포 · core · 원본 사본은 건드리지 않는다(사본은 매 세계 tests/fixtures에서 새로 뜬다). 첫 초안은 그대로라 관문 FAIL → 자동 재생성 → PASS가 화면에 보인다.
 MOCK_REGEN = {"regen": "ipqc", "src": "kit/참조어댑터/ipqc", "upto": 30}
 
+#: mock 관문 FAIL 갈래 — 같은 첫 초안(LLM 3회차 스냅숏 · G13 · G14 FAIL)을 **재생성 답 없이** 다른 이름 `ipqcx`로 둔다(작업대 세계의 fixture 사본에만).
+#: 화면에서 「새 이름으로 등록 · ipqcx」를 고르면 관문 FAIL로 서고, 상태 보기(REG-STS-03) · 이어서 다시(REG-GEN-17 — 지난 판정을 지시로)가
+#: 원본 코드 그대로 지난다. 손으로 쓴 초안이 아니다(같은 스냅숏을 이름만 바꿈).
+MOCK_FAIL = {"fx": "ipqcx", "py": "tests/fixtures/fixtures/adapters/ipqc.py", "json": "tests/fixtures/fixtures/schemas/ipqc.json"}
+
 #: **실호출 경로에서만 서는 판단 자리**(PRECARD — 녹화 전 카드 미리 만들기) — 흐름이 `probe`를 지니면 서버가 mock이어도 그 흐름만
 #: 실호출 탐침 세계(`system_server.World._probe_of` — USE_MOCK=0 · 가짜 응답기 · 실전송 0)로 돈다. 답 책은 레포 상대 경로다.
 #: `platform/precards/books/`의 답은 **가짜 답**이다(원본이 받는 꼴 그대로 · 녹화 뒤 진짜 답으로 재확인) — 정답으로 읽지 않는다.
@@ -54,15 +59,19 @@ MOCK_REGEN = {"regen": "ipqc", "src": "kit/참조어댑터/ipqc", "upto": 30}
 EQUIV = "platform/tools/live_books/mock_equiv.json"
 PC = "platform/precards/"
 
+#: 등록 · 인입 뒤에 이어 칠 수 있는 원본 CLI 갈래(사람이 고르는 조작 — 흐름 지도 화면 「없음」 (a)) · 서버 `World.MORE`
+REG_MORE = ["status", "regen", "revise", "schema_only", "as", "use_basic", "resume"]
+ING_MORE = ["ingest_auto", "ingest_dt", "ingest_copy", "ingest_copy_revise"]
+
 FLOWS = [
     # ---------------------------------------------------------------- 작업대(03 시안 흐름 — ① 올리기 ② 등록 ③ 인입 ④ 결과)
     # 등록은 새 형식이어야 보인다 — mock에서 생성 초안(fixture)이 있는 표 형식은 ipqc뿐이라 IPQC01이다. CP01의 형식 cp는
     # bootstrap이 이미 등록해 두므로 CP01은 등록을 건너뛰고 인입으로 간다(지문 스캔 → cp).
     {"id": "wb_reg", "func": "작업대", "stage": "reg", "reg_type": "ipqc", "layer": "process",
      "label": "IPQC01 공정검사성적서 — 등록(새 형식 ipqc) → 확정 → 인입 → 결과, 한 문서로", "doc": RAW + "IPQC01.xlsx",
-     "pre": [MOCK_REGEN],
+     "pre": [MOCK_REGEN, MOCK_FAIL, {"copy": RAW + "IPQC01.xlsx", "to": "다른폴더/IPQC01.xlsx"}], "doc2": "{GEN}/다른폴더/IPQC01.xlsx",
      "steps": _ask(_gen("ipqc", "process", RAW + "IPQC01.xlsx")),
-     "then": ["instruct", "confirm", "ingest"],
+     "then": ["instruct", "confirm", "ingest", *REG_MORE, *ING_MORE],
      "hint": "① 시스템이 열 판정 · 어댑터 초안을 만들고 기계 관문을 돌린다 → ② 격자에서 헤더 · 데이터 행, 열 머리를 눌러 그 열에 "
              "연결할 스키마 필드를 고친다(지시 글 → register review --instruct) → ③ 등록 확정(register confirm) → ④ 같은 문서를 "
              "인입(ingest-file --doc-type ipqc --step) → ⑤ 셀을 눌러 노드 · 엣지. mock 재생성 답은 레포의 참조 어댑터다(아래 MOCK_REGEN).",
@@ -104,6 +113,7 @@ FLOWS = [
     {"id": "rfq", "func": "인입", "label": "RFQ01 — 산문 엑셀 인입 · 사람 후보", "doc": RAW + "RFQ01.xlsx",
      "steps": _auto(_gen("brfq", "process", RAW + "RFQ01.xlsx"), _review("brfq"), _confirm("brfq"))
      + _ask(_ing(RAW + "RFQ01.xlsx", "--step", dt="brfq")),
+     "then": ["ingest_auto", "ingest_dt"],                    # 형식 없이 인입하면 산문은 지문을 못 뜬다(ING-T-10 ①) → 사람이 형식을 고른다
      "sites": ["ingest.go.step", "ingest.human_gate", "ingest.go.write_result"]},
     {"id": "doc01", "func": "인입", "label": "DOC01 사양서(docx) — 산문 인입", "doc": RAW + "DOC01.docx",
      "steps": _auto(_gen("bdoc", "process", RAW + "DOC01.docx"), _review("bdoc"), _confirm("bdoc"))
@@ -170,6 +180,7 @@ FLOWS += [
      "hint": "① 「비고」 열이 더 있어 새 양식(변형) 이름을 묻는다 — 엔터(기본 이름 IPQC01_extra)로 가야 ③ 검수 명령이 맞는다 · ② 생성 답(가짜 — 레포 "
              "참조 어댑터)이 「비고」를 읽지 않아 남는 열을 묻는다 · ③ 검수 리허설에서 골격에 없는 공정 이름(레이저 마킹)이 좌표 미스로 잡혀 LLM 보조를 "
              "켤지 묻는다(mock은 묻지 않고 끈다).",
+     "reg_type": "ipqc", "layer": "process", "then": ["confirm", "status", "ingest_auto", "ingest_dt"],
      "sites": ["register.variant", "register.orphans", "register.coord_llm"]},
     {"id": "reg_header", "func": "등록", "label": "IPQC01_2head — 헤더 2행, 헤더 끝 · 데이터 첫 행 고르기(실호출 경로 · 가짜 답)",
      "doc": "{GEN}/IPQC01_2head.xlsx", "pre": [{"copy": PC + "docs/IPQC01_2head.xlsx", "to": "IPQC01_2head.xlsx"}],
@@ -193,10 +204,63 @@ FLOWS += [
 ]
 
 FLOWS += [
+    # ---------------------------------------------------------------- 준비(정보층 — 사람이 고치는 층 config · 공통 config)
+    {"id": "wb_boot", "func": "준비", "stage": "boot", "reg_type": "cp", "layer": "process",
+     "label": "정보층 — 카테고리 더하기 · 빼기 · home 고치고 미리 보기 · 적용(bootstrap)", "doc": RAW + "CP01.xlsx",
+     "steps": _ask(["bootstrap", "--dry-run"]), "then": ["boot_dry", "boot", "ingest"],
+     "hint": "원본에서 사람이 손으로 고치던 층 config(카테고리 · 정의문)와 공통 config(home)를 표에서 고친다. 미리 보기는 "
+             "bootstrap --dry-run(쓰기 0) · 적용은 bootstrap — 판정과 멈춤 줄은 원본이 낸다. 노드가 생긴 뒤의 home 변경을 보려면 "
+             "먼저 CP01을 인입한다.",
+     "sites": []},
     # ---------------------------------------------------------------- 준비(bootstrap 뒤 골격 확정)
     {"id": "prep_confirm", "func": "준비", "label": "process 골격 확정 — 파생 대표 흐름 뷰 대조", "doc": "",
      "steps": _ask(["skeleton-confirm", "process", "--by", "작업대"]), "sites": ["prep.skeleton_confirm"],
      "hint": "json 통로는 아직 확정을 받지 않는다(B255 — 뷰 대조를 통로로 받을지 사용자 결정 대기). 흐름 뷰를 보이고 거부 문면으로 멈춘다."},
+]
+
+#: 지저분한 표 표본(흐름 지도 점검 — 헤더 구간 · platform/precards/make_messy.py) — 실호출 경로 · 가짜 생성 답. 등록 작업대(stage reg)로 띄워
+#: 생성 뒤 격자에서 헤더 범위 · 데이터 첫 행을 고르고(지시) → 확정 → 같은 문서 인입까지 간다(헤더가 뒤 단계 값에 미치는 영향).
+REGWB = {"func": "등록", "stage": "reg", "reg_type": "ipqc", "layer": "process", "then": ["instruct", "confirm", "ingest", "status"]}
+
+
+def _messy(fid, doc, book, label, hint, sites):
+    return {"id": fid, **REGWB, "label": label, "doc": "{GEN}/" + doc, "pre": [{"copy": PC + "docs/" + doc, "to": doc}],
+            "probe": {"book": PC + "books/" + book}, "steps": _ask(_gen("ipqc", "process", "{GEN}/" + doc)), "hint": hint, "sites": sites}
+
+
+FLOWS += [
+    _messy("reg_h35", "IPQC01_h35d8.xlsx", "messy_h35_one.json",
+           "IPQC01_h35d8 — 헤더 3~5행 · 데이터 8행부터(생성 답이 이름 행 하나만 짚음 · 가짜 답)",
+           "3행 묶음(병합) · 4행 이름 · 5행 단위 · 6행 메모 · 7행 빈 행 · 8행부터 데이터. 가짜 생성 답은 헤더 4행 · 데이터 5행. 격자 행 번호를 "
+           "3 → 5 → 8 차례로 누르면 지시 「헤더는 3~5행 · 데이터는 8행부터」가 쓰인다.", ["register.view(격자 · 지시 글)"]),
+    _messy("reg_h35_group", "IPQC01_h35d8.xlsx", "messy_h35_group.json",
+           "IPQC01_h35d8 — 생성 답이 묶음 행(3행) 하나만 헤더로 짚음(G26 · 헤더 범위 · 가짜 답)",
+           "가짜 생성 답이 헤더를 3행(병합 묶음)으로 짚어 매핑한 열 이름이 서지 않는다 — 관문 G26 → 원본이 헤더 범위를 묻거나 후보를 제안한다.",
+           ["register.header_range"]),
+    _messy("reg_t5h", "IPQC01_title5h.xlsx", "messy_t5h_one.json",
+           "IPQC01_title5h — 제목 · 결재란 1~4행 · 5~6행 병합 2단 헤더(생성 답이 6행만 · 가짜 답)",
+           "K열 「적용모델」은 5~6행 세로 병합 — 6행만 헤더로 잡으면 K 이름이 빈다. 격자에서 5 → 6 → 7을 누르면 「헤더는 5~6행 · 데이터는 7행부터」.",
+           ["register.view(격자 · 지시 글)", "register.header_range"]),
+    _messy("reg_blankhead", "IPQC01_blankhead.xlsx", "messy_blankhead.json",
+           "IPQC01_blankhead — 머리 빈칸인데 값이 든 Q열(가짜 답 — 참조 어댑터 그대로)",
+           "Q열은 헤더 칸이 비어 있고 값만 있다. 원본은 머리 빈 열을 헤더 이름 목록에서 뺀다(parser/preflight.header_labels) — 남는 열로 묻는지 본다.",
+           ["register.view(격자 · 지시 글)"]),
+]
+
+#: **내 파일 흐름**(wb_any) — 사람이 올린 아무 문서(엑셀 · PPT · Word · PDF)로 등록 → 확정 → 인입. 형식(doc_type) · 층 · 시작 방법은
+#: 화면에서 고른다(서버 `World.set_custom`이 이 틀에 채워 흐름을 짓는다 — 명령은 원본 CLI 그대로).
+#: mock 세계에서는 생성 초안이 fixture에만 있다(원본 cli/register/draft.py D-10) — 새 이름의 LLM 생성은 실호출에서만 선다.
+#: mock에서 끝까지 가는 길: 기본 어댑터(--use-basic — 산문 · PPT처럼 분할이 자명한 문서) 또는 fixture가 있는 형식 이름(ipqc 등).
+ANY_START = {"gen": [], "gen_basic": ["--use-basic"], "gen_llm": ["--no-basic"], "ingest": None}
+FLOWS += [
+    {"id": "wb_any", "func": "작업대", "stage": "reg", "any": True, "reg_type": None, "layer": None, "doc": None,
+     "label": "내 파일 — 올리고 형식 · 층을 골라 등록 → 확정 → 인입",
+     "pre": [MOCK_REGEN], "steps": [],
+     "then": ["instruct", "confirm", "ingest", *REG_MORE, "ingest_auto", "ingest_dt"],
+     "hint": "① 파일을 올리고 형식(doc_type) · 층 · 시작 방법을 고른다 → ② 시스템이 열 판정 · 어댑터 초안 · 관문 → ③ 격자에서 헤더 · 데이터 행, "
+             "열 ↔ 필드를 고친다(register review --instruct) → ④ 등록 확정 → ⑤ 같은 파일 인입(--step). mock에서 새 이름의 LLM 생성은 "
+             "초안이 없어 멈춘다(원본 D-10) — 실호출을 켜거나 기본 어댑터를 고른다.",
+     "sites": ["register.view(격자 · 지시 글)", "ingest.go.step", "ingest.go.judge_preview", "ingest.go.write_result"]},
 ]
 
 BY_ID = {f["id"]: f for f in FLOWS}
@@ -205,5 +269,5 @@ BY_ID = {f["id"]: f for f in FLOWS}
 def public():
     """화면에 내는 목록 — 명령은 글로(사람이 무엇이 도는지 본다)."""
     return [{"id": f["id"], "func": f["func"], "label": f["label"], "doc": f["doc"], "hint": f.get("hint"), "sites": f.get("sites", []),
-             "stage": f.get("stage"), "reg_type": f.get("reg_type"), "layer": f.get("layer"), "then": f.get("then", []),
+             "stage": f.get("stage"), "any": f.get("any", False), "reg_type": f.get("reg_type"), "layer": f.get("layer"), "then": f.get("then", []),
              "steps": [{"cmd": " ".join(s["cmd"]), "ask": s["ask"]} for s in f["steps"]], "pre": f.get("pre", [])} for f in FLOWS]

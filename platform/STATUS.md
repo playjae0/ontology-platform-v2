@@ -5,11 +5,21 @@
 
 **새 판정 결과가 나오면 갱신할 칸**: §3의 미검증 줄과 §6.1의 11 §5-6(동시 진행 중인 「녹화 전 미검증 LLM 줄 구조 검토」 회차), §8의 녹화 결과.
 
+## 0. 원본 흐름 지도 점검 (12-15, 가지 claude/v2-flowmap-loop · 2바퀴)
+
+- **지도**: [`docs/flow_map/`](docs/flow_map/README.md) 296줄(헤더 14 · bootstrap·스키마 62 · 등록 96 · 인입 표 55 · 산문·PPT 69). 줄마다 원본 코드 근거(파일:줄), 조건, 판단 자리, 사람이 지정할 수 있는 것, 화면 판정, 시험, 닿음.
+- **시험이 닿은 줄 265/296**(1바퀴 250): 화면=CLI 대조 231(`path_compare --trace`, 35 시나리오) · 원본=v2 CLI 대조 34(`branch_compare`, 25 시나리오). 둘 다 「같음」(통로로 바뀐 줄 5개 제외).
+- **못 닿은 31줄**: 사유를 줄마다 [`flow_map/why_unreached.json`](docs/flow_map/why_unreached.json)과 지도 reached 칸에 적었다 — 비대화형 갈래 7 · 실호출 답 필요 7 · 예외 경계 5 · 표본 스키마에 없는 선언 조합 4 · 등록 상태 조합 4 · 코드 읽기로 확인(부정 사실 · 상수 · v2 서버 코드) 3 · 지점 재확인 1.
+- **2바퀴에 화면에 넣은 것**: 정보층 패널 · 이어 칠 조작 · **내 파일 흐름**(파일 올리기 → 형식 이름·층 고르기 → generate · 지시 · 확정 · 인입 끝까지, `ui_any_check` 통과) · **실호출 스위치**(`system_server.py --live <llm.json>`, 기본 꺼짐, 화면 위에 mock/탐침/실호출 늘 표시). 스위치는 이 환경에서 가짜 주소로만 확인했다(`live_switch_check`).
+- **mock 한계(원본 D-10)**: mock은 새 형식의 초안을 만들지 못한다(fixture에 있는 형식만). 사내 새 양식은 실호출 스위치가 있어야 끝까지 돈다. 허브 전달 목록 B17.
+- **원본 변경 관리**: [`docs/SYNC.md`](docs/SYNC.md) + `tools/sync_ledger.py`(기준 e37fedc → 원본 96978e9, 5 커밋 · 흐름 영향 대조 21 시나리오 같음). 허브 전달 목록 [`docs/sync/hub_list.md`](docs/sync/hub_list.md)(A 9 · B 17). 재반영은 하지 않았다(사용자 결정: 당시 기준 유지).
+- **화면 판정**: 같음 164(1바퀴 136 — 2바퀴 화면 조작으로 「없음」 28줄이 같음으로) · 같음 · 지정 일부 없음 79 · 없음 37 · 해당 없음(비대화형) 9 · 미확인 7 · **다름 0**. 원본 결함 · 구조도/명세와 어긋남은 지도 줄의 defect · structure_doc · spec 칸과 Drive 보고 18에 모았다(원본 수정 없음).
+
 ## 1. 한 줄 요약
 
 - **코드가 실제로 도는 범위**: 원본 CLI의 `bootstrap` · `register`(generate · review `--instruct` · confirm · lenses) · `ingest-file --step` · `skeleton-confirm`을 화면 서버가 자식 프로세스로 부른다. `ingest`는 `ingest-file`로 덮인다.
 - **LLM 없이 도는가**: 화면은 기본이 mock(`USE_MOCK=1`, 서버가 강제)이라 LLM 없이 끝까지 돈다. mock 답은 「미리 넣은 정답」 · 「고정 로직」이며, 이것이 실호출과 같은지는 §3 판정으로만 말할 수 있다.
-- **실LLM으로 화면 실행**: 아직 안 된다. `--probe`는 실호출 **경로**를 타지만 응답은 가짜 응답기(전송 0)다. 실답은 녹화(§8) 뒤 재생으로 붙인다.
+- **실LLM으로 화면 실행**: 스위치는 생겼으나(`--live <llm.json>`, 기본 꺼짐) 실제 호출은 아직 0이다. `--probe`는 실호출 **경로**를 타지만 응답은 가짜 응답기(전송 0)다. 사내 PC에서 켜는 법은 `docs/20` §6.5.
 
 ## 2. 회차와 병합 이력
 
@@ -211,11 +221,12 @@ v2에서 고치지 않는다(루트 core · parser 수정 금지). 원본 `playj
 ```
 python platform/backend/system_server.py --open          # mock 화면(기본 흐름 wb_reg), http://127.0.0.1:8765
 python platform/backend/system_server.py --probe         # 원본 실호출 경로 · 가짜 응답기(전송 0)
-python platform/tools/system_guard.py                    # 사본 지킴
+python platform/tools/precheck.py                        # 사전 점검(설치 직후 · 결과 txt 하나)
+python platform/tools/system_guard.py                    # 사본 지킴(git 없으면 해시 대조)
 python platform/tools/llm_points.py --check              # 지점 수 대조
 python platform/tools/path_compare.py                    # 화면 = CLI
 python platform/tools/llm_live.py replaycheck            # 테이프 재생
-python tools/io_compare.py --base 705739f                # v2 = 원본
+python tools/io_compare.py --base 705739f                # v2 = 원본(git 필요)
 ```
 
-필요한 것: Python 3.10 이상, `openpyxl`(path_compare는 `python-pptx`도). 설치 순서는 README.
+필요한 것: Python 3.10~3.14(3.11 권장), `platform/requirements-lock.txt`. 설치 · 인터넷 없는 설치 · API 설정 · 녹화 순서는 [`docs/20_반입_실행_안내.md`](docs/20_반입_실행_안내.md).

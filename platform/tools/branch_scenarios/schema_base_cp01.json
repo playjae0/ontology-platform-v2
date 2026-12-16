@@ -1,0 +1,33 @@
+{
+ "what": "기준 — 층 선언 그대로 bootstrap → CP01 인입 (다른 시나리오와 견줄 바닥)",
+ "steps": [
+  {
+   "run": [
+    "bootstrap"
+   ],
+   "say": []
+  },
+  {
+   "run": [
+    "ingest-file",
+    "tests/fixtures/raw/CP01.xlsx",
+    "--allow-mock",
+    "--step"
+   ],
+   "say": [
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c"
+   ]
+  }
+ ]
+}

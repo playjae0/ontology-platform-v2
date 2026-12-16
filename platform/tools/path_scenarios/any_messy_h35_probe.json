@@ -1,0 +1,92 @@
+{
+ "what": "내 파일 흐름(실호출 경로 · 탐침) — 같은 표를 올려 생성(가짜 응답기 답: 헤더 4 · 데이터 5로 잘못 짚음) → 격자 지시 → 확정 → 인입, 보내기 직전 요청까지 화면=CLI",
+ "flow": "wb_any",
+ "custom": {
+  "file": "platform/precards/docs/IPQC01_h35d8.xlsx",
+  "reg_type": "ipqc",
+  "layer": "process",
+  "start": "gen"
+ },
+ "probe": true,
+ "book": "platform/precards/books/messy_h35_one.json",
+ "stages": [
+  {
+   "name": "생성",
+   "screen": {
+    "start": true
+   },
+   "cli": [
+    {
+     "argv": [
+      "register",
+      "generate",
+      "ipqc",
+      "process",
+      "{GEN}/IPQC01_h35d8.xlsx",
+      "--allow-mock"
+     ]
+    }
+   ],
+   "expect_tags": [
+    "generate"
+   ],
+   "may_fail": true
+  },
+  {
+   "name": "지시",
+   "screen": {
+    "more": "instruct",
+    "text": "헤더는 3~5행\n데이터는 8행부터"
+   },
+   "cli": [
+    {
+     "argv": [
+      "register",
+      "review",
+      "ipqc",
+      "--allow-mock",
+      "--instruct",
+      "헤더는 3~5행\n데이터는 8행부터"
+     ]
+    }
+   ],
+   "may_fail": true
+  },
+  {
+   "name": "확정",
+   "screen": {
+    "more": "confirm"
+   },
+   "cli": [
+    {
+     "argv": [
+      "register",
+      "confirm",
+      "ipqc",
+      "--allow-mock"
+     ]
+    }
+   ],
+   "may_fail": true
+  },
+  {
+   "name": "인입",
+   "screen": {
+    "more": "ingest"
+   },
+   "cli": [
+    {
+     "argv": [
+      "ingest-file",
+      "{GEN}/IPQC01_h35d8.xlsx",
+      "--doc-type",
+      "ipqc",
+      "--allow-mock",
+      "--step"
+     ]
+    }
+   ],
+   "may_fail": true
+  }
+ ]
+}

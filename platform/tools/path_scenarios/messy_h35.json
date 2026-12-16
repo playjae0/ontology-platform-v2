@@ -1,0 +1,85 @@
+{
+ "what": "헤더 3~5행 · 데이터 8행(사용자 질문) — 생성(헤더 4 · 데이터 5로 잘못 짚음) → 격자 지시 「헤더는 3~5행 · 데이터는 8행부터」 → 확정 → 인입",
+ "flow": "reg_h35",
+ "probe": true,
+ "book": "platform/precards/books/messy_h35_one.json",
+ "stages": [
+  {
+   "name": "생성",
+   "screen": {
+    "start": true
+   },
+   "cli": [
+    {
+     "argv": [
+      "register",
+      "generate",
+      "ipqc",
+      "process",
+      "{GEN}/IPQC01_h35d8.xlsx",
+      "--allow-mock"
+     ]
+    }
+   ],
+   "expect_tags": [
+    "generate"
+   ]
+  },
+  {
+   "name": "지시",
+   "screen": {
+    "more": "instruct",
+    "text": "헤더는 3~5행\n데이터는 8행부터"
+   },
+   "cli": [
+    {
+     "argv": [
+      "register",
+      "review",
+      "ipqc",
+      "--allow-mock",
+      "--instruct",
+      "헤더는 3~5행\n데이터는 8행부터"
+     ]
+    }
+   ],
+   "may_fail": true
+  },
+  {
+   "name": "확정",
+   "screen": {
+    "more": "confirm"
+   },
+   "cli": [
+    {
+     "argv": [
+      "register",
+      "confirm",
+      "ipqc",
+      "--allow-mock"
+     ]
+    }
+   ],
+   "may_fail": true
+  },
+  {
+   "name": "인입",
+   "screen": {
+    "more": "ingest"
+   },
+   "cli": [
+    {
+     "argv": [
+      "ingest-file",
+      "{GEN}/IPQC01_h35d8.xlsx",
+      "--doc-type",
+      "ipqc",
+      "--allow-mock",
+      "--step"
+     ]
+    }
+   ],
+   "may_fail": true
+  }
+ ]
+}

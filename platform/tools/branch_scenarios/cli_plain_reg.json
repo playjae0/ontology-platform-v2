@@ -1,0 +1,98 @@
+{
+ "what": "비대화형(배치 · CI) 등록 — 이미 있는 cp 다시 생성 판단(REG-GEN-09) · 산문 엑셀 새 형식(REG-FRM-09) · --hint만(REG-IV-05) · 기본 어댑터 뒤 --instruct 거부(REG-REV-02) · 승인자 없이 확정(REG-CNF-04) · 관문 미통과 상태로 보기(REG-REV-05)",
+ "steps": [
+  {
+   "run": [
+    "bootstrap"
+   ],
+   "say": []
+  },
+  {
+   "run": [
+    "register",
+    "generate",
+    "cp",
+    "process",
+    "tests/fixtures/raw/CP01.xlsx",
+    "--allow-mock"
+   ],
+   "plain": true
+  },
+  {
+   "run": [
+    "register",
+    "generate",
+    "rfq",
+    "quality",
+    "tests/fixtures/raw/RFQ01.xlsx",
+    "--allow-mock"
+   ],
+   "plain": true
+  },
+  {
+   "run": [
+    "register",
+    "generate",
+    "ipqc",
+    "process",
+    "tests/fixtures/raw/IPQC01.xlsx",
+    "--allow-mock",
+    "--hint",
+    "검사 항목 열이 공정이다"
+   ],
+   "plain": true
+  },
+  {
+   "run": [
+    "register",
+    "generate",
+    "rfq2",
+    "quality",
+    "tests/fixtures/raw/RFQ01.xlsx",
+    "--allow-mock",
+    "--use-basic"
+   ],
+   "say": [
+    ""
+   ]
+  },
+  {
+   "run": [
+    "register",
+    "review",
+    "rfq2",
+    "--allow-mock",
+    "--instruct",
+    "헤더는 1행"
+   ],
+   "say": []
+  },
+  {
+   "run": [
+    "register",
+    "confirm",
+    "rfq2",
+    "--allow-mock"
+   ],
+   "plain": true
+  },
+  {
+   "run": [
+    "register",
+    "review",
+    "rfq",
+    "--allow-mock"
+   ],
+   "plain": true
+  },
+  {
+   "run": [
+    "register",
+    "review",
+    "ipqc",
+    "--allow-mock"
+   ],
+   "plain": true
+  }
+ ]
+}

@@ -1,0 +1,95 @@
+{
+ "what": "엑셀 산문 인입 옵션 — --sheets 지정 · --coord · --extract-only (ING-P-09 · 17 · 18 · 49)",
+ "steps": [
+  {
+   "run": [
+    "bootstrap"
+   ],
+   "say": []
+  },
+  {
+   "run": [
+    "register",
+    "generate",
+    "brfq",
+    "process",
+    "tests/fixtures/raw/RFQ01.xlsx",
+    "--allow-mock"
+   ],
+   "say": [
+    "",
+    "",
+    "",
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "run": [
+    "register",
+    "confirm",
+    "brfq",
+    "--by",
+    "시험",
+    "--allow-mock"
+   ],
+   "say": []
+  },
+  {
+   "run": [
+    "ingest-file",
+    "tests/fixtures/raw/MIX01.xlsx",
+    "--doc-type",
+    "brfq",
+    "--allow-mock",
+    "--sheets",
+    "*:prose",
+    "--coord",
+    "none",
+    "--extract-only"
+   ],
+   "say": [
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c"
+   ]
+  },
+  {
+   "run": [
+    "ingest-file",
+    "tests/fixtures/raw/MIX01.xlsx",
+    "--doc-type",
+    "brfq",
+    "--allow-mock"
+   ],
+   "say": [
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c"
+   ]
+  }
+ ]
+}

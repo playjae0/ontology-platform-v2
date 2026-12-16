@@ -1,0 +1,48 @@
+{
+ "what": "골격 카테고리 Process의 공통 home을 quality로(그 그래프에 Process 0) → 자동 교정 · 그 뒤 인입 (BOOT-CAT-07 · SCH-01)",
+ "steps": [
+  {
+   "run": [
+    "bootstrap"
+   ],
+   "say": []
+  },
+  {
+   "edit": "layers/common.json",
+   "path": [
+    "categories",
+    "Process",
+    "home"
+   ],
+   "set": "quality"
+  },
+  {
+   "run": [
+    "bootstrap"
+   ],
+   "say": []
+  },
+  {
+   "run": [
+    "ingest-file",
+    "tests/fixtures/raw/CP01.xlsx",
+    "--allow-mock",
+    "--step"
+   ],
+   "say": [
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c"
+   ]
+  }
+ ]
+}

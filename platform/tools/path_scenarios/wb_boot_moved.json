@@ -1,0 +1,66 @@
+{
+ "what": "정보층 패널 — CP01 인입으로 Unit 노드를 만든 뒤 Unit home을 quality로 옮김(노드가 있어 멈춤) · 되돌림 · mock",
+ "flow": "wb_boot",
+ "stages": [
+  {
+   "name": "시작(미리 보기)",
+   "screen": {
+    "start": true
+   },
+   "cli": [
+    "bootstrap",
+    "--dry-run"
+   ]
+  },
+  {
+   "name": "CP01 인입",
+   "screen": {
+    "more": "ingest"
+   },
+   "cli": [
+    "ingest-file",
+    "tests/fixtures/raw/CP01.xlsx",
+    "--doc-type",
+    "cp",
+    "--allow-mock",
+    "--step"
+   ],
+   "expect_tags": [
+    "judge"
+   ]
+  },
+  {
+   "name": "Unit home → quality · 적용",
+   "layers": [
+    {
+     "op": "home",
+     "name": "Unit",
+     "layer": "quality"
+    }
+   ],
+   "screen": {
+    "more": "boot"
+   },
+   "cli": [
+    "bootstrap"
+   ],
+   "may_fail": true
+  },
+  {
+   "name": "되돌림 → 적용",
+   "layers": [
+    {
+     "op": "home",
+     "name": "Unit",
+     "layer": "process"
+    }
+   ],
+   "screen": {
+    "more": "boot"
+   },
+   "cli": [
+    "bootstrap"
+   ]
+  }
+ ]
+}

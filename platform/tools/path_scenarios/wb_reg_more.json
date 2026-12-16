@@ -1,0 +1,226 @@
+{
+ "what": "등록 뒤 이어 칠 조작 — 상태 · 다시 등록(헤더로 새 판) · --revise · --as · --use-basic · --resume · 확정 · 인입 · 지문 고르기 · 형식 지정 · 같은 이름 다른 폴더(멈춤) · 개정 인입 · mock",
+ "flow": "wb_reg",
+ "stages": [
+  {
+   "name": "생성",
+   "screen": {
+    "start": true
+   },
+   "cli": [
+    "register",
+    "generate",
+    "ipqc",
+    "process",
+    "tests/fixtures/raw/IPQC01.xlsx",
+    "--allow-mock"
+   ],
+   "expect_tags": [
+    "generate"
+   ]
+  },
+  {
+   "name": "상태(확정 전)",
+   "screen": {
+    "more": "status"
+   },
+   "cli": [
+    "register",
+    "status",
+    "ipqc"
+   ],
+   "may_fail": true
+  },
+  {
+   "name": "확정",
+   "screen": {
+    "more": "confirm"
+   },
+   "cli": [
+    "register",
+    "confirm",
+    "ipqc",
+    "--allow-mock"
+   ]
+  },
+  {
+   "name": "상태(확정 뒤)",
+   "screen": {
+    "more": "status"
+   },
+   "cli": [
+    "register",
+    "status",
+    "ipqc"
+   ]
+  },
+  {
+   "name": "같은 문서로 다시 등록",
+   "screen": {
+    "more": "regen"
+   },
+   "cli": [
+    "register",
+    "generate",
+    "ipqc",
+    "process",
+    "tests/fixtures/raw/IPQC01.xlsx",
+    "--allow-mock"
+   ],
+   "answers": [
+    "y"
+   ]
+  },
+  {
+   "name": "새 판으로 고치기",
+   "screen": {
+    "more": "revise"
+   },
+   "cli": [
+    "register",
+    "generate",
+    "ipqc",
+    "process",
+    "tests/fixtures/raw/IPQC01.xlsx",
+    "--allow-mock",
+    "--revise"
+   ]
+  },
+  {
+   "name": "새 이름으로(mock 초안 없음)",
+   "screen": {
+    "more": "as",
+    "text": "ipqc_b"
+   },
+   "cli": [
+    "register",
+    "generate",
+    "ipqc",
+    "process",
+    "tests/fixtures/raw/IPQC01.xlsx",
+    "--allow-mock",
+    "--as",
+    "ipqc_b"
+   ],
+   "may_fail": true
+  },
+  {
+   "name": "기본 어댑터로(서지 않는 표본)",
+   "screen": {
+    "more": "use_basic"
+   },
+   "cli": [
+    "register",
+    "generate",
+    "ipqc",
+    "process",
+    "tests/fixtures/raw/IPQC01.xlsx",
+    "--allow-mock",
+    "--use-basic"
+   ],
+   "may_fail": true
+  },
+  {
+   "name": "이어서 다시",
+   "screen": {
+    "more": "resume"
+   },
+   "cli": [
+    "register",
+    "generate",
+    "ipqc",
+    "process",
+    "tests/fixtures/raw/IPQC01.xlsx",
+    "--allow-mock",
+    "--resume"
+   ]
+  },
+  {
+   "name": "확정(새 판)",
+   "screen": {
+    "more": "confirm"
+   },
+   "cli": [
+    "register",
+    "confirm",
+    "ipqc",
+    "--allow-mock"
+   ]
+  },
+  {
+   "name": "인입",
+   "screen": {
+    "more": "ingest"
+   },
+   "cli": [
+    "ingest-file",
+    "tests/fixtures/raw/IPQC01.xlsx",
+    "--doc-type",
+    "ipqc",
+    "--allow-mock",
+    "--step"
+   ],
+   "expect_tags": [
+    "judge"
+   ]
+  },
+  {
+   "name": "지문으로 고르게(mock 소재지 겹침)",
+   "screen": {
+    "more": "ingest_auto"
+   },
+   "cli": [
+    "ingest-file",
+    "tests/fixtures/raw/IPQC01.xlsx",
+    "--allow-mock",
+    "--step"
+   ],
+   "may_fail": true
+  },
+  {
+   "name": "형식 지정 인입",
+   "screen": {
+    "more": "ingest_dt",
+    "text": "ipqc"
+   },
+   "cli": [
+    "ingest-file",
+    "tests/fixtures/raw/IPQC01.xlsx",
+    "--doc-type",
+    "ipqc",
+    "--allow-mock",
+    "--step"
+   ]
+  },
+  {
+   "name": "다른 폴더 같은 이름(멈춤)",
+   "screen": {
+    "more": "ingest_copy"
+   },
+   "cli": [
+    "ingest-file",
+    "{GEN}/다른폴더/IPQC01.xlsx",
+    "--doc-type",
+    "ipqc",
+    "--allow-mock",
+    "--step"
+   ],
+   "may_fail": true
+  },
+  {
+   "name": "개정으로 인입",
+   "screen": {
+    "more": "ingest_copy_revise"
+   },
+   "cli": [
+    "ingest-file",
+    "{GEN}/다른폴더/IPQC01.xlsx",
+    "--doc-type",
+    "ipqc",
+    "--revise",
+    "--allow-mock",
+    "--step"
+   ]
+  }
+ ]
+}

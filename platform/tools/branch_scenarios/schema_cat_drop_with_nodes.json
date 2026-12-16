@@ -1,0 +1,75 @@
+{
+ "what": "인입으로 노드가 생긴 뒤 Property 선언을 두 층에서 모두 빼기 → 멈춤(stuck) · 그 뒤 인입",
+ "steps": [
+  {
+   "run": [
+    "bootstrap"
+   ],
+   "say": []
+  },
+  {
+   "run": [
+    "ingest-file",
+    "tests/fixtures/raw/CP01.xlsx",
+    "--allow-mock",
+    "--step"
+   ],
+   "say": [
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c"
+   ]
+  },
+  {
+   "edit": "layers/process/config.json",
+   "path": [
+    "categories"
+   ],
+   "remove": "Property"
+  },
+  {
+   "edit": "layers/quality/config.json",
+   "path": [
+    "categories"
+   ],
+   "remove": "Property"
+  },
+  {
+   "run": [
+    "bootstrap"
+   ],
+   "say": []
+  },
+  {
+   "run": [
+    "ingest-file",
+    "tests/fixtures/raw/CP01.xlsx",
+    "--allow-mock",
+    "--step"
+   ],
+   "say": [
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c"
+   ]
+  }
+ ]
+}

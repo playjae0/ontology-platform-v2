@@ -1,0 +1,2811 @@
+[
+ {
+  "id": "BOOT-ENT-01",
+  "flow": "bootstrap",
+  "stage": "진입 관문 — 손잡이 파일",
+  "input": "$ONTO_HOME/knobs.json",
+  "condition": "knobs.error()가 None이 아니면(닫힌 키·형 밖) 명령 전체를 SystemExit 문면으로 멈춤 · llm-check만 비대상",
+  "site": null,
+  "options": [],
+  "human_can_set": "knobs.json 값만",
+  "output": "[상태] 문면 + 다음 줄 python run.py show knobs · 종료",
+  "next": [
+   "BOOT-ENT-02"
+  ],
+  "code": [
+   {
+    "file": "run.py",
+    "line": 526,
+    "func": "_dispatch",
+    "anchor": "require_knobs()"
+   },
+   {
+    "file": "cli/_gate.py",
+    "line": 38,
+    "func": "require_knobs",
+    "anchor": "if knobs.error() is not None:"
+   }
+  ],
+  "structure_doc": {
+   "ref": "06_손잡이_대장.md",
+   "match": "일치",
+   "note": "손잡이 관문 서술"
+  },
+  "spec": {
+   "ref": "미확인",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음 · 지정 일부 없음",
+   "where": "platform/backend/system_server.py:163",
+   "note": "정보층 선언을 고치는 화면은 없다(층 config는 사람이 파일로 고친다) · bootstrap 화면 줄은 시작 전 패널에 원문으로 보인다(이번 회차) · 선언 변경 갈래는 branch_compare schema_* 로 원본=v2 확인"
+  },
+  "test": "t_boot_ent_01_knob_gate",
+  "test_how": "knobs.json에 모르는 키 → bootstrap rc≠0 · 층 파일 쓰기 0",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "BOOT-ENT-02",
+  "flow": "bootstrap",
+  "stage": "진입 관문 — 층 자산",
+  "input": "<상태>/layers/<층>/config.json · 루트 이름",
+  "condition": "mock 루트(home 이름이 mock 자리)이거나 discover()가 층 1개 이상이면 통과 · 운영 루트에 층 0이면 SystemExit(층 자산 먼저)",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음(층 폴더를 사람이 놓는다)",
+  "output": "거부 문면 또는 통과",
+  "next": [
+   "BOOT-CAT-01"
+  ],
+  "code": [
+   {
+    "file": "run.py",
+    "line": 532,
+    "func": "_dispatch",
+    "anchor": "require_layers(cmd)"
+   },
+   {
+    "file": "cli/_gate.py",
+    "line": 74,
+    "func": "require_layers",
+    "anchor": "if paths.is_mock_home() or discover():"
+   }
+  ],
+  "structure_doc": {
+   "ref": "미확인",
+   "match": "미확인",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/7_구현규격과검증.md 층 자산(B79)",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음 · 지정 일부 없음",
+   "where": "platform/backend/system_server.py:163",
+   "note": "정보층 선언을 고치는 화면은 없다(층 config는 사람이 파일로 고친다) · bootstrap 화면 줄은 시작 전 패널에 원문으로 보인다(이번 회차) · 선언 변경 갈래는 branch_compare schema_* 로 원본=v2 확인"
+  },
+  "test": "t_boot_ent_02_no_layers",
+  "test_how": "운영 루트(ONTO_HOME 임시)에 layers/ 비움 → rc≠0 · mock 루트에서 층 0 → 통과 후 심을 것 0(rc 0)",
+  "scope": "범위 안",
+  "defect": "mock 루트에 층이 0이어도 통과하고 bootstrap이 아무 층도 심지 않은 채 rc 0으로 끝난다",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "BOOT-ENT-03",
+  "flow": "bootstrap",
+  "stage": "mock 관문 비대상 · LLM 0",
+  "input": "명령 이름",
+  "condition": "bootstrap은 require_live_or_allow 대상(build·query)이 아니다 — mock/실호출 판정 없이 돌고 LLM·임베딩을 부르지 않는다(재대조는 킷 하위 실행 · 동의어 점검은 규칙만)",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음",
+  "output": "모드 줄 없음",
+  "next": [
+   "BOOT-CAT-01"
+  ],
+  "code": [
+   {
+    "file": "run.py",
+    "line": 535,
+    "func": "_dispatch",
+    "anchor": "if cmd in (\"build\", \"query\"):"
+   }
+  ],
+  "structure_doc": {
+   "ref": "미확인",
+   "match": "미확인",
+   "note": ""
+  },
+  "spec": {
+   "ref": "미확인",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "없음",
+   "where": "",
+   "note": ""
+  },
+  "test": "t_boot_ent_03_no_llm",
+  "test_how": "gateway 호출 수를 0으로 고정한 채 bootstrap → 사용량 0 · rc 0",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "못 닿음 — 부정 사실(bootstrap은 build·query 판정을 거치지 않는다) — 지나는 줄이 없어 추적으로는 못 잡음, 코드 읽기로 확인(run.py:535)"
+ },
+ {
+  "id": "BOOT-CAT-01",
+  "flow": "bootstrap",
+  "stage": "옛 초안 파일 안내",
+  "input": "layers/common.draft.json 존재",
+  "condition": "common.draft.json이 있으면 「쓰지 않는 파일」 한 줄만(멈추지 않음)",
+  "site": null,
+  "options": [],
+  "human_can_set": "파일 삭제",
+  "output": "화면 한 줄",
+  "next": [
+   "BOOT-CAT-02"
+  ],
+  "code": [
+   {
+    "file": "run.py",
+    "line": 278,
+    "func": "_catalog_gate",
+    "anchor": "if paths.common(draft=True).exists():"
+   }
+  ],
+  "structure_doc": {
+   "ref": "06_손잡이_대장.md 0.1",
+   "match": "미확인",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/3_구조.md §3.1 공통 config",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "없음",
+   "where": "platform/backend/system_server.py:163",
+   "note": "정보층 선언을 고치는 화면은 없다(층 config는 사람이 파일로 고친다) · bootstrap 화면 줄은 시작 전 패널에 원문으로 보인다(이번 회차) · 선언 변경 갈래는 branch_compare schema_* 로 원본=v2 확인"
+  },
+  "test": "t_boot_cat_01_draft_line",
+  "test_how": "common.draft.json 놓고 bootstrap → 한 줄 · rc 불변",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "원본=v2 CLI 대조"
+ },
+ {
+  "id": "BOOT-CAT-02",
+  "flow": "bootstrap",
+  "stage": "JSON 문법 관문(ⓗ 앞)",
+  "input": "common.json · 층 config.json · skeleton.source 파일",
+  "condition": "config_grammar.syntax_errors()가 하나라도 내면(파일·행·열) 전부 찍고 rc 1 · --dry-run이면 「쓰기 0 · 멈출 것 n건(JSON 문법)」",
+  "site": null,
+  "options": [],
+  "human_can_set": "파일 수정",
+  "output": "rc 1 · 쓰기 0",
+  "next": [
+   "BOOT-CAT-03"
+  ],
+  "code": [
+   {
+    "file": "run.py",
+    "line": 281,
+    "func": "_catalog_gate",
+    "anchor": "bad_json = syntax_errors()"
+   },
+   {
+    "file": "core/state/config_grammar.py",
+    "line": 85,
+    "func": "syntax_errors",
+    "anchor": "def syntax_errors(base=None):"
+   }
+  ],
+  "structure_doc": {
+   "ref": "미확인",
+   "match": "미확인",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/3_구조.md §3.1 (B192)",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음 · 지정 일부 없음",
+   "where": "platform/backend/system_server.py:163",
+   "note": "정보층 선언을 고치는 화면은 없다(층 config는 사람이 파일로 고친다) · bootstrap 화면 줄은 시작 전 패널에 원문으로 보인다(이번 회차) · 선언 변경 갈래는 branch_compare schema_* 로 원본=v2 확인"
+  },
+  "test": "t_boot_cat_02_json_syntax",
+  "test_how": "층 config에 쉼표 하나 빼기 → rc 1 · 문면에 파일·행·열 · common.json 미변경",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "BOOT-CAT-03",
+  "flow": "bootstrap",
+  "stage": "층 config 옛 키 → 손잡이",
+  "input": "층 config `match_threshold`(knobs.MOVED_LAYER_KEYS) · knobs.json",
+  "condition": "옛 키가 없으면 통과 · 층 값이 전부 손잡이 값과 같으면 「지워도 된다」 한 줄 후 통과 · 하나라도 다르면 [상태] + rc 1 · moved_keys가 KnobError면 rc 1",
+  "site": null,
+  "options": [],
+  "human_can_set": "knobs.json에 값 적기 또는 층 키 삭제",
+  "output": "rc 0/1",
+  "next": [
+   "BOOT-CAT-04"
+  ],
+  "code": [
+   {
+    "file": "run.py",
+    "line": 250,
+    "func": "_moved_keys_gate",
+    "anchor": "moved = knobs.moved_keys(cfgs)"
+   },
+   {
+    "file": "run.py",
+    "line": 256,
+    "func": "_moved_keys_gate",
+    "anchor": "if same:"
+   }
+  ],
+  "structure_doc": {
+   "ref": "06_손잡이_대장.md 3.4 match_threshold",
+   "match": "일치",
+   "note": "같으면 한 줄 · 다르면 멈춤"
+  },
+  "spec": {
+   "ref": "미확인",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음 · 지정 일부 없음",
+   "where": "platform/backend/system_server.py:163",
+   "note": "정보층 선언을 고치는 화면은 없다(층 config는 사람이 파일로 고친다) · bootstrap 화면 줄은 시작 전 패널에 원문으로 보인다(이번 회차) · 선언 변경 갈래는 branch_compare schema_* 로 원본=v2 확인"
+  },
+  "test": "t_boot_cat_03_moved_key",
+  "test_how": "process config에 match_threshold 0.85(=손잡이) → 한 줄 rc0 · 0.7 → rc1",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "BOOT-CAT-04",
+  "flow": "bootstrap",
+  "stage": "옛 모양 config → 새 모양 제안",
+  "input": "common.json(있을 때만) · 층 config의 canonical_scope · category_pair_map · home 아닌 층의 카테고리 정의",
+  "condition": "common.json이 있을 때만 검사 · old_shape가 비면 통과 · 있으면 제안 계산 → stops가 있으면 [멈춤] rc1 · --dry-run이면 쓰기 0 rc1 · 아니면 work/config_next/ 에 제안·보고 쓰고 rc1(그래프·config 쓰기 0)",
+  "site": null,
+  "options": [],
+  "human_can_set": "사람이 보고를 읽고 제안을 layers/로 복사",
+  "output": "work/config_next/{layers,옛,보고.md} · rc 1",
+  "next": [
+   "BOOT-CAT-05"
+  ],
+  "code": [
+   {
+    "file": "run.py",
+    "line": 292,
+    "func": "_catalog_gate",
+    "anchor": "rc = config_next.screen(dry_run=dry_run) if paths.common().exists() else None"
+   },
+   {
+    "file": "cli/config_next.py",
+    "line": 219,
+    "func": "screen",
+    "anchor": "if not olds:"
+   },
+   {
+    "file": "cli/config_next.py",
+    "line": 228,
+    "func": "screen",
+    "anchor": "if prop[\"stops\"]:"
+   },
+   {
+    "file": "cli/config_next.py",
+    "line": 234,
+    "func": "screen",
+    "anchor": "rp = write(prop)"
+   }
+  ],
+  "structure_doc": {
+   "ref": "10_코드_지도.md config_next.py",
+   "match": "일치",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/3_구조.md §3.1 맞추기 ⑤ 옛 모양",
+   "match": "일치",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음 · 지정 일부 없음",
+   "where": "platform/backend/system_server.py:163",
+   "note": "정보층 선언을 고치는 화면은 없다(층 config는 사람이 파일로 고친다) · bootstrap 화면 줄은 시작 전 패널에 원문으로 보인다(이번 회차) · 선언 변경 갈래는 branch_compare schema_* 로 원본=v2 확인"
+  },
+  "test": "t_boot_cat_04_old_shape",
+  "test_how": "process config에 category_pair_map 추가 → rc1 · work/config_next/보고.md 생김 · layers/ 미변경 · --dry-run이면 config_next/ 미생성",
+  "scope": "범위 안",
+  "defect": "common.json이 없을 때(첫 실행)는 이 관문을 건너뛰고 맞추기가 common.json을 쓴 뒤 problems ⓓ로 멈춘다 — 제안은 둘째 실행에서야 나온다",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "BOOT-CAT-05",
+  "flow": "bootstrap",
+  "stage": "맞추기 건너뜀(mock 루트 · 파일 없음)",
+  "input": "common.json 부재 · paths.is_mock_home()",
+  "condition": "common.json이 없고 루트가 mock 자리면 plan을 세우지 않는다(p=None) → 화면 계획 0 · 쓰기 0 · 뒤의 catalog.problems()는 catalog.load()가 gateway.use_mock()일 때만 층 선언 draft를 그 자리에서 세운다(여러 층 선언이면 CatalogError → rc1) · 실호출 모드면 CatalogError → rc1",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음",
+  "output": "common.json 미생성",
+  "next": [
+   "BOOT-CAT-13"
+  ],
+  "code": [
+   {
+    "file": "run.py",
+    "line": 298,
+    "func": "_catalog_gate",
+    "anchor": "if exists or not paths.is_mock_home():"
+   },
+   {
+    "file": "core/state/catalog.py",
+    "line": 98,
+    "func": "load",
+    "anchor": "elif _mock():"
+   }
+  ],
+  "structure_doc": {
+   "ref": "미확인",
+   "match": "미확인",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/3_구조.md §3.1 「mock은 파일이 없으면 맞추기를 건너뛰고」",
+   "match": "어긋남",
+   "note": "문서는 「mock」 하나 · 코드는 run.py가 자리(mock 루트), catalog.load가 모드(use_mock)로 가른다"
+  },
+  "screen": {
+   "match": "같음 · 지정 일부 없음",
+   "where": "platform/backend/system_server.py:163",
+   "note": "정보층 선언을 고치는 화면은 없다(층 config는 사람이 파일로 고친다) · bootstrap 화면 줄은 시작 전 패널에 원문으로 보인다(이번 회차) · 선언 변경 갈래는 branch_compare schema_* 로 원본=v2 확인"
+  },
+  "test": "t_boot_cat_05_mock_no_common",
+  "test_how": "mock 루트에서 common.json 지우고 bootstrap → 파일 미생성·rc0 / 같은 루트에 실호출 설정 → rc1(CatalogError)",
+  "scope": "범위 안",
+  "defect": "자리 판정(is_mock_home)과 모드 판정(use_mock)이 갈리면 mock 루트+실호출에서 bootstrap이 멈춘다",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "BOOT-CAT-06",
+  "flow": "bootstrap",
+  "stage": "첫 실행 — common.json 생성",
+  "input": "층 config categories · skeleton.category",
+  "condition": "common.json이 없고 mock 루트가 아니면 current=None → catalog.draft(층 선언)에서 categories를 비우고 아래 규칙으로 다시 채움(new=True) · 제거·moved 판정 생략 · apply는 common_version을 올리지 않음(draft의 1)",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음",
+  "output": "layers/common.json(common_version 1 · sep '::' · parent_pairs [])",
+  "next": [
+   "BOOT-CAT-07"
+  ],
+  "code": [
+   {
+    "file": "core/state/catalog_sync.py",
+    "line": 76,
+    "func": "plan",
+    "anchor": "if current is None:"
+   },
+   {
+    "file": "core/state/catalog_sync.py",
+    "line": 211,
+    "func": "apply",
+    "anchor": "cat[\"common_version\"] = int("
+   }
+  ],
+  "structure_doc": {
+   "ref": "06_손잡이_대장.md 0.1 「없으면 바로 생성」",
+   "match": "일치",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/3_구조.md §3.1 맞추기 ⑤",
+   "match": "일치",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "platform/backend/system_server.py:163",
+   "note": "2바퀴에 화면 조작을 넣었다(정보층 패널) — 시나리오 wb_boot_edit · wb_boot_fix에서 화면 경로가 CLI와 같은 갈래로 닿음(path_compare 같음). 이전 판정: 없음 — 정보층 선언을 고치는 화면은 없다(층 config는 사람이 파일로 고친다) · bootstrap 화면 줄은 시작 전 패널에 원문으로 보인다(이번 회차) · 선언 변경 갈래는 branch_compare schema_* 로 원본=v2 확인"
+  },
+  "test": "t_boot_cat_06_first_common",
+  "test_how": "운영 루트에 층만 놓고 bootstrap → common.json 생김 · 한 층 선언 카테고리 home 자동 · parent_pairs 빈 목록",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "BOOT-CAT-07",
+  "flow": "bootstrap",
+  "stage": "골격 카테고리 home",
+  "input": "층 config skeleton.category · common categories.<C>.home · 그 home 그래프 노드 수",
+  "condition": "골격 카테고리를 2개 층 이상이 가지면 sk_dup(멈춤) · 카탈로그에 없으면 add(home=골격 층) · home 빈칸이면 fill · home≠골격 층이고 그 home 그래프에 C 노드 0이면 fix(자동 교정) · 노드>0이면 sk_home(멈춤)",
+  "site": null,
+  "options": [],
+  "human_can_set": "common.json home 값 · 골격 위치",
+  "output": "계획 add/fill/fix/sk_dup/sk_home",
+  "next": [
+   "BOOT-CAT-08"
+  ],
+  "code": [
+   {
+    "file": "core/state/catalog_sync.py",
+    "line": 83,
+    "func": "plan",
+    "anchor": "if len(lays) > 1:"
+   },
+   {
+    "file": "core/state/catalog_sync.py",
+    "line": 93,
+    "func": "plan",
+    "anchor": "elif home != lays[0]:"
+   }
+  ],
+  "structure_doc": {
+   "ref": "06_손잡이_대장.md 0.1",
+   "match": "일치",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/3_구조.md §3.1 골격 카테고리 먼저 · ⓕⓖ",
+   "match": "어긋남",
+   "note": "명세는 골격 모순을 ⓕⓖ로 부르나 코드 catalog.problems의 ⓕ=층 이름≠폴더 · ⓖ=value_categories · 골격 모순 문면에는 태그가 없다"
+  },
+  "screen": {
+   "match": "같음",
+   "where": "platform/backend/system_server.py:163",
+   "note": "2바퀴에 화면 조작을 넣었다(정보층 패널) — 시나리오 wb_boot_fix에서 화면 경로가 CLI와 같은 갈래로 닿음(path_compare 같음). 이전 판정: 없음 — 정보층 선언을 고치는 화면은 없다(층 config는 사람이 파일로 고친다) · bootstrap 화면 줄은 시작 전 패널에 원문으로 보인다(이번 회차) · 선언 변경 갈래는 branch_compare schema_* 로 원본=v2 확인"
+  },
+  "test": "t_boot_cat_07_skeleton_home",
+  "test_how": "Process home을 quality로 바꾸고 quality 그래프에 Process 0 → 자동 교정 줄 · 노드 1 넣으면 rc1",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "BOOT-CAT-08",
+  "flow": "bootstrap",
+  "stage": "비골격 카테고리 추가",
+  "input": "층 config categories 선언 층 수",
+  "condition": "카탈로그에 없고 골격 아님: 선언 층 1개 → add(home=그 층) · 2개 이상 → home 빈칸으로 넣고 ask(멈춤)",
+  "site": null,
+  "options": [
+   "선언한 층 중 하나를 home으로 적는다"
+  ],
+  "human_can_set": "common.json home(사람이 채움)",
+  "output": "계획 add / ask",
+  "next": [
+   "BOOT-CAT-09"
+  ],
+  "code": [
+   {
+    "file": "core/state/catalog_sync.py",
+    "line": 110,
+    "func": "plan",
+    "anchor": "out[\"ask\"].append((c, lays))"
+   }
+  ],
+  "structure_doc": {
+   "ref": "06_손잡이_대장.md 0.1",
+   "match": "일치",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/3_구조.md §3.1 맞추기 ①②",
+   "match": "일치",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "platform/backend/system_server.py:163",
+   "note": "2바퀴에 화면 조작을 넣었다(정보층 패널) — 시나리오 wb_boot_edit에서 화면 경로가 CLI와 같은 갈래로 닿음(path_compare 같음). 이전 판정: 없음 — 정보층 선언을 고치는 화면은 없다(층 config는 사람이 파일로 고친다) · bootstrap 화면 줄은 시작 전 패널에 원문으로 보인다(이번 회차) · 선언 변경 갈래는 branch_compare schema_* 로 원본=v2 확인"
+  },
+  "test": "t_boot_cat_08_shared_category",
+  "test_how": "process·quality 둘 다 새 카테고리 X 선언 → common.json에 X home \"\" 쓰고 rc1 · 한 층만 → home 자동 rc0",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "BOOT-CAT-09",
+  "flow": "bootstrap",
+  "stage": "선언 없는 카테고리 제거",
+  "input": "common categories · 층 선언 · home 그래프 노드 수",
+  "condition": "카탈로그에 있으나 어느 층도 선언 안 하고 골격도 아님: 첫 실행이 아니고 home 그래프에 노드>0이면 stuck(멈춤) · 아니면 drop(자동 제거)",
+  "site": null,
+  "options": [],
+  "human_can_set": "층 config에 되살리거나 rebuild",
+  "output": "계획 drop / stuck",
+  "next": [
+   "BOOT-CAT-10"
+  ],
+  "code": [
+   {
+    "file": "core/state/catalog_sync.py",
+    "line": 117,
+    "func": "plan",
+    "anchor": "out[\"stuck\"].append((c, home, n))"
+   }
+  ],
+  "structure_doc": {
+   "ref": "06_손잡이_대장.md 0.1",
+   "match": "일치",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/3_구조.md §3.1 맞추기 ③",
+   "match": "일치",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "platform/backend/system_server.py:163",
+   "note": "2바퀴에 화면 조작을 넣었다(정보층 패널) — 시나리오 wb_boot_fix에서 화면 경로가 CLI와 같은 갈래로 닿음(path_compare 같음). 이전 판정: 없음 — 정보층 선언을 고치는 화면은 없다(층 config는 사람이 파일로 고친다) · bootstrap 화면 줄은 시작 전 패널에 원문으로 보인다(이번 회차) · 선언 변경 갈래는 branch_compare schema_* 로 원본=v2 확인"
+  },
+  "test": "t_boot_cat_09_drop_stuck",
+  "test_how": "층 config에서 카테고리 하나 지우기 → 노드 0이면 common에서 사라짐 · 노드 있으면 rc1",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "BOOT-CAT-10",
+  "flow": "bootstrap",
+  "stage": "home 변경 막기",
+  "input": "common home · 다른 층 그래프의 그 카테고리 노드 수",
+  "condition": "첫 실행 아님 · 선언된 카테고리 · 골격 모순 아님 · home 밖 층 그래프에 그 카테고리 노드>0이면 moved(멈춤)",
+  "site": null,
+  "options": [],
+  "human_can_set": "home 되돌리기 또는 rebuild",
+  "output": "계획 moved",
+  "next": [
+   "BOOT-CAT-11"
+  ],
+  "code": [
+   {
+    "file": "core/state/catalog_sync.py",
+    "line": 132,
+    "func": "plan",
+    "anchor": "out[\"moved\"].append((c, home, lay, n))"
+   }
+  ],
+  "structure_doc": {
+   "ref": "06_손잡이_대장.md 0.1 「노드가 있는 home 변경은 멈춰 묻는다」",
+   "match": "일치",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/3_구조.md §3.1",
+   "match": "일치",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "platform/backend/system_server.py:163",
+   "note": "2바퀴에 화면 조작을 넣었다(정보층 패널) — 시나리오 wb_boot_moved에서 화면 경로가 CLI와 같은 갈래로 닿음(path_compare 같음). 이전 판정: 없음 — 정보층 선언을 고치는 화면은 없다(층 config는 사람이 파일로 고친다) · bootstrap 화면 줄은 시작 전 패널에 원문으로 보인다(이번 회차) · 선언 변경 갈래는 branch_compare schema_* 로 원본=v2 확인"
+  },
+  "test": "t_boot_cat_10_home_moved",
+  "test_how": "인입 후 비골격 카테고리 home을 다른 층으로 고침 → rc1 · 문면에 옛 그래프 노드 수",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "BOOT-CAT-11",
+  "flow": "bootstrap",
+  "stage": "used_by 재기록",
+  "input": "층 config categories ∪ uses",
+  "condition": "카탈로그 항목마다 used_by가 층 선언에서 계산한 목록과 다르면 덮어씀(손으로 고친 값도 되돌림) · 판정에는 쓰지 않음",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음(사람이 관리하지 않음)",
+  "output": "계획 used",
+  "next": [
+   "BOOT-CAT-12"
+  ],
+  "code": [
+   {
+    "file": "core/state/catalog_sync.py",
+    "line": 139,
+    "func": "plan",
+    "anchor": "if have != want:"
+   }
+  ],
+  "structure_doc": {
+   "ref": "06_손잡이_대장.md 0.1",
+   "match": "일치",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/3_구조.md §3.1 used_by",
+   "match": "일치",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "platform/backend/system_server.py:163",
+   "note": "2바퀴에 화면 조작을 넣었다(정보층 패널) — 시나리오 wb_boot_edit · wb_boot_fix에서 화면 경로가 CLI와 같은 갈래로 닿음(path_compare 같음). 이전 판정: 없음 — 정보층 선언을 고치는 화면은 없다(층 config는 사람이 파일로 고친다) · bootstrap 화면 줄은 시작 전 패널에 원문으로 보인다(이번 회차) · 선언 변경 갈래는 branch_compare schema_* 로 원본=v2 확인"
+  },
+  "test": "t_boot_cat_11_used_by",
+  "test_how": "common.json used_by를 손으로 바꿈 → bootstrap 후 원복 · common_version +1",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "BOOT-CAT-12",
+  "flow": "bootstrap",
+  "stage": "맞추기 쓰기와 멈춤",
+  "input": "plan p",
+  "condition": "changed(new·add·fill·fix·ask·drop·used 중 하나)면 원자 쓰기 + common_version+1(첫 실행 제외) · 그 뒤 blocked(ask·stuck·moved·sk_dup·sk_home)면 근거 줄 + rc1 — 쓴 다음에 멈춘다",
+  "site": null,
+  "options": [],
+  "human_can_set": "멈춘 항목을 common.json/층 config에서 고침",
+  "output": "layers/common.json · 로그 work/logs/bootstrap_*",
+  "next": [
+   "BOOT-CAT-13"
+  ],
+  "code": [
+   {
+    "file": "run.py",
+    "line": 322,
+    "func": "_catalog_gate",
+    "anchor": "if catalog_sync.changed(p):"
+   },
+   {
+    "file": "run.py",
+    "line": 324,
+    "func": "_catalog_gate",
+    "anchor": "if catalog_sync.blocked(p):"
+   }
+  ],
+  "structure_doc": {
+   "ref": "06_손잡이_대장.md 0.1",
+   "match": "일치",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/3_구조.md §3.1 「바뀌면 원자 쓰기 · common_version +1」",
+   "match": "일치",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "platform/backend/system_server.py:163",
+   "note": "2바퀴에 화면 조작을 넣었다(정보층 패널) — 시나리오 wb_boot_edit · wb_boot_fix · wb_boot_moved에서 화면 경로가 CLI와 같은 갈래로 닿음(path_compare 같음). 이전 판정: 없음 — 정보층 선언을 고치는 화면은 없다(층 config는 사람이 파일로 고친다) · bootstrap 화면 줄은 시작 전 패널에 원문으로 보인다(이번 회차) · 선언 변경 갈래는 branch_compare schema_* 로 원본=v2 확인"
+  },
+  "test": "t_boot_cat_12_write_then_stop",
+  "test_how": "ask 상황 → common.json에 빈칸 항목이 써진 채 rc1 · 층 그래프 미변경",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "BOOT-CAT-13",
+  "flow": "bootstrap",
+  "stage": "카탈로그 거부 ⓑ~ⓘ",
+  "input": "파일의 common.json · 층 configs",
+  "condition": "catalog.problems(): ⓕ층 이름≠폴더 · ⓗⓘ문법·참조 · ⓑ선언 카테고리가 카탈로그 밖 · ⓒhome 빈칸/비선언 층 · ⓔalso 밖 카테고리·단 · ⓓ옛 모양 · ⓖvalue_categories 형 — 하나라도 있으면 근거 파일 줄 + rc1 · CatalogError도 rc1",
+  "site": null,
+  "options": [],
+  "human_can_set": "config 수정",
+  "output": "rc 0/1",
+  "next": [
+   "BOOT-CAT-14"
+  ],
+  "code": [
+   {
+    "file": "run.py",
+    "line": 329,
+    "func": "_catalog_gate",
+    "anchor": "bad = catalog.problems()"
+   },
+   {
+    "file": "core/state/catalog.py",
+    "line": 391,
+    "func": "problems",
+    "anchor": "out = [(\"ⓕ\", m) for m in layer_name_problems(configs)]"
+   },
+   {
+    "file": "core/state/catalog.py",
+    "line": 422,
+    "func": "problems",
+    "anchor": "out.append((\"ⓖ\""
+   }
+  ],
+  "structure_doc": {
+   "ref": "00_칸_대장.md 0.1",
+   "match": "일치",
+   "note": "--dry-run도 같은 검사"
+  },
+  "spec": {
+   "ref": "docs/spec/3_구조.md §3.1 「ⓒⓓⓔ」",
+   "match": "어긋남",
+   "note": "명세 나열은 ⓒⓓⓔ(+ⓗⓘ) · 코드는 ⓑ·ⓕ(층 이름)·ⓖ(value_categories)도 거부 — 문자 뜻이 명세의 골격 모순 ⓕⓖ와 겹친다"
+  },
+  "screen": {
+   "match": "같음 · 지정 일부 없음",
+   "where": "platform/backend/system_server.py:163",
+   "note": "정보층 선언을 고치는 화면은 없다(층 config는 사람이 파일로 고친다) · bootstrap 화면 줄은 시작 전 패널에 원문으로 보인다(이번 회차) · 선언 변경 갈래는 branch_compare schema_* 로 원본=v2 확인"
+  },
+  "test": "t_boot_cat_13_problems",
+  "test_how": "value_categories에 없는 카테고리 → rc1 ⓖ 문면 · config `layer` 값≠폴더 → rc1 ⓕ",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "BOOT-CAT-14",
+  "flow": "bootstrap",
+  "stage": "겸 home 불일치 경고",
+  "input": "common categories.also · home",
+  "condition": "C가 X를 겸하고 X home≠C home이면 ⚠ 줄만(rc 불변)",
+  "site": null,
+  "options": [],
+  "human_can_set": "home 맞추기",
+  "output": "경고 줄",
+  "next": [
+   "BOOT-SEED-01"
+  ],
+  "code": [
+   {
+    "file": "run.py",
+    "line": 338,
+    "func": "_catalog_gate",
+    "anchor": "for msg in catalog.warnings():"
+   },
+   {
+    "file": "core/state/catalog.py",
+    "line": 438,
+    "func": "warnings",
+    "anchor": "if hc and ho and hc != ho:"
+   }
+  ],
+  "structure_doc": {
+   "ref": "미확인",
+   "match": "미확인",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/3_구조.md §3.1 (B91 ⑥)",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음 · 지정 일부 없음",
+   "where": "platform/backend/system_server.py:163",
+   "note": "정보층 선언을 고치는 화면은 없다(층 config는 사람이 파일로 고친다) · bootstrap 화면 줄은 시작 전 패널에 원문으로 보인다(이번 회차) · 선언 변경 갈래는 branch_compare schema_* 로 원본=v2 확인"
+  },
+  "test": "t_boot_cat_14_also_warning",
+  "test_how": "Process also Unit + Unit home quality → ⚠ 한 줄 · rc0",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "BOOT-CAT-15",
+  "flow": "bootstrap",
+  "stage": "새 카테고리 경고 + 이름 규칙 줄",
+  "input": "plan add/ask · 이전 카탈로그",
+  "condition": "첫 실행이 아니고 이전 카탈로그가 있을 때 새로 더한 카테고리마다 기존 카탈로그 줄 + 이름 규칙(경로 씀/안 씀/골격) — 표시만",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음",
+  "output": "화면·로그",
+  "next": [
+   "BOOT-CAT-12"
+  ],
+  "code": [
+   {
+    "file": "run.py",
+    "line": 178,
+    "func": "_new_category_warning",
+    "anchor": "for c, lays in catalog_sync.new_categories(p):"
+   }
+  ],
+  "structure_doc": {
+   "ref": "06_손잡이_대장.md 0.1",
+   "match": "일치",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/3_구조.md §3.1 새 카테고리 경고",
+   "match": "일치",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음 · 지정 일부 없음",
+   "where": "platform/backend/system_server.py:163",
+   "note": "정보층 선언을 고치는 화면은 없다(층 config는 사람이 파일로 고친다) · bootstrap 화면 줄은 시작 전 패널에 원문으로 보인다(이번 회차) · 선언 변경 갈래는 branch_compare schema_* 로 원본=v2 확인"
+  },
+  "test": "t_boot_cat_15_new_cat_warning",
+  "test_how": "층 config에 새 카테고리 → 기존 카탈로그 줄 + 「경로 씀(기본)」 줄 · rc0",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "BOOT-DRY-01",
+  "flow": "bootstrap",
+  "stage": "--dry-run",
+  "input": "args에 --dry-run",
+  "condition": "맞추기 계획 표시 · problems(cat=계획의 맞춘 카탈로그) · 층마다 골격 문법(cli/skeleton.check) · 끝 줄 「쓰기 0 · 바뀔 것 있음|없음 · 멈출 것 n」 · n>0이면 rc1 · 층 심기·재대조·끝 줄들 전부 생략",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음",
+  "output": "쓰기 0",
+  "next": [],
+  "code": [
+   {
+    "file": "run.py",
+    "line": 308,
+    "func": "_catalog_gate",
+    "anchor": "if dry_run:"
+   },
+   {
+    "file": "run.py",
+    "line": 234,
+    "func": "_dry_run_end",
+    "anchor": "return 1 if n else 0"
+   },
+   {
+    "file": "run.py",
+    "line": 347,
+    "func": "cmd_bootstrap",
+    "anchor": "if rc or dry:"
+   }
+  ],
+  "structure_doc": {
+   "ref": "00_칸_대장.md 0.1",
+   "match": "일치",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/3_구조.md §3.1 dry-run",
+   "match": "일치",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "platform/backend/system_server.py:163",
+   "note": "2바퀴에 화면 조작을 넣었다(정보층 패널) — 시나리오 wb_boot_edit에서 화면 경로가 CLI와 같은 갈래로 닿음(path_compare 같음). 이전 판정: 없음 — 작업대는 --dry-run을 부르지 않는다"
+  },
+  "test": "t_boot_dry_01_same_checks",
+  "test_how": "멈출 상황 각각에서 --dry-run rc와 실제 rc가 같고 --dry-run 뒤 layers·data 해시 불변",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "BOOT-SEED-01",
+  "flow": "bootstrap",
+  "stage": "골격 선언 없음",
+  "input": "층 config skeleton 키",
+  "condition": "skeleton이 없거나 비면 (None,…) 반환 → 「골격 선언 없음 — 내장 층이 아니다(J10)」 · 그 층은 registry.json·스냅샷에 안 적힌다",
+  "site": null,
+  "options": [],
+  "human_can_set": "config skeleton",
+  "output": "없음",
+  "next": [
+   "BOOT-SEED-02"
+  ],
+  "code": [
+   {
+    "file": "core/state/bootstrap.py",
+    "line": 295,
+    "func": "bootstrap",
+    "anchor": "if not skel:"
+   },
+   {
+    "file": "run.py",
+    "line": 356,
+    "func": "cmd_bootstrap",
+    "anchor": "if g is None:"
+   }
+  ],
+  "structure_doc": {
+   "ref": "미확인",
+   "match": "미확인",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/1_금지와불변.md J10",
+   "match": "어긋남",
+   "note": "J10은 지위를 registration 값이 정한다고 하나 골격 없는 층은 registration 값과 무관하게 등록부에 안 오르고 문면은 「내장 층이 아니다」로 단정"
+  },
+  "screen": {
+   "match": "없음",
+   "where": "platform/backend/system_server.py:163",
+   "note": "정보층 선언을 고치는 화면은 없다(층 config는 사람이 파일로 고친다) · bootstrap 화면 줄은 시작 전 패널에 원문으로 보인다(이번 회차) · 선언 변경 갈래는 branch_compare schema_* 로 원본=v2 확인"
+  },
+  "test": "t_boot_seed_01_no_skeleton",
+  "test_how": "skeleton 없는 층(registration builtin) → registry.json에 그 층 없음 · 문면 확인",
+  "scope": "범위 안",
+  "defect": "골격 없는 층은 registry.json에 적히지 않는다(registration 값 무시)",
+  "reached": "원본=v2 CLI 대조"
+ },
+ {
+  "id": "BOOT-SEED-02",
+  "flow": "bootstrap",
+  "stage": "골격 파일 부재",
+  "input": "skeleton.source",
+  "condition": "source가 있고 layers/<층>/<source>가 없으면 SeedError(좌표 층이면 「좌표 전부 orphan」 한 줄 추가) → [상태] + rc1 · 다음 층은 계속 심고 끝 줄들도 돈다",
+  "site": null,
+  "options": [],
+  "human_can_set": "파일 놓기 또는 skeleton 키 삭제",
+  "output": "rc 1",
+  "next": [
+   "BOOT-SEED-03"
+  ],
+  "code": [
+   {
+    "file": "core/state/bootstrap.py",
+    "line": 148,
+    "func": "load_seed",
+    "anchor": "if not path.exists():"
+   },
+   {
+    "file": "run.py",
+    "line": 352,
+    "func": "cmd_bootstrap",
+    "anchor": "except SeedError as e:"
+   }
+  ],
+  "structure_doc": {
+   "ref": "06_손잡이_대장.md 0.1 좌표 층 규칙",
+   "match": "일치",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/7_구현규격과검증.md §7.x 좌표 층",
+   "match": "일치",
+   "note": ""
+  },
+  "screen": {
+   "match": "없음",
+   "where": "platform/backend/system_server.py:163",
+   "note": "정보층 선언을 고치는 화면은 없다(층 config는 사람이 파일로 고친다) · bootstrap 화면 줄은 시작 전 패널에 원문으로 보인다(이번 회차) · 선언 변경 갈래는 branch_compare schema_* 로 원본=v2 확인"
+  },
+  "test": "t_boot_seed_02_missing_seed",
+  "test_how": "process/skeleton.json 치우기 → rc1 · quality는 심김 · 문면에 「좌표 층」 줄",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "원본=v2 CLI 대조"
+ },
+ {
+  "id": "BOOT-SEED-03",
+  "flow": "bootstrap",
+  "stage": "골격 모양 분기",
+  "input": "skeleton.type",
+  "condition": "tree-v3.2 → 트리 파싱·part_of·precedes·잠정 노드 흐름 재생·ALIASES · flat → seed[\"data\"] 각 항목을 tier main 노드로(관계·별칭 0) · 그 밖 → 결함 장부 + SeedError",
+  "site": null,
+  "options": [],
+  "human_can_set": "config skeleton.type",
+  "output": "노드·엣지·사전 등재",
+  "next": [
+   "BOOT-SEED-04"
+  ],
+  "code": [
+   {
+    "file": "core/state/skeleton.py",
+    "line": 359,
+    "func": "plant",
+    "anchor": "if kind == TYPE_TREE:"
+   },
+   {
+    "file": "core/state/skeleton.py",
+    "line": 362,
+    "func": "plant",
+    "anchor": "if kind == TYPE_FLAT:"
+   },
+   {
+    "file": "core/state/skeleton.py",
+    "line": 373,
+    "func": "plant",
+    "anchor": "raise SeedError(f\"골격 모양을 알 수 없다"
+   }
+  ],
+  "structure_doc": {
+   "ref": "미확인",
+   "match": "미확인",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/3_구조.md §3.7 골격",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음 · 지정 일부 없음",
+   "where": "platform/backend/system_server.py:163",
+   "note": "정보층 선언을 고치는 화면은 없다(층 config는 사람이 파일로 고친다) · bootstrap 화면 줄은 시작 전 패널에 원문으로 보인다(이번 회차) · 선언 변경 갈래는 branch_compare schema_* 로 원본=v2 확인"
+  },
+  "test": "t_boot_seed_03_shape",
+  "test_how": "type 'tree' → rc1 · flat 층 노드 수 = data 길이 · 엣지 0",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "BOOT-SEED-04",
+  "flow": "bootstrap",
+  "stage": "트리 seed 문법 거부",
+  "input": "seed TREE · AXIS_LABELS · ALIASES",
+  "condition": "TREE 블록 없음 · 자식이 배열 아님 · 마커 어휘 밖 · 키 2개 이상 객체 · 축 라벨과 같은 개념 이름 · main·sub 이름 충돌 · 옛 극성 분기 마커 · ALIASES 키가 트리에 없거나 짧은 키가 여럿 · 별칭이 다른 노드 이름과 범위로 안 갈림 → SeedError(검증 끝난 뒤에만 그래프를 건드림)",
+  "site": null,
+  "options": [],
+  "human_can_set": "seed 수정",
+  "output": "rc 1",
+  "next": [
+   "BOOT-SEED-05"
+  ],
+  "code": [
+   {
+    "file": "core/state/skeleton.py",
+    "line": 215,
+    "func": "_plant_tree",
+    "anchor": "if tree is None:"
+   },
+   {
+    "file": "core/state/skeleton.py",
+    "line": 219,
+    "func": "_plant_tree",
+    "anchor": "old_marks(seed, parsed, labels, sep)"
+   },
+   {
+    "file": "core/state/skeleton.py",
+    "line": 187,
+    "func": "_check_name_collision",
+    "anchor": "raise SeedError(f\"main·sub 이름 충돌"
+   }
+  ],
+  "structure_doc": {
+   "ref": "00_칸_대장.md 0.1 거부 태그 K01·K02·K05·K09",
+   "match": "미확인",
+   "note": "K 태그는 cli/skeleton.py(skeleton-status)에 있음 — bootstrap 문면은 SeedError 원문"
+  },
+  "spec": {
+   "ref": "docs/spec/3_구조.md ⑷ 극성",
+   "match": "일치",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음 · 지정 일부 없음",
+   "where": "platform/backend/system_server.py:163",
+   "note": "정보층 선언을 고치는 화면은 없다(층 config는 사람이 파일로 고친다) · bootstrap 화면 줄은 시작 전 패널에 원문으로 보인다(이번 회차) · 선언 변경 갈래는 branch_compare schema_* 로 원본=v2 확인"
+  },
+  "test": "t_boot_seed_04_grammar",
+  "test_how": "seed에 '@split' 넣기 → rc1 · 그래프 파일 mtime 불변",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "BOOT-SEED-05",
+  "flow": "bootstrap",
+  "stage": "멱등 재심기",
+  "input": "기존 층 그래프 · seed canonical",
+  "condition": "같은 canonical+category 노드가 있으면 id 유지 · tier 갱신 · 옛 polarity 칸 제거 · 사전 재등재 · 없으면 새 노드(status seed, provenance seed)",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음",
+  "output": "그래프 노드(id 불변)",
+  "next": [
+   "BOOT-SEED-06"
+  ],
+  "code": [
+   {
+    "file": "core/state/skeleton.py",
+    "line": 330,
+    "func": "_plant",
+    "anchor": "if n[\"canonical\"] == canonical and n[\"category\"] == category:"
+   }
+  ],
+  "structure_doc": {
+   "ref": "미확인",
+   "match": "미확인",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/4_쓰기절차.md 멱등(D-41)",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "platform/backend/system_server.py:163",
+   "note": "2바퀴에 화면 조작을 넣었다(정보층 패널) — 시나리오 wb_boot_edit · wb_boot_fix · wb_boot_moved에서 화면 경로가 CLI와 같은 갈래로 닿음(path_compare 같음). 이전 판정: 없음 — 정보층 선언을 고치는 화면은 없다(층 config는 사람이 파일로 고친다) · bootstrap 화면 줄은 시작 전 패널에 원문으로 보인다(이번 회차) · 선언 변경 갈래는 branch_compare schema_* 로 원본=v2 확인"
+  },
+  "test": "t_boot_seed_05_idempotent",
+  "test_how": "bootstrap 2회 → 노드·엣지 수·id 동일",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "BOOT-SEED-06",
+  "flow": "bootstrap",
+  "stage": "옛 골격 노드 잔존",
+  "input": "그래프의 status seed 노드 중 이번 ids 밖",
+  "condition": "있으면 결함 장부(append_defect) + ⚠ 줄 · 지우지 않음 · rc 불변",
+  "site": null,
+  "options": [],
+  "human_can_set": "rebuild",
+  "output": "work 결함 장부",
+  "next": [
+   "BOOT-SEED-07"
+  ],
+  "code": [
+   {
+    "file": "core/state/bootstrap.py",
+    "line": 320,
+    "func": "bootstrap",
+    "anchor": "stale = _stale_skeleton("
+   }
+  ],
+  "structure_doc": {
+   "ref": "미확인",
+   "match": "미확인",
+   "note": ""
+  },
+  "spec": {
+   "ref": "미확인",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음 · 지정 일부 없음",
+   "where": "platform/backend/system_server.py:163",
+   "note": "정보층 선언을 고치는 화면은 없다(층 config는 사람이 파일로 고친다) · bootstrap 화면 줄은 시작 전 패널에 원문으로 보인다(이번 회차) · 선언 변경 갈래는 branch_compare schema_* 로 원본=v2 확인"
+  },
+  "test": "t_boot_seed_06_stale",
+  "test_how": "seed에서 노드 하나 이름 바꾸고 bootstrap → 옛 노드 남음 · 결함 1 · rc0",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "BOOT-SEED-07",
+  "flow": "bootstrap",
+  "stage": "골격에서 빠진 seed 별칭 걷기",
+  "input": "노드 aliases(provenance seed) · 이번 planted",
+  "condition": "seed 별칭인데 이번 seed가 등재하지 않은 (노드,표기)면 노드에서 빼고 사전 키를 지움(다른 이름이 같은 키면 남김) · 붙어 있던 행 수를 셈 → 한 줄",
+  "site": null,
+  "options": [],
+  "human_can_set": "seed ALIASES",
+  "output": "SWEPT[층] · 화면 줄",
+  "next": [
+   "BOOT-SEED-08"
+  ],
+  "code": [
+   {
+    "file": "core/state/bootstrap.py",
+    "line": 325,
+    "func": "bootstrap",
+    "anchor": "SWEPT[layer] = sweep_seed("
+   }
+  ],
+  "structure_doc": {
+   "ref": "미확인",
+   "match": "미확인",
+   "note": ""
+  },
+  "spec": {
+   "ref": "미확인",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음 · 지정 일부 없음",
+   "where": "platform/backend/system_server.py:163",
+   "note": "정보층 선언을 고치는 화면은 없다(층 config는 사람이 파일로 고친다) · bootstrap 화면 줄은 시작 전 패널에 원문으로 보인다(이번 회차) · 선언 변경 갈래는 branch_compare schema_* 로 원본=v2 확인"
+  },
+  "test": "t_boot_seed_07_sweep",
+  "test_how": "ALIASES에서 별칭 하나 지우고 bootstrap → 사전에서 그 키 사라짐 · 「걷음」 줄",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "BOOT-SEED-08",
+  "flow": "bootstrap",
+  "stage": "표기 대장 별칭 싣기",
+  "input": "data/surface_book.json 별칭 갈래(골격 대상)",
+  "condition": "심은 뒤·스냅샷 전에 대장의 골격 대상 별칭을 노드·사전에 실음 · 대상 없음은 목록만(대장 유지) · 거부 항목 제외",
+  "site": null,
+  "options": [],
+  "human_can_set": "ops alias-reject · 대장",
+  "output": "ALIAS_LOAD · 화면 줄",
+  "next": [
+   "BOOT-SEED-09"
+  ],
+  "code": [
+   {
+    "file": "core/state/bootstrap.py",
+    "line": 329,
+    "func": "bootstrap",
+    "anchor": "ALIAS_LOAD[layer] = loaded"
+   }
+  ],
+  "structure_doc": {
+   "ref": "00_칸_대장.md 0.3 alias_book",
+   "match": "일치",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/2_계약.md 계약 4",
+   "match": "일치",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음 · 지정 일부 없음",
+   "where": "platform/backend/system_server.py:163",
+   "note": "정보층 선언을 고치는 화면은 없다(층 config는 사람이 파일로 고친다) · bootstrap 화면 줄은 시작 전 패널에 원문으로 보인다(이번 회차) · 선언 변경 갈래는 branch_compare schema_* 로 원본=v2 확인"
+  },
+  "test": "t_boot_seed_08_alias_book",
+  "test_how": "대장에 골격 대상 별칭 1건 → bootstrap 후 스냅샷 aliases에 포함",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "BOOT-SEED-09",
+  "flow": "bootstrap",
+  "stage": "골격 닫힌 목록 스냅샷 쓰기",
+  "input": "층 그래프 seed 노드 · child 엣지 · seed AXIS_LABELS",
+  "condition": "status==seed 노드만(잠정 노드 제외) · 별칭 = seed 별칭 + 대장 살아 있는 항목 · parent는 skeleton.relations.child · AXIS_LABELS 있으면 axis · snap[층]만 덮어씀(다른 층 항목은 그대로)",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음(파생물)",
+  "output": "data/skeleton_closed_list.json",
+  "next": [
+   "BOOT-SEED-10",
+   "SCH-07",
+   "SCH-12"
+  ],
+  "code": [
+   {
+    "file": "core/state/bootstrap.py",
+    "line": 259,
+    "func": "write_closed_list",
+    "anchor": "if n.get(\"status\") != \"seed\":"
+   },
+   {
+    "file": "core/state/bootstrap.py",
+    "line": 270,
+    "func": "write_closed_list",
+    "anchor": "snap[layer] = {"
+   }
+  ],
+  "structure_doc": {
+   "ref": "02_파싱과_추출.md 산출 표",
+   "match": "일치",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/2_계약.md 계약 4 「그래프의 골격 전 노드」",
+   "match": "어긋남",
+   "note": "잠정 골격 노드(status provisional)는 스냅샷에 없다 — 태거는 주입(use_provisional)으로 따로 받고 등록 관문·생성 입력은 못 본다"
+  },
+  "screen": {
+   "match": "같음 · 지정 일부 없음",
+   "where": "platform/backend/system_server.py:163",
+   "note": "정보층 선언을 고치는 화면은 없다(층 config는 사람이 파일로 고친다) · bootstrap 화면 줄은 시작 전 패널에 원문으로 보인다(이번 회차) · 선언 변경 갈래는 branch_compare schema_* 로 원본=v2 확인"
+  },
+  "test": "t_boot_seed_09_snapshot",
+  "test_how": "층 하나를 layers/에서 치운 뒤 bootstrap → 스냅샷에 옛 층 항목이 남는지 확인",
+  "scope": "범위 안",
+  "defect": "discover()에서 빠진 층의 스냅샷 항목을 지우지 않는다 — G4K·polarity.axis가 스냅샷 전 층을 읽어 낡은 노드가 맞춤에 섞일 수 있다",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "BOOT-SEED-10",
+  "flow": "bootstrap",
+  "stage": "층 등록부 기록",
+  "input": "층 config registration · skeleton_version · categories · relations",
+  "condition": "골격을 심은 층마다 registry.json[층] = status(registration, 기본 registered) · 판 번호 · categories 이름 · relations",
+  "site": null,
+  "options": [],
+  "human_can_set": "config registration",
+  "output": "data/registry.json",
+  "next": [
+   "BOOT-END-01",
+   "SCH-24"
+  ],
+  "code": [
+   {
+    "file": "core/state/bootstrap.py",
+    "line": 341,
+    "func": "bootstrap",
+    "anchor": "\"status\": cfg.get(\"registration\", \"registered\"),"
+   }
+  ],
+  "structure_doc": {
+   "ref": "미확인",
+   "match": "미확인",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/7_구현규격과검증.md ③진실 registry.json 「등록부 조회」",
+   "match": "어긋남",
+   "note": "읽는 운영 코드가 없다(rehearsal 사본만)"
+  },
+  "screen": {
+   "match": "같음 · 지정 일부 없음",
+   "where": "platform/backend/system_server.py:163",
+   "note": "정보층 선언을 고치는 화면은 없다(층 config는 사람이 파일로 고친다) · bootstrap 화면 줄은 시작 전 패널에 원문으로 보인다(이번 회차) · 선언 변경 갈래는 branch_compare schema_* 로 원본=v2 확인"
+  },
+  "test": "t_boot_seed_10_registry",
+  "test_how": "registration 값 바꿔 bootstrap → registry.json status 변화 · 하류 산출 불변",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "BOOT-END-01",
+  "flow": "bootstrap",
+  "stage": "등록 스키마 재대조",
+  "input": "registry.all_doc_types() 스키마 · 지금 layers/",
+  "condition": "등록된(mock이면 내장 픽스처 스키마 포함) doc_type마다 킷 check_vocab 하위 실행 → PASS / FAIL(G4C·G4D·G4E + 다음 줄) / ⚠ 부착 대상(G4J) / ⚠ prose 층이 Process를 말하지 않음 · 결과 수를 돌려주지만 cmd_bootstrap은 rc에 반영 안 함",
+  "site": null,
+  "options": [],
+  "human_can_set": "스키마 재등록(--revise/--schema-only) 또는 층 config",
+  "output": "화면 블록",
+  "next": [
+   "BOOT-END-02",
+   "SCH-04"
+  ],
+  "code": [
+   {
+    "file": "run.py",
+    "line": 369,
+    "func": "cmd_bootstrap",
+    "anchor": "recheck.screen()"
+   },
+   {
+    "file": "cli/register/recheck.py",
+    "line": 91,
+    "func": "run",
+    "anchor": "r = subprocess.run([sys.executable, str(KIT / \"check_vocab.py\"),"
+   },
+   {
+    "file": "cli/register/recheck.py",
+    "line": 123,
+    "func": "run",
+    "anchor": "if schema.get(\"payload_kind\") == \"prose\" and lay:"
+   }
+  ],
+  "structure_doc": {
+   "ref": "00_칸_대장.md 1.5",
+   "match": "일치",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6 ④스키마 단 「종료 코드는 바꾸지 않는다」",
+   "match": "일치",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음 · 지정 일부 없음",
+   "where": "platform/backend/system_server.py:163",
+   "note": "정보층 선언을 고치는 화면은 없다(층 config는 사람이 파일로 고친다) · bootstrap 화면 줄은 시작 전 패널에 원문으로 보인다(이번 회차) · 선언 변경 갈래는 branch_compare schema_* 로 원본=v2 확인"
+  },
+  "test": "t_boot_end_01_recheck",
+  "test_how": "cp 스키마의 relation 하나를 층 관계 밖으로 → bootstrap rc0 · FAIL 줄 + 다음 줄",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "BOOT-END-02",
+  "flow": "bootstrap",
+  "stage": "겸 상태(자기 좌표 규칙)",
+  "input": "common also · 스냅샷 별칭 tier",
+  "condition": "골격 카테고리마다 also 없음=꺼짐 · also 있고 겸 단 별칭>0=켜짐 · also 있고 0=반쪽 ⚠ · 표시만",
+  "site": null,
+  "options": [],
+  "human_can_set": "common also · seed ALIASES",
+  "output": "화면 줄",
+  "next": [
+   "BOOT-END-03"
+  ],
+  "code": [
+   {
+    "file": "run.py",
+    "line": 372,
+    "func": "cmd_bootstrap",
+    "anchor": "for warn, msg in catalog_sync.coord_status():"
+   },
+   {
+    "file": "core/state/catalog_sync.py",
+    "line": 254,
+    "func": "coord_status",
+    "anchor": "if not also:"
+   }
+  ],
+  "structure_doc": {
+   "ref": "06_손잡이_대장.md 0.1",
+   "match": "일치",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/3_구조.md §3.1 겸 상태",
+   "match": "일치",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음 · 지정 일부 없음",
+   "where": "platform/backend/system_server.py:163",
+   "note": "정보층 선언을 고치는 화면은 없다(층 config는 사람이 파일로 고친다) · bootstrap 화면 줄은 시작 전 패널에 원문으로 보인다(이번 회차) · 선언 변경 갈래는 branch_compare schema_* 로 원본=v2 확인"
+  },
+  "test": "t_boot_end_02_coord_status",
+  "test_how": "also 지우기 → 「겸 없음」 줄 · rc 불변",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "BOOT-END-03",
+  "flow": "bootstrap",
+  "stage": "보류분 안내",
+  "input": "work 큐 · retry.is_target",
+  "condition": "재연결 대상(RETRY_KINDS · 재료 든 좌표 보류)이 있으면 kind별 수 + ops relink 다음 줄 · 재시도는 돌리지 않음",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음",
+  "output": "화면 줄",
+  "next": [
+   "BOOT-END-04"
+  ],
+  "code": [
+   {
+    "file": "run.py",
+    "line": 379,
+    "func": "cmd_bootstrap",
+    "anchor": "_q = [x for x in _store.read(_store.QUEUE, []) if is_target(x)]"
+   }
+  ],
+  "structure_doc": {
+   "ref": "03_구축.md 큐 · retry_orphans",
+   "match": "일치",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/4_쓰기절차.md §4.7-5",
+   "match": "일치",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음 · 지정 일부 없음",
+   "where": "platform/backend/system_server.py:163",
+   "note": "정보층 선언을 고치는 화면은 없다(층 config는 사람이 파일로 고친다) · bootstrap 화면 줄은 시작 전 패널에 원문으로 보인다(이번 회차) · 선언 변경 갈래는 branch_compare schema_* 로 원본=v2 확인"
+  },
+  "test": "t_boot_end_03_queue_line",
+  "test_how": "orphan_anchor 큐 1건 상태로 bootstrap → 보류 줄 · 큐 불변",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "BOOT-END-04",
+  "flow": "bootstrap",
+  "stage": "config 영향 범위",
+  "input": "doc_registry.json config_parts(칸 해시) · 지금 config",
+  "condition": "지난 인입이 쓴 칸 해시와 지금을 칸별 대조 → 추출 다시 / 재구축 LLM 0 / 영향 없음 줄",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음",
+  "output": "화면 줄",
+  "next": [
+   "BOOT-END-05",
+   "SCH-22"
+  ],
+  "code": [
+   {
+    "file": "run.py",
+    "line": 389,
+    "func": "cmd_bootstrap",
+    "anchor": "for ln in config_scope.lines(config_scope.impact()):"
+   }
+  ],
+  "structure_doc": {
+   "ref": "05_조절_지도.md 「바꾸면 다시 도는 범위」",
+   "match": "일치",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/7_구현규격과검증.md config 칸의 영향 범위",
+   "match": "일치",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음 · 지정 일부 없음",
+   "where": "platform/backend/system_server.py:163",
+   "note": "정보층 선언을 고치는 화면은 없다(층 config는 사람이 파일로 고친다) · bootstrap 화면 줄은 시작 전 패널에 원문으로 보인다(이번 회차) · 선언 변경 갈래는 branch_compare schema_* 로 원본=v2 확인"
+  },
+  "test": "t_boot_end_04_impact",
+  "test_how": "인입 뒤 relations 하나 추가 → 「추출 다시」 줄에 그 문서",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "BOOT-END-05",
+  "flow": "bootstrap",
+  "stage": "동의어 점검 한 줄",
+  "input": "alias_review 규칙",
+  "condition": "규칙 점검 결과가 0이 아니면 한 줄(LLM 0 · 쓰기 0)",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음",
+  "output": "화면 줄",
+  "next": [],
+  "code": [
+   {
+    "file": "run.py",
+    "line": 393,
+    "func": "cmd_bootstrap",
+    "anchor": "_ln = alias_review.summary_line()"
+   }
+  ],
+  "structure_doc": {
+   "ref": "미확인",
+   "match": "미확인",
+   "note": ""
+  },
+  "spec": {
+   "ref": "미확인",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음 · 지정 일부 없음",
+   "where": "platform/backend/system_server.py:163",
+   "note": "정보층 선언을 고치는 화면은 없다(층 config는 사람이 파일로 고친다) · bootstrap 화면 줄은 시작 전 패널에 원문으로 보인다(이번 회차) · 선언 변경 갈래는 branch_compare schema_* 로 원본=v2 확인"
+  },
+  "test": "t_boot_end_05_alias_line",
+  "test_how": "충돌 별칭 상태에서 bootstrap → 한 줄 · rc 불변",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "BOOT-CONF-01",
+  "flow": "bootstrap",
+  "stage": "골격 확정(뷰 대조)",
+  "input": "layers/<층>/skeleton.json · 파생 대표 흐름",
+  "condition": "문법 위반이면 거부 · seed 없음/인라인(flat)이면 거부 · --io json이면 확정 거부 · 비대화형이면 거부 · y면 skeleton.prev.json + 확정 기록(by·at·sha) · N이면 거부 · bootstrap은 이 기록을 읽지 않는다",
+  "site": "prep.skeleton_confirm",
+  "options": [
+   "맞다 — 확정",
+   "아니다 — 확정하지 않음"
+  ],
+  "human_can_set": "y/N만(터미널) · json 통로는 거부",
+  "output": "확정 기록 · 다음 줄 python run.py bootstrap",
+  "next": [
+   "BOOT-ENT-01"
+  ],
+  "code": [
+   {
+    "file": "cli/skeleton.py",
+    "line": 291,
+    "func": "cmd_confirm",
+    "anchor": "if _io.on():"
+   },
+   {
+    "file": "cli/skeleton.py",
+    "line": 297,
+    "func": "cmd_confirm",
+    "anchor": "if not _screen.interactive():"
+   },
+   {
+    "file": "cli/skeleton.py",
+    "line": 305,
+    "func": "cmd_confirm",
+    "anchor": "if not _screen.answer("
+   }
+  ],
+  "structure_doc": {
+   "ref": "00_칸_대장.md 0.1 「사람이 확정해 심는다」",
+   "match": "어긋남",
+   "note": "bootstrap은 확정 여부를 보지 않고 심는다"
+  },
+  "spec": {
+   "ref": "docs/spec/3_구조.md §3.7 조건 ③ 「확정 전에 bootstrap의 파생 대표 흐름 뷰로 대조」",
+   "match": "어긋남",
+   "note": "코드 순서는 확정 → bootstrap(다음 줄) · 미확정 seed도 bootstrap이 심음"
+  },
+  "screen": {
+   "match": "해당 없음",
+   "where": "platform/backend/flows.py:198",
+   "note": "prep_confirm 흐름이 「bootstrap 뒤 골격 확정」으로 부르고 json 통로라 늘 거부 문면으로 끝남 — 화면 조작(지정 수단) 없음. 화면이 하는 범위의 동작은 원본과 같다(path_compare)"
+  },
+  "test": "t_boot_conf_01_confirm_gate",
+  "test_how": "확정 기록 없는 seed로 bootstrap → 심김(현 동작 고정) · --io json skeleton-confirm → rc≠0 · 기록 미생성",
+  "scope": "범위 안",
+  "defect": "확정 기록과 심기가 연결되지 않아 미확정 골격이 그대로 좌표계가 된다",
+  "reached": "못 닿음 — 비대화형 갈래(작업대는 늘 대화형)"
+ },
+ {
+  "id": "BOOT-SCR-01",
+  "flow": "bootstrap",
+  "stage": "작업대 세계 준비",
+  "input": "platform World.fresh",
+  "condition": "mock 세계: init --fresh --all → bootstrap · 탐침 세계: 레포 layers 복사 → init --fresh --all --yes → bootstrap → PREP_BUILTIN 등록 · 각 rc만 setup에 저장하고 실패해도 흐름을 계속 준비",
+  "site": null,
+  "options": [],
+  "human_can_set": "화면에서 없음",
+  "output": "setup [(argv, rc)]",
+  "next": [],
+  "code": [
+   {
+    "file": "platform/backend/system_server.py",
+    "line": 163,
+    "func": "World.fresh",
+    "anchor": "[\"init\", \"--fresh\", \"--all\"], [\"bootstrap\"]"
+   }
+  ],
+  "structure_doc": {
+   "ref": "미확인",
+   "match": "미확인",
+   "note": ""
+  },
+  "spec": {
+   "ref": "미확인",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "없음",
+   "where": "platform/web/index.html:929",
+   "note": "rc만 표시 · bootstrap 화면 줄·멈춤 사유 없음 — 화면 조작(지정 수단) 없음. 화면이 하는 범위의 동작은 원본과 같다(path_compare)"
+  },
+  "test": "t_boot_scr_01_setup_rc",
+  "test_how": "seed를 깨뜨린 fixtures로 세계 준비 → setup bootstrap rc 1인데 흐름 단계가 그대로 시작되는지",
+  "scope": "범위 안",
+  "defect": "bootstrap rc≠0이어도 세계 준비가 멈추지 않는다",
+  "reached": "못 닿음 — v2 서버 코드(원본 밖) — 화면 세계를 만들 때마다 지나지만 원본 추적 대상이 아님 · ui_any_check · ui_header_check로 확인"
+ },
+ {
+  "id": "SCH-01",
+  "flow": "스키마영향",
+  "stage": "좌표 카테고리 → 좌표 층",
+  "input": "schemas/blocks.json process_coord.process_ref.target_category · common home",
+  "condition": "COORD_CATEGORY는 import 시점에 blocks.json에서 읽음 · coord_layer() = 그 카테고리의 home(카탈로그) · home 없으면 NoCoordLayer",
+  "site": null,
+  "options": [],
+  "human_can_set": "blocks.json(레포 자산) · common home",
+  "output": "좌표 층 이름 → 태거·스냅샷 몫·킷 --coord-layer",
+  "next": [
+   "SCH-07",
+   "SCH-12"
+  ],
+  "code": [
+   {
+    "file": "core/state/bootstrap.py",
+    "line": 78,
+    "func": "(module)",
+    "anchor": "COORD_CATEGORY = json.loads("
+   },
+   {
+    "file": "core/state/bootstrap.py",
+    "line": 109,
+    "func": "coord_layer",
+    "anchor": "if lay is None:"
+   }
+  ],
+  "structure_doc": {
+   "ref": "05_조절_지도.md 좌표(2.8)",
+   "match": "일치",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/7_구현규격과검증.md 좌표 층",
+   "match": "일치",
+   "note": ""
+  },
+  "screen": {
+   "match": "없음",
+   "where": "",
+   "note": ""
+  },
+  "test": "t_sch_01_coord_layer",
+  "test_how": "common.json Process home을 quality로(골격도 옮김) → coord_layer()=quality · 등록 패키지 몫·태깅 층 바뀜 / home 삭제 → 인입 NoCoordLayer",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "못 닿음 — 표본 스키마에 없는 선언 조합(좌표 카테고리의 home 없음) — 고정 표본을 새로 만들어야 섬"
+ },
+ {
+  "id": "SCH-02",
+  "flow": "스키마영향",
+  "stage": "카테고리 home → 구축 해소 층",
+  "input": "common categories.<C>.home · 스키마/추출 category",
+  "condition": "layer_of_category(C)가 None(카탈로그 밖)이면 노드 0 + invalid_category 큐 · 있으면 그 home 그래프에서 매칭·생성",
+  "site": null,
+  "options": [],
+  "human_can_set": "common.json",
+  "output": "노드가 사는 그래프 · 큐",
+  "next": [],
+  "code": [
+   {
+    "file": "core/build/build.py",
+    "line": 311,
+    "func": "Builder.resolve_entity",
+    "anchor": "if layer_of_category(category) is None:"
+   }
+  ],
+  "structure_doc": {
+   "ref": "03_구축.md 「카테고리가 카탈로그 밖」",
+   "match": "일치",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/3_구조.md §3.1",
+   "match": "일치",
+   "note": ""
+  },
+  "screen": {
+   "match": "미확인",
+   "where": "",
+   "note": ""
+  },
+  "test": "t_sch_02_invalid_category",
+  "test_how": "스키마 entity category를 카탈로그 밖 이름으로 → 인입 시 invalid_category 1 · 노드 0 (단, 사전 점검 G4C에서 먼저 멈추는지도 확인)",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "못 닿음 — 표본 스키마에 없는 선언 조합(카탈로그 밖 카테고리) — 고정 표본을 새로 만들어야 섬"
+ },
+ {
+  "id": "SCH-03",
+  "flow": "스키마영향",
+  "stage": "target_layer ↔ home (G4C)",
+  "input": "스키마 field target_layer · common home",
+  "condition": "target_layer가 있고 그 category의 home과 다르면 G4C FAIL(등록 관문 · bootstrap 재대조 · 인입 사전 점검)",
+  "site": null,
+  "options": [],
+  "human_can_set": "스키마 target_layer · common home",
+  "output": "G4C FAIL",
+  "next": [],
+  "code": [
+   {
+    "file": "kit/gate_checks.py",
+    "line": 248,
+    "func": "check_vocab",
+    "anchor": "if tl and homes.get(v) and tl != homes[v]:"
+   }
+  ],
+  "structure_doc": {
+   "ref": "03_구축.md entity 어디서",
+   "match": "일치",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md ④스키마 단",
+   "match": "일치",
+   "note": ""
+  },
+  "screen": {
+   "match": "미확인",
+   "where": "",
+   "note": ""
+  },
+  "test": "t_sch_03_target_layer",
+  "test_how": "common home만 바꿈(스키마 그대로) → bootstrap 재대조 FAIL · ingest-file 사전 점검 멈춤",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "못 닿음 — 표본 스키마에 없는 선언 조합(target_layer와 home이 다름) — 고정 표본을 새로 만들어야 섬"
+ },
+ {
+  "id": "SCH-04",
+  "flow": "스키마영향",
+  "stage": "층 어휘 → G4C",
+  "input": "층 config categories ∪ uses (등록 관문은 입력 패키지 layer_vocabulary 우선)",
+  "condition": "field category/target_category가 그 층이 말하는 카테고리 밖이면 FAIL · 등록 관문은 input_package.json의 layer_vocabulary(생성 시점 사본)가 같은 층이면 그것을 쓰고, 재대조·사전 점검은 지금 config 파일을 읽는다",
+  "site": null,
+  "options": [],
+  "human_can_set": "층 config categories · uses",
+  "output": "G4C PASS/FAIL",
+  "next": [
+   "SCH-25"
+  ],
+  "code": [
+   {
+    "file": "kit/gate_checks.py",
+    "line": 46,
+    "func": "_vocab",
+    "anchor": "if lv.get(\"layer\") == layer and lv.get(\"categories\"):"
+   },
+   {
+    "file": "kit/gate_checks.py",
+    "line": 237,
+    "func": "check_vocab",
+    "anchor": "spoken = set(cats) | set(voc.get(\"uses\") or [])"
+   },
+   {
+    "file": "cli/register/generate.py",
+    "line": 464,
+    "func": "_cmd_generate_package",
+    "anchor": "\"layer_vocabulary\": {\"layer\": layer,"
+   }
+  ],
+  "structure_doc": {
+   "ref": "00_칸_대장.md 1.5 G4C",
+   "match": "일치",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md ④스키마 단",
+   "match": "어긋남",
+   "note": "명세는 「층 목록」 대조 — 등록 관문이 생성 시점 패키지 사본을 우선하는 갈래는 서술 없음"
+  },
+  "screen": {
+   "match": "같음",
+   "where": "",
+   "note": "화면 경로에서 CLI와 같은 갈래로 닿음(지도 줄 추적 대조)"
+  },
+  "test": "t_sch_04_vocab_snapshot",
+  "test_how": "generate 뒤 층 config에서 카테고리 하나 삭제 → register 관문 재실행은 PASS(패키지 사본) · bootstrap 재대조는 FAIL",
+  "scope": "범위 안",
+  "defect": "등록 관문이 낡은 패키지 어휘로 통과할 수 있다(재대조·사전 점검과 기준이 다름)",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "SCH-05",
+  "flow": "스키마영향",
+  "stage": "관계 목록 → G4D",
+  "input": "층 config relations",
+  "condition": "스키마 edges[].relation이 층 relations 밖이면 G4D FAIL",
+  "site": null,
+  "options": [],
+  "human_can_set": "층 config relations",
+  "output": "G4D",
+  "next": [],
+  "code": [
+   {
+    "file": "kit/gate_checks.py",
+    "line": 263,
+    "func": "check_vocab",
+    "anchor": "for e in edges if e.get(\"relation\") not in rels]"
+   }
+  ],
+  "structure_doc": {
+   "ref": "00_칸_대장.md 1.5",
+   "match": "일치",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md ④",
+   "match": "일치",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "",
+   "note": "화면 경로에서 CLI와 같은 갈래로 닿음(지도 줄 추적 대조)"
+  },
+  "test": "t_sch_05_relations",
+  "test_how": "relations에서 cp 스키마가 쓰는 관계 삭제 → bootstrap 재대조 FAIL G4D · 다음 줄 relations",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "SCH-06",
+  "flow": "스키마영향",
+  "stage": "관계 패턴 → G4E · 커밋 게이트",
+  "input": "층 relation_patterns + common parent_pairs(두 카테고리를 다 말하는 층)",
+  "condition": "등록: (from cat, rel, to cat)이 패턴 ∪ 걸린 쌍 밖이면 G4E FAIL · 인입: core/build/gate가 같은 합(layer_patterns)으로 엣지를 거르고 밖이면 거부 기록",
+  "site": null,
+  "options": [],
+  "human_can_set": "relation_patterns · parent_pairs",
+  "output": "G4E · 엣지 채택/거부(work/gate_rejects.json)",
+  "next": [],
+  "code": [
+   {
+    "file": "kit/gate_checks.py",
+    "line": 268,
+    "func": "check_vocab",
+    "anchor": "ok_tri = {(p.get(\"src\"), p.get(\"rel\"), p.get(\"dst\")) for p in pats} | _pair_triples(spoken)"
+   },
+   {
+    "file": "core/build/gate.py",
+    "line": 60,
+    "func": "_index",
+    "anchor": "pats = catalog.layer_patterns(cfg)"
+   }
+  ],
+  "structure_doc": {
+   "ref": "00_전체_지도.md 흐름 한 장 「commit gate config relation_patterns only」",
+   "match": "어긋남",
+   "note": "코드는 parent_pairs 삼항도 허용(03_구축.md:67은 일치)"
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md ④",
+   "match": "일치",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "",
+   "note": "화면 경로에서 CLI와 같은 갈래로 닿음(지도 줄 추적 대조)"
+  },
+  "test": "t_sch_06_patterns",
+  "test_how": "relation_patterns에서 삼항 하나 삭제 → bootstrap 재대조 G4E FAIL · 그 삼항의 산문 엣지가 인입에서 gate_rejects로",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "SCH-07",
+  "flow": "스키마영향",
+  "stage": "스냅샷 → 등록 생성 입력",
+  "input": "data/skeleton_closed_list.json(좌표 층 몫 + 등록 층 자기 골격)",
+  "condition": "registration_list(층, coord_layer()) — 스냅샷이 없으면 빈 목록(조용히) · surfaces에 canonical·aliases·tier·category·몫",
+  "site": null,
+  "options": [],
+  "human_can_set": "seed · 대장 → bootstrap",
+  "output": "input_package.json system.skeleton_closed_list",
+  "next": [
+   "SCH-08"
+  ],
+  "code": [
+   {
+    "file": "cli/register/generate.py",
+    "line": 412,
+    "func": "_cmd_generate_package",
+    "anchor": "_sk_nodes = tagger.registration_list(layer, coord_layer())"
+   },
+   {
+    "file": "parser/tagger.py",
+    "line": 175,
+    "func": "registration_list",
+    "anchor": "out = [dict(n, 몫=SHARE_COORD) for n in closed_list(coord, path)]"
+   }
+  ],
+  "structure_doc": {
+   "ref": "01_등록_흐름.md 시스템 2",
+   "match": "일치",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "",
+   "note": "화면 경로에서 CLI와 같은 갈래로 닿음(지도 줄 추적 대조)"
+  },
+  "test": "t_sch_07_package_list",
+  "test_how": "ALIASES에 별칭 추가 → bootstrap → register generate 패키지 surfaces에 그 별칭 · bootstrap 전(스냅샷 없음)이면 count 0",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "SCH-08",
+  "flow": "스키마영향",
+  "stage": "스냅샷 → G4H 골격 값 열",
+  "input": "스냅샷 · knobs skeleton_column_pct",
+  "condition": "entity 열 값 중 골격 목록 맞춤 비율 ≥ 문턱이면 FAIL(좌표 몫 다수면 process_group/ref로, 자기 몫이면 anchor로 안내) · 스냅샷·좌표 층을 못 받으면 생략",
+  "site": null,
+  "options": [],
+  "human_can_set": "knobs skeleton_column_pct · seed",
+  "output": "G4H",
+  "next": [],
+  "code": [
+   {
+    "file": "kit/gate_checks.py",
+    "line": 307,
+    "func": "check_skeleton_columns",
+    "anchor": "if len(hit) * 100 >= pct * len(vals):"
+   },
+   {
+    "file": "cli/register/gate.py",
+    "line": 53,
+    "func": "harness",
+    "anchor": "pkg += [\"--closed-list\", str(store.path(store.SKELETON_LIST))]"
+   }
+  ],
+  "structure_doc": {
+   "ref": "00_칸_대장.md 1.5 G4H",
+   "match": "일치",
+   "note": ""
+  },
+  "spec": {
+   "ref": "미확인",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "",
+   "note": "화면 경로에서 CLI와 같은 갈래로 닿음(지도 줄 추적 대조)"
+  },
+  "test": "t_sch_08_g4h",
+  "test_how": "표본 entity 열 값을 골격 이름과 같게 → G4H FAIL · ALIASES에서 빼고 bootstrap → PASS",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "SCH-09",
+  "flow": "스키마영향",
+  "stage": "스냅샷 → G4K anchor 대상",
+  "input": "스냅샷 전 층 · 스키마 anchor target_category(생략=Process)",
+  "condition": "anchor 열 낱값이 대상 카테고리 노드에 하나도 안 맞으면 FAIL · 일부만이면 보고 · 스냅샷 파일 없으면 생략(bootstrap 전)",
+  "site": null,
+  "options": [],
+  "human_can_set": "스키마 target_category · seed",
+  "output": "G4K",
+  "next": [],
+  "code": [
+   {
+    "file": "kit/gate_checks.py",
+    "line": 357,
+    "func": "check_anchor_columns",
+    "anchor": "cat = spec.get(\"target_category\") or tables.COORD_CATEGORY"
+   }
+  ],
+  "structure_doc": {
+   "ref": "00_칸_대장.md 1.5",
+   "match": "없음",
+   "note": "G4K 미기재(G4C·D·E·H·I만)"
+  },
+  "spec": {
+   "ref": "미확인",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "",
+   "note": "화면 경로에서 CLI와 같은 갈래로 닿음(지도 줄 추적 대조)"
+  },
+  "test": "t_sch_09_g4k",
+  "test_how": "target_category를 FailureEffect로 → flat 골격 4개와 대조 · 스냅샷 삭제 → 생략 줄",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "SCH-10",
+  "flow": "스키마영향",
+  "stage": "attach_to_field → G4J · 표 부착",
+  "input": "스키마 fields role attribute/content의 attach_to_field",
+  "condition": "대상이 선언된 entity·anchor가 아니면 등록 G4J FAIL · 재대조·사전 점검은 ⚠(멈추지 않음) · 인입 표 구축은 그 값을 보류(ATTACH_NOT_TARGET) · 대상 셀이 비면 아무것도 안 함",
+  "site": null,
+  "options": [],
+  "human_can_set": "스키마(재등록 --schema-only)",
+  "output": "G4J · 보류 사유",
+  "next": [],
+  "code": [
+   {
+    "file": "kit/gate_checks.py",
+    "line": 456,
+    "func": "check_attach",
+    "anchor": "bad = attach_problems(schema, block_fields)"
+   },
+   {
+    "file": "cli/register/recheck.py",
+    "line": 119,
+    "func": "run",
+    "anchor": "for a in j.get(\"attach\") or []:"
+   },
+   {
+    "file": "core/build/table.py",
+    "line": 240,
+    "func": "_attach_hold",
+    "anchor": "return result.ATTACH_NOT_TARGET if attach_rule.kind_of"
+   }
+  ],
+  "structure_doc": {
+   "ref": "00_칸_대장.md 1.5",
+   "match": "없음",
+   "note": "G4J 미기재"
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md ④ 「부착 대상 규칙(G4J)도 같은 하위 실행」",
+   "match": "일치",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "",
+   "note": "화면 경로에서 CLI와 같은 갈래로 닿음(지도 줄 추적 대조)"
+  },
+  "test": "t_sch_10_attach",
+  "test_how": "cp attribute의 attach_to_field를 context 필드로 → bootstrap ⚠ · 인입 시 그 값 보류(ATTACH_NOT_TARGET)",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "SCH-11",
+  "flow": "스키마영향",
+  "stage": "닫힌 목록 판 → 목록 밖 기억",
+  "input": "스냅샷 노드 canonical·aliases 내용 해시(list_version)",
+  "condition": "같은 표기·같은 판의 null 답은 다시 묻지 않음 · 별칭·노드가 하나라도 바뀌면 판이 달라져 다시 물음(LLM)",
+  "site": null,
+  "options": [],
+  "human_can_set": "seed ALIASES → bootstrap",
+  "output": "태깅 ask 목록",
+  "next": [],
+  "code": [
+   {
+    "file": "parser/tagger.py",
+    "line": 539,
+    "func": "tag",
+    "anchor": "ver = list_version(nodes) if layer else None"
+   }
+  ],
+  "structure_doc": {
+   "ref": "06_손잡이_대장.md 2.8",
+   "match": "일치",
+   "note": ""
+  },
+  "spec": {
+   "ref": "미확인",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "",
+   "note": "화면 경로에서 CLI와 같은 갈래로 닿음(지도 줄 추적 대조)"
+  },
+  "test": "t_sch_11_list_version",
+  "test_how": "ALIASES 무관 별칭 하나 추가 → bootstrap → 다음 파싱에서 기억 0 · 같은 표기 다시 물음",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "SCH-12",
+  "flow": "스키마영향",
+  "stage": "스냅샷 → 좌표 태깅 정확 일치",
+  "input": "core/paths 주입 data/skeleton_closed_list.json",
+  "condition": "태거 closed_list는 스냅샷 파일만 읽음(없으면 빈 목록 → 좌표 전부 목록 밖) · 그래프로 폴백 0",
+  "site": null,
+  "options": [],
+  "human_can_set": "seed → bootstrap",
+  "output": "process_ref/process_group · orphan_anchor",
+  "next": [],
+  "code": [
+   {
+    "file": "core/paths.py",
+    "line": 401,
+    "func": "bind_parser",
+    "anchor": "tagger.use_snapshot(lambda: data(store.SKELETON_LIST))"
+   },
+   {
+    "file": "parser/tagger.py",
+    "line": 149,
+    "func": "closed_list",
+    "anchor": "def closed_list(layer=None, path=None):"
+   }
+  ],
+  "structure_doc": {
+   "ref": "02_파싱과_추출.md SK→TG",
+   "match": "일치",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/2_계약.md 계약 4",
+   "match": "일치",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "",
+   "note": "화면 경로에서 CLI와 같은 갈래로 닿음(지도 줄 추적 대조)"
+  },
+  "test": "t_sch_12_snapshot_tag",
+  "test_how": "스냅샷 지우고 ingest-file CP01 → 좌표 미스 전량 · bootstrap 후 정확 일치",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "SCH-13",
+  "flow": "스키마영향",
+  "stage": "스냅샷 → 산문 부착·부모 후보",
+  "input": "스냅샷(좌표 층 몫) · 청크 process_ref",
+  "condition": "attach_candidates·parent_candidates가 스냅샷 노드(이름·별칭)에서 결정적으로 후보를 만듦 · 추출 지시 입력과 구축 재검증이 같은 함수",
+  "site": null,
+  "options": [],
+  "human_can_set": "seed → bootstrap",
+  "output": "추출 입력 · 구축 부모 판정",
+  "next": [],
+  "code": [
+   {
+    "file": "core/build/extract.py",
+    "line": 226,
+    "func": "attach_candidates",
+    "anchor": "snap = (store.read(store.SKELETON_LIST, {}).get(layer or coord_layer()) or {})"
+   }
+  ],
+  "structure_doc": {
+   "ref": "03_구축.md 개체별 부모",
+   "match": "일치",
+   "note": ""
+  },
+  "spec": {
+   "ref": "미확인",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "",
+   "note": "화면 경로에서 CLI와 같은 갈래로 닿음(지도 줄 추적 대조)"
+  },
+  "test": "t_sch_13_candidates",
+  "test_how": "seed에 하위 공정 추가 → bootstrap → 그 좌표 청크 후보에 새 노드",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "SCH-14",
+  "flow": "스키마영향",
+  "stage": "스냅샷 mtime → 판정 기억 열쇠",
+  "input": "스냅샷 파일 mtime · 사전 항목",
+  "condition": "기억 열쇠에 스냅샷 mtime이 들어 bootstrap 뒤 같은 실행 기억이 무효",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음",
+  "output": "판정 기억",
+  "next": [],
+  "code": [
+   {
+    "file": "core/build/build.py",
+    "line": 463,
+    "func": "Builder._memo_key",
+    "anchor": "sk = _st.path(_st.SKELETON_LIST)"
+   }
+  ],
+  "structure_doc": {
+   "ref": "03_구축.md 판정 기억",
+   "match": "일치",
+   "note": ""
+  },
+  "spec": {
+   "ref": "미확인",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음 · 지정 일부 없음",
+   "where": "",
+   "note": ""
+  },
+  "test": "t_sch_14_memo",
+  "test_how": "(단위) 스냅샷 touch → _memo_key 값 변화",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "SCH-15",
+  "flow": "스키마영향",
+  "stage": "스냅샷·사전 → 보류 재시도 지문",
+  "input": "스냅샷 · 사전 · 좌표 학습",
+  "condition": "내용 해시가 바뀌면 다음 인입 마무리에서 retry_orphans가 돈다(그래프 수가 같아도)",
+  "site": null,
+  "options": [],
+  "human_can_set": "seed · 별칭 → bootstrap",
+  "output": "재시도 실행 여부",
+  "next": [],
+  "code": [
+   {
+    "file": "core/build/retry.py",
+    "line": 76,
+    "func": "_material_print",
+    "anchor": "for name in (store.SKELETON_LIST, store.DICTIONARY):"
+   }
+  ],
+  "structure_doc": {
+   "ref": "03_구축.md 큐 · 지문",
+   "match": "일치",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/4_쓰기절차.md §4.7-5",
+   "match": "일치",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "",
+   "note": "화면 경로에서 CLI와 같은 갈래로 닿음(지도 줄 추적 대조)"
+  },
+  "test": "t_sch_15_retry_fp",
+  "test_how": "orphan 큐 상태에서 ALIASES로 그 표기 추가 → bootstrap → 다음 인입 마무리에서 연결",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "SCH-16",
+  "flow": "스키마영향",
+  "stage": "골격 카테고리 개체 → 잠정 노드/orphan",
+  "input": "층 config skeleton.category · COORD_CATEGORY",
+  "condition": "골격 카테고리 개체가 매칭이 아니면: 좌표 카테고리(Process)면 잠정 골격 노드 · 그 밖 골격(닫힌 분류 FailureEffect 등)은 노드 0 + orphan_anchor",
+  "site": null,
+  "options": [],
+  "human_can_set": "config skeleton.category",
+  "output": "잠정 노드 · orphan_anchor",
+  "next": [],
+  "code": [
+   {
+    "file": "core/build/build.py",
+    "line": 482,
+    "func": "Builder._skeleton_miss",
+    "anchor": "if category == COORD_CATEGORY:"
+   }
+  ],
+  "structure_doc": {
+   "ref": "03_구축.md entity — 골격 카테고리 조회 전용",
+   "match": "일치",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/3_구조.md 골격 밖 이름",
+   "match": "일치",
+   "note": ""
+  },
+  "screen": {
+   "match": "미확인",
+   "where": "",
+   "note": ""
+  },
+  "test": "t_sch_16_skeleton_miss",
+  "test_how": "품질 문서에 골격 밖 FailureEffect 표기 → orphan_anchor · Process 골격 밖 표기 → 잠정 노드",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "못 닿음 — 표본 스키마에 없는 선언 조합(닫힌 골격 개체 미매칭) — 고정 표본을 새로 만들어야 섬"
+ },
+ {
+  "id": "SCH-17",
+  "flow": "스키마영향",
+  "stage": "사전 seed 등재 → 판정 LLM 0",
+  "input": "data/dictionary(bootstrap register) · 이름 규칙",
+  "condition": "gated()의 ① 사전 조회가 맞으면 LLM 없이 붙음 · scope_categories(cfg)가 이름 키(공정 접두)를 정함",
+  "site": null,
+  "options": [],
+  "human_can_set": "seed ALIASES",
+  "output": "판정 경로 사전 히트",
+  "next": [],
+  "code": [
+   {
+    "file": "core/matcher.py",
+    "line": 336,
+    "func": "gated",
+    "anchor": "scope_cats = scope_categories(cfg)"
+   }
+  ],
+  "structure_doc": {
+   "ref": "03_구축.md entity ①",
+   "match": "일치",
+   "note": ""
+  },
+  "spec": {
+   "ref": "미확인",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "",
+   "note": "화면 경로에서 CLI와 같은 갈래로 닿음(지도 줄 추적 대조)"
+  },
+  "test": "t_sch_17_dict_hit",
+  "test_how": "ALIASES에 문서 표기 추가 → bootstrap → 인입 판정 호출 수 감소·경로 사전",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "SCH-18",
+  "flow": "스키마영향",
+  "stage": "겸 also → 후보·추출 어휘",
+  "input": "common categories.<C>.also",
+  "condition": "matcher 후보에 C를 겸하는 노드(tier 기준) 포함 · 추출 묻는 목록 정의문 끝에 겸 한 줄 · 카탈로그 못 읽으면 겸 없음",
+  "site": null,
+  "options": [],
+  "human_can_set": "common also",
+  "output": "후보 집합 · 추출 입력(extract_key 변화)",
+  "next": [],
+  "code": [
+   {
+    "file": "core/matcher.py",
+    "line": 270,
+    "func": "_hosts",
+    "anchor": "return catalog.hosts(category)"
+   },
+   {
+    "file": "core/build/extract.py",
+    "line": 390,
+    "func": "categories_with_also",
+    "anchor": "lines = catalog.also_lines()"
+   }
+  ],
+  "structure_doc": {
+   "ref": "03_구축.md ②후보 수집",
+   "match": "일치",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/3_구조.md also",
+   "match": "일치",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "",
+   "note": "화면 경로에서 CLI와 같은 갈래로 닿음(지도 줄 추적 대조)"
+  },
+  "test": "t_sch_18_also",
+  "test_how": "Process also 제거 → 자기 좌표 규칙 꺼짐 · 추출 재사용 판 바뀜(추출 다시)",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "SCH-19",
+  "flow": "스키마영향",
+  "stage": "이름 규칙(no_path·parent_pairs) → 노드 이름",
+  "input": "common categories.no_path · parent_pairs · sep",
+  "condition": "경로 씀 카테고리 ∪ nest는 이름에 부모 접두 · 좌표 없으면 노드 0(_no_coord) · no_path면 이름 그대로",
+  "site": null,
+  "options": [],
+  "human_can_set": "common no_path · parent_pairs",
+  "output": "canonical · 큐",
+  "next": [],
+  "code": [
+   {
+    "file": "core/build/naming.py",
+    "line": 20,
+    "func": "scope_categories",
+    "anchor": "rule = catalog.naming_rule()"
+   },
+   {
+    "file": "core/build/build.py",
+    "line": 314,
+    "func": "Builder.resolve_entity",
+    "anchor": "if category in scope_categories(self.cfg) and not parent_canonical:"
+   }
+  ],
+  "structure_doc": {
+   "ref": "05_조절_지도.md 표 137",
+   "match": "일치",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/3_구조.md 이름 규칙",
+   "match": "일치",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "",
+   "note": "화면 경로에서 CLI와 같은 갈래로 닿음(지도 줄 추적 대조)"
+  },
+  "test": "t_sch_19_naming",
+  "test_how": "FailureMode에 no_path 사유 추가 → 재구축 후 접두 없는 canonical",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "SCH-20",
+  "flow": "스키마영향",
+  "stage": "value_categories → 산문 값",
+  "input": "층 config value_categories(home 기준)",
+  "condition": "선언된 카테고리 개체만 값을 받음 · 추출 입력에 들어가 판이 바뀜 · 형이 틀리면 bootstrap ⓖ",
+  "site": null,
+  "options": [],
+  "human_can_set": "층 config",
+  "output": "산문 값 속성",
+  "next": [],
+  "code": [
+   {
+    "file": "core/build/extract.py",
+    "line": 342,
+    "func": "_payload",
+    "anchor": "\"value_categories\": _values.categories(cfg),"
+   }
+  ],
+  "structure_doc": {
+   "ref": "미확인",
+   "match": "미확인",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/3_구조.md 층 config 키 일람",
+   "match": "일치",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "",
+   "note": "화면 경로에서 CLI와 같은 갈래로 닿음(지도 줄 추적 대조)"
+  },
+  "test": "t_sch_20_value_categories",
+  "test_how": "value_categories 삭제 → 산문 값 0 · bootstrap 영향 줄 「추출 다시」",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "SCH-21",
+  "flow": "스키마영향",
+  "stage": "층 prompts → 지시문",
+  "input": "층 config prompts.<structure|extract|reinforce|judge>",
+  "condition": "값이 있는 층마다 「## 층 어휘 — 층」 절을 지시문 끝에 붙임",
+  "site": null,
+  "options": [],
+  "human_can_set": "층 config prompts",
+  "output": "LLM 입력",
+  "next": [],
+  "code": [
+   {
+    "file": "core/llm/gateway.py",
+    "line": 461,
+    "func": "prompt_for",
+    "anchor": "hint = ((cfg or {}).get(\"prompts\") or {}).get(key)"
+   }
+  ],
+  "structure_doc": {
+   "ref": "05_조절_지도.md",
+   "match": "미확인",
+   "note": ""
+  },
+  "spec": {
+   "ref": "미확인",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "",
+   "note": "화면 경로에서 CLI와 같은 갈래로 닿음(지도 줄 추적 대조)"
+  },
+  "test": "t_sch_21_prompts",
+  "test_how": "prompts.judge 추가 → 판정 지시문 끝에 절",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "SCH-22",
+  "flow": "스키마영향",
+  "stage": "추출 갈래 칸 해시 → 추출 재사용",
+  "input": "LAYER 추출 칸 · COMMON also · uses 정의문",
+  "condition": "extract_key가 바뀌면 산문 추출·목차 노드화 보존분을 재사용하지 않음 · 구축 갈래(relation_patterns·home·no_path·parent_pairs·sep)는 판에 안 듦",
+  "site": null,
+  "options": [],
+  "human_can_set": "config",
+  "output": "재추출 여부",
+  "next": [],
+  "code": [
+   {
+    "file": "core/state/config_scope.py",
+    "line": 91,
+    "func": "extract_key",
+    "anchor": "def extract_key(cfg):"
+   }
+  ],
+  "structure_doc": {
+   "ref": "05_조절_지도.md",
+   "match": "일치",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/7_구현규격과검증.md config 영향 범위",
+   "match": "일치",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "",
+   "note": "화면 경로에서 CLI와 같은 갈래로 닿음(지도 줄 추적 대조)"
+  },
+  "test": "t_sch_22_extract_key",
+  "test_how": "relation_patterns만 바꿈 → 추출 체크포인트 재사용 · categories 정의문 바꿈 → 재추출",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "SCH-23",
+  "flow": "스키마영향",
+  "stage": "AXIS_LABELS → 극성 축",
+  "input": "seed AXIS_LABELS → 스냅샷 axis",
+  "condition": "polarity.axis()가 스냅샷 모든 층 axis를 합침(파일 mtime으로 기억)",
+  "site": null,
+  "options": [],
+  "human_can_set": "seed AXIS_LABELS",
+  "output": "극성 한정어",
+  "next": [],
+  "code": [
+   {
+    "file": "core/build/polarity.py",
+    "line": 36,
+    "func": "axis",
+    "anchor": "for snap in (store.read(store.SKELETON_LIST, {}) or {}).values():"
+   }
+  ],
+  "structure_doc": {
+   "ref": "06_손잡이_대장.md 2.8",
+   "match": "일치",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/3_구조.md ⑷",
+   "match": "일치",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "",
+   "note": "화면 경로에서 CLI와 같은 갈래로 닿음(지도 줄 추적 대조)"
+  },
+  "test": "t_sch_23_axis",
+  "test_how": "AXIS_LABELS 값 추가 → bootstrap → polarity.axis()에 반영",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "SCH-24",
+  "flow": "스키마영향",
+  "stage": "층 등록부 하류",
+  "input": "data/registry.json",
+  "condition": "운영 코드에서 읽는 자리 없음 — 등록 리허설이 seed 자료로 복사할 뿐(SEED_DATA)",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음",
+  "output": "없음",
+  "next": [],
+  "code": [
+   {
+    "file": "cli/register/rehearsal.py",
+    "line": 37,
+    "func": "(module)",
+    "anchor": "SEED_DATA = (store.SKELETON_LIST, store.DICTIONARY, store.SURFACE_BOOK, store.REGISTRY)"
+   }
+  ],
+  "structure_doc": {
+   "ref": "미확인",
+   "match": "미확인",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/7_구현규격과검증.md registry.json 「등록부 조회」",
+   "match": "어긋남",
+   "note": "조회 소비처 없음"
+  },
+  "screen": {
+   "match": "없음",
+   "where": "",
+   "note": ""
+  },
+  "test": "t_sch_24_registry_unused",
+  "test_how": "registry.json 삭제 후 register·ingest → 산출 불변(현 동작 고정)",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "못 닿음 — 상수 선언만 — 운영 경로에서 읽는 자리 없음(코드 읽기)"
+ },
+ {
+  "id": "SCH-25",
+  "flow": "스키마영향",
+  "stage": "인입 사전 점검 — 카탈로그·스키마 재대조",
+  "input": "catalog.problems · recheck.run(그 doc_type)",
+  "condition": "공통 config 단계가 bootstrap과 같은 catalog.problems로 실패면 파싱 전 멈춤 · doc_type마다 1회 재대조 FAIL이면 멈춤 · ⚠는 표시 후 진행",
+  "site": null,
+  "options": [],
+  "human_can_set": "config · 스키마",
+  "output": "인입 멈춤/진행",
+  "next": [],
+  "code": [
+   {
+    "file": "core/llm/preflight.py",
+    "line": 169,
+    "func": "_catalog",
+    "anchor": "bad = catalog.problems()"
+   },
+   {
+    "file": "cli/ingest.py",
+    "line": 559,
+    "func": "_preflight_once",
+    "anchor": "done[doc_type] = PF.schema_gate(doc_type)"
+   },
+   {
+    "file": "cli/preflight.py",
+    "line": 38,
+    "func": "schema_gate",
+    "anchor": "rows = [r for r in recheck.run() if r[0] == doc_type]"
+   }
+  ],
+  "structure_doc": {
+   "ref": "02_파싱과_추출.md 사전 점검",
+   "match": "일치",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/7_구현규격과검증.md 사전 점검 갈래",
+   "match": "일치",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "",
+   "note": "화면 경로에서 CLI와 같은 갈래로 닿음(지도 줄 추적 대조)"
+  },
+  "test": "t_sch_25_ingest_preflight",
+  "test_how": "config를 G4D FAIL 나게 바꾸고 bootstrap(rc0) 뒤 ingest-file → 파싱 0으로 멈춤",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "SCH-26",
+  "flow": "스키마영향",
+  "stage": "G4G 대장 커버리지(bootstrap 무관)",
+  "input": "스키마 fields · 등록 대장",
+  "condition": "스키마 필드에 대장 행이 없으면 FAIL — 층 config·스냅샷을 읽지 않음(bootstrap 영향 없음 · 대장 없으면 대상 아님)",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음",
+  "output": "G4G",
+  "next": [],
+  "code": [
+   {
+    "file": "kit/gate_checks.py",
+    "line": 167,
+    "func": "check_ledger_coverage",
+    "anchor": "def check_ledger_coverage(schema, mod):"
+   }
+  ],
+  "structure_doc": {
+   "ref": "00_칸_대장.md 1.5",
+   "match": "미확인",
+   "note": ""
+  },
+  "spec": {
+   "ref": "미확인",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "",
+   "note": "화면 경로에서 CLI와 같은 갈래로 닿음(지도 줄 추적 대조)"
+  },
+  "test": "t_sch_26_g4g_independent",
+  "test_how": "층 config·스냅샷 변경 전후 G4G 판정 동일",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ }
+]

@@ -30,6 +30,7 @@
 from __future__ import annotations
 
 import argparse
+import base64
 import json
 import os
 import shutil
@@ -43,9 +44,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "platform" / "backend"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from tools.io_compare import RS, _canon, _delta, _sha, snapshot  # noqa: E402 — 정규형 스냅샷은 io_compare와 한 규칙
 import views  # noqa: E402 — 층 그래프 읽기(GraphStore.for_layer 한 입구)
+import layers_edit  # noqa: E402 — 정보층 패널 조작(층 config · 공통 config 고침)
 import system_server  # noqa: E402 — 세계 준비(fixture 사본 · init · bootstrap · pre)를 화면과 같은 코드로
+import flow_map  # noqa: E402 — 지도 줄 · 지점 id
 
 SCEN = Path(__file__).resolve().parent / "path_scenarios"
 #: 합격 줄의 태그 — 실호출 탐침 요약 표의 줄(11 보고 9줄 + 13 보고 4줄: gate_say · reinforce · alias_review · embed)
@@ -62,7 +66,8 @@ WAIT = 600
 def snap(home, work):
     """io_compare의 스냅샷(그래프 정규형 해시 · data · registry) + 작업 단(인입 기록 · 파싱 결과 · 내보낸 판정표)
     + 층별 그래프 노드 · 엣지 수(다를 때 사람이 읽을 숫자)."""
-    home, roots = Path(home), (str(work),)
+    import llm_live
+    home, roots = Path(home), (llm_live.root_forms(work),)   # 한 자리 = 그 경로의 모든 꼴(Windows 짧은 · 긴 이름)
     s = snapshot(home, roots)
     nm, counts = {}, {}
     for layer in sorted(p.name for p in (home / "data").iterdir() if p.is_dir()) if (home / "data").is_dir() else []:
@@ -84,6 +89,53 @@ def snap(home, work):
             s["files"][rel] = _sha(v)
     s["counts"] = counts
     return s
+
+
+# ---------------------------------------------------------------- 흐름 추적(지도 줄)
+TRACE = None                                               # --trace 폴더(켰을 때) — platform/tools/flow_trace
+
+
+def trace_on(d):
+    """흐름 추적기를 켠다 — 색인을 만들고 이 프로세스 환경에 둔다(서버 · 세계 · 자식이 물려받는다)."""
+    global TRACE
+    import flow_map
+    TRACE = Path(d).resolve()
+    TRACE.mkdir(parents=True, exist_ok=True)
+    ix = TRACE / "index.json"
+    ix.write_text(json.dumps(flow_map.index(), ensure_ascii=False), encoding="utf-8")
+    os.environ.update(FLOW_TRACE_INDEX=str(ix), FLOW_TRACE_ROOT=str(ROOT))
+    here = str(Path(__file__).resolve().parent / "flow_trace")
+    os.environ["PYTHONPATH"] = os.pathsep.join(filter(None, (here, os.environ.get("PYTHONPATH"))))
+
+
+def trace_dir(name, side):
+    if TRACE is None:
+        return None
+    d = TRACE / name / side
+    shutil.rmtree(d, ignore_errors=True)
+    d.mkdir(parents=True, exist_ok=True)
+    os.environ["FLOW_TRACE_OUT"] = str(d)
+    return d
+
+
+def trace_take(d, seen):
+    """그 단계에 새로 생긴 추적 기록(시스템 명령 프로세스만 — 서버 자신 · 세계 준비는 뺀다) → {seq, hits}."""
+    if d is None:
+        return None
+    seq, hits = [], {}
+    for f in sorted(d.glob("*.json")):
+        if f.name in seen:
+            continue
+        seen.add(f.name)
+        t = json.loads(f.read_text(encoding="utf-8"))
+        if any(str(a).endswith("system_server.py") for a in t.get("argv") or []):
+            continue
+        for k in t.get("seq") or []:
+            if k not in hits:
+                seq.append(k)
+        for k, n in (t.get("hits") or {}).items():
+            hits[k] = hits.get(k, 0) + n
+    return {"seq": seq, "hits": hits}
 
 
 def _default(need):
@@ -162,13 +214,34 @@ def read_reqs(dirs):
     return rows
 
 
-def cli_path(sc):
+def _upload_body(sc):
+    """내 파일 흐름(`"custom"`) — 올릴 파일의 몸통(화면이 FileReader로 보내는 것과 같은 꼴)."""
+    f = ROOT / sc["custom"]["file"]
+    return {"name": f.name, "data": base64.b64encode(f.read_bytes()).decode("ascii")}
+
+
+def _custom_body(sc):
+    c = sc["custom"]
+    return {"file": Path(c["file"]).name, "reg_type": c.get("reg_type", ""), "layer": c.get("layer", ""), "start": c.get("start", "gen")}
+
+
+def cli_path(sc, name=""):
+    td = trace_dir(name, "cli")
     w = system_server.World(sc["flow"], BY, _probe(sc))
-    out = []
+    out, seen = [], set()
+    if sc.get("custom"):                                    # 내 파일 흐름 — 화면 단추와 같은 World 함수로 올리고 · 고른다
+        for ok, why in (w.upload(_upload_body(sc)), w.set_custom(_custom_body(sc))):
+            if not ok:
+                raise RuntimeError(f"내 파일 흐름 준비 실패 — {why}")
+    trace_take(td, seen)                                    # 세계 준비(init · bootstrap · pre)의 기록은 단계에 넣지 않는다
     try:
         for i, st in enumerate(sc["stages"]):
             # 한 단계 = 명령 한 줄, 또는 여러 줄([{"argv", "auto"}] — 흐름의 준비 줄은 auto: 서버처럼 기본 답)
             cmds = st["cli"] if isinstance(st["cli"][0], dict) else [{"argv": st["cli"]}]
+            for b in st.get("layers", []):                  # 사람이 손으로 고치던 층 config · 공통 config — 화면 패널과 같은 함수
+                ok, why = layers_edit.edit(w.home(), b)
+                if not ok:
+                    raise RuntimeError(f"단계 {st['name']} 정보층 고침 실패 — {why}")
             needs, r, dirs = [], {"rc": 0}, []
             for j, c in enumerate(cmds):
                 env = w.env
@@ -181,7 +254,8 @@ def cli_path(sc):
                 if r["rc"] != 0 and not c.get("keep"):
                     break
             r = {"rc": r["rc"], "needs": needs}
-            out.append({**r, "snap": snap(w.home(), w.work), "llm": None, "reqs": read_reqs(dirs) if w.probe is not None else None})
+            out.append({**r, "snap": snap(w.home(), w.work), "llm": None, "reqs": read_reqs(dirs) if w.probe is not None else None,
+                        "trace": trace_take(td, seen)})
             if r["rc"] != 0 and not st.get("may_fail"):
                 break
     finally:
@@ -216,7 +290,9 @@ def _port():
     return n
 
 
-def screen_path(sc):
+def screen_path(sc, name=""):
+    td = trace_dir(name, "screen")
+    seen = set()
     port = _port()
     pr = _probe(sc)
     extra = [] if pr is None else ["--probe"] + (["--book", pr["book"]] if pr["book"] else []) + (["--tape", pr["tape"]] if pr["tape"] else [])
@@ -233,9 +309,20 @@ def screen_path(sc):
                 if srv.poll() is not None or time.time() - t0 > WAIT:
                     raise RuntimeError("서버가 뜨지 않았다:\n" + srv.stdout.read().decode("utf-8", "replace")[-2000:])
                 time.sleep(0.3)
+        if sc.get("custom"):                                # 내 파일 흐름 — 화면의 올리기 · 「이 파일로 흐름 짜기」와 같은 요청
+            for path, body in (("/api/upload", _upload_body(sc)), ("/api/custom", _custom_body(sc))):
+                r = api.post(path, body)
+                if not r.get("ok"):
+                    raise RuntimeError(f"내 파일 흐름 준비 화면 거부 — {r.get('why')}")
+            s = api.get("/api/state")
         work = Path(s["home"]).parent
+        trace_take(td, seen)
         for i, st in enumerate(sc["stages"]):
             sv = st["screen"]
+            bad = next((x for x in (api.post("/api/layers", b) for b in st.get("layers", [])) if not x.get("ok")), None)
+            if bad:                                         # 정보층 패널 조작(화면) — CLI 경로는 같은 함수로 파일을 고친다
+                out.append({"rc": f"화면 거부 — {bad.get('why')}", "needs": [], "snap": {}, "llm": None})
+                break
             r = api.post("/api/start", {}) if sv.get("start") else api.post("/api/more", {"kind": sv["more"], "text": sv.get("text", "")})
             if not r.get("ok"):
                 out.append({"rc": f"화면 거부 — {r.get('why')}", "needs": [], "snap": {}, "llm": None})
@@ -264,7 +351,7 @@ def screen_path(sc):
             rc = next((x["rc"] for x in s["steps"][step0:] if x["rc"] not in (None, 0)), 0)
             llm = [x for x in api.get("/api/llm")["steps"] if x["step"] >= step0]
             reqs = read_reqs([work / "live" / f"step{k}" for k in range(step0, len(s["steps"]))]) if pr is not None else None
-            out.append({"rc": rc, "needs": needs, "snap": snap(s["home"], work), "llm": llm, "reqs": reqs})
+            out.append({"rc": rc, "needs": needs, "snap": snap(s["home"], work), "llm": llm, "reqs": reqs, "trace": trace_take(td, seen)})
             if rc != 0 and not st.get("may_fail"):
                 break
     finally:
@@ -392,6 +479,18 @@ def compare(name, sc, scr, cli, works=(None, None), tagsum=None):
                     s_["n"] += v["screen"]
                     s_["same"] = s_["same"] and v["same"]
                     s_["where"].append(f"{name}/{st['name']}")
+        ta, tb = a.get("trace"), b.get("trace")
+        if ta is not None and tb is not None:              # 지도 줄(흐름 추적) — 두 길이 같은 조건 · 같은 갈래를 지났나
+            ha, hb = set(ta["hits"]), set(tb["hits"])
+            if ha != hb:
+                good = ok = False
+                lines[head] = lines[head].replace(": 같음 —", ": 다름 —")
+            nr = lambda h: len({flow_map.rid(k) for k in h})               # noqa: E731 — 줄 수(지점 id는 줄로 모은다)
+            lines.append(f"       지도 줄(닿은 조건 · 갈래): 화면 {nr(ha)} / CLI {nr(hb)} · 지점 화면 {sum('#' in k for k in ha)} / "
+                         f"CLI {sum('#' in k for k in hb)} · {'같음' if ha == hb else '다름'}"
+                         + (f" — 화면만 {sorted(ha - hb)[:12]}" if ha - hb else "") + (f" · CLI만 {sorted(hb - ha)[:12]}" if hb - ha else ""))
+            sq = [k for k in ta["seq"] if "#" not in k]
+            lines.append(f"         차례: {' → '.join(sq[:30])}{' …' if len(sq) > 30 else ''}")
         lines += [f"     {x}" for x in d[:12]]
         files = a["snap"].get("files") or {}
         cnt = a["snap"].get("counts") or {}
@@ -407,7 +506,11 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description="화면 경로 ↔ CLI 경로 단계별 동치 검사")
     ap.add_argument("only", nargs="*")
     ap.add_argument("--keep", action="store_true")
+    ap.add_argument("--trace", metavar="DIR", help="흐름 추적기를 켠다 — 단계마다 지도 줄(조건 · 갈래) 닿음을 두 길에서 대조하고 DIR에 남긴다"
+                    " (덮음: platform/tools/flow_map.py cover DIR)")
     a = ap.parse_args(argv)
+    if a.trace:
+        trace_on(a.trace)
     for f in (sys.stdout, sys.stderr):
         if hasattr(f, "reconfigure"):
             f.reconfigure(encoding="utf-8", errors="replace")
@@ -417,8 +520,8 @@ def main(argv=None):
     all_ok, tagsum = True, {}
     for p in scs:
         sc = json.loads(p.read_text(encoding="utf-8"))
-        scr, w1 = screen_path(sc)
-        cli, w2 = cli_path(sc)
+        scr, w1 = screen_path(sc, p.stem)
+        cli, w2 = cli_path(sc, p.stem)
         lines, ok = compare(p.stem, sc, scr, cli, (w1, w2), tagsum)
         print("\n".join(lines), flush=True)
         all_ok = all_ok and ok

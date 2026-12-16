@@ -1,0 +1,4826 @@
+[
+ {
+  "id": "REG-GEN-01",
+  "flow": "등록",
+  "stage": "명령 입구 — 실호출 또는 mock 허락",
+  "input": "argv(generate/review/confirm)",
+  "condition": "명령이 generate·review·confirm(GATED)이면 require_live_or_allow를 지나야 함(실호출 준비 또는 --allow-mock; 세부 판정식은 미확인)",
+  "site": null,
+  "options": [],
+  "human_can_set": "--allow-mock 붙일지",
+  "output": "통과 또는 거부 종료",
+  "next": [
+   "REG-GEN-02"
+  ],
+  "code": [
+   {
+    "file": "cli/register/__main__.py",
+    "line": 78,
+    "func": "_run",
+    "anchor": "rest = require_live_or_allow(rest, command=f\"register {cmd}\")"
+   },
+   {
+    "file": "cli/register/confirm.py",
+    "line": 209,
+    "func": "GATED",
+    "anchor": "GATED = (\"generate\", \"review\", \"confirm\")"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md 「명령」",
+   "match": "없음",
+   "note": "입구 검사 언급 없음"
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "미확인",
+   "note": "입구 판정식 절 미확인"
+  },
+  "screen": {
+   "match": "같음 · 지정 일부 없음",
+   "where": "platform/backend/flows.py:21",
+   "note": "GUI는 늘 --allow-mock을 붙임 — 실호출 선택 없음(probe 흐름만 서버가 탐침 세계로) — 화면 조작(지정 수단) 없음. 화면이 하는 범위의 동작은 원본과 같다(path_compare)"
+  },
+  "test": "t_reg_gen_01_gated",
+  "test_how": "mock 세계에서 --allow-mock 없이 generate → 거부 종료 확인",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "REG-GEN-02",
+  "flow": "등록",
+  "stage": "generate 인자 사용법 검사",
+  "input": "argv 나머지",
+  "condition": "나머지 인자가 없거나, --resume이 아니면서 인자가 2개 미만(층·표본 없음)이면 사용법 출력 후 종료 — --revise·--as·--schema-only도 층·표본 필요",
+  "site": null,
+  "options": [],
+  "human_can_set": "doc_type·층·표본·플래그",
+  "output": "사용법 종료 또는 cmd_generate 호출",
+  "next": [
+   "REG-GEN-03"
+  ],
+  "code": [
+   {
+    "file": "cli/register/__main__.py",
+    "line": 136,
+    "func": "_run",
+    "anchor": "if not rest or (not resume and len(rest) < 2):"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md 「명령」",
+   "match": "어긋남",
+   "note": "`generate <doc_type> --revise`, `--as <새이름>`을 층·표본 없이 적음 — 그대로 치면 사용법 거부"
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "미확인",
+   "note": "명령 꼴 미기재"
+  },
+  "screen": {
+   "match": "없음",
+   "where": "platform/backend/flows.py:21",
+   "note": "고정 명령 흐름(flows.py) — 이 갈래를 일으킬 인자·조작이 없음"
+  },
+  "test": "t_reg_gen_02_usage",
+  "test_how": "generate X --revise 만 쳐서 사용법 종료 확인",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "원본=v2 CLI 대조"
+ },
+ {
+  "id": "REG-GEN-03",
+  "flow": "등록",
+  "stage": "이미 등록된 이름 — 헤더로 판단 진입",
+  "input": "doc_type · 표본 헤더 · 등록부",
+  "condition": "doc_type이 등록부에 있고 --revise/--as/--variant/--schema-only/--resume 어느 것도 없으면 _by_headers(variant.judge)로 간다",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음(자동)",
+  "output": "(revise, variant) 결정",
+  "next": [
+   "REG-GEN-04",
+   "REG-GEN-05",
+   "REG-GEN-06",
+   "REG-GEN-07"
+  ],
+  "code": [
+   {
+    "file": "cli/register/generate.py",
+    "line": 615,
+    "func": "cmd_generate",
+    "anchor": "if variant is None and not (revise or as_name or schema_only or resume) and registry.looku"
+   },
+   {
+    "file": "cli/register/generate.py",
+    "line": 258,
+    "func": "_by_headers",
+    "anchor": "def _by_headers(doc_type, layer, samples):"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md",
+   "match": "없음",
+   "note": "B219 헤더 판단 길이 문서에 없음"
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "패치섞임",
+   "note": "표 「doc_type 이름 — 기존과 중복이면 거부」와 B219 변형 판단 서술이 함께 있음"
+  },
+  "screen": {
+   "match": "같음",
+   "where": "platform/backend/flows.py:160",
+   "note": "reg_variant 흐름(IPQC02)에서만 — 자동 갈래"
+  },
+  "test": "t_reg_gen_03_by_headers_entry",
+  "test_how": "등록된 ipqc로 같은 표본 generate → 양식 판단 물음 서는지",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "REG-GEN-04",
+  "flow": "등록",
+  "stage": "헤더 판단 불가 → 중복 거부",
+  "input": "variant.judge 결과",
+  "condition": "judge가 None(산문이거나 헤더 없음)이면 (False,None) → guard에서 「등록됨·revise 아님」으로 세 길 안내 후 종료",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음",
+  "output": "종료(--revise / --as / --variant 안내)",
+  "next": [
+   "REG-GEN-19"
+  ],
+  "code": [
+   {
+    "file": "cli/register/generate.py",
+    "line": 262,
+    "func": "_by_headers",
+    "anchor": "if j is None:"
+   },
+   {
+    "file": "cli/register/generate.py",
+    "line": 292,
+    "func": "_cmd_generate_guard",
+    "anchor": "if registry.lookup(doc_type) and not revise:"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md",
+   "match": "없음",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "일치",
+   "note": "중복이면 거부"
+  },
+  "screen": {
+   "match": "없음",
+   "where": "",
+   "note": "고정 명령 흐름(flows.py) — 이 갈래를 일으킬 인자·조작이 없음"
+  },
+  "test": "t_reg_gen_04_judge_none",
+  "test_how": "등록된 산문 형식 이름으로 generate → 거부 종료",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "원본=v2 CLI 대조"
+ },
+ {
+  "id": "REG-GEN-05",
+  "flow": "등록",
+  "stage": "헤더 판단 — 둘 다 해당",
+  "input": "variant.judge kind",
+  "condition": "kind가 「둘」(여러 양식과 겹침)이면 종료",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음",
+  "output": "종료",
+  "next": [],
+  "code": [
+   {
+    "file": "cli/register/generate.py",
+    "line": 264,
+    "func": "_by_headers",
+    "anchor": "if j[\"kind\"] == \"둘\":"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md",
+   "match": "없음",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "없음",
+   "where": "",
+   "note": "고정 명령 흐름(flows.py) — 이 갈래를 일으킬 인자·조작이 없음"
+  },
+  "test": "t_reg_gen_05_judge_both",
+  "test_how": "두 변형과 헤더가 겹치는 표본 → 종료 문구",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "못 닿음 — 등록 상태 조합 필요(같은 헤더 양식이 둘 등록) — mock 고정 어댑터로 못 만듦"
+ },
+ {
+  "id": "REG-GEN-06",
+  "flow": "등록",
+  "stage": "같은 양식 — 새 판으로 고칠까",
+  "input": "judge kind 「같다」 · 그 양식 이름",
+  "condition": "kind 「같다」·대화형: [Y/n] 물음. Y면 이름이 기본(BASE)이면 revise=True, 변형 이름이면 variant=그 이름",
+  "site": "register.variant",
+  "options": [
+   "Y(그 판 고침)",
+   "n"
+  ],
+  "human_can_set": "Y/n만",
+  "output": "revise 또는 variant 지정 후 계속",
+  "next": [
+   "REG-GEN-11",
+   "REG-GEN-13"
+  ],
+  "code": [
+   {
+    "file": "cli/register/generate.py",
+    "line": 268,
+    "func": "_by_headers",
+    "anchor": "if j[\"kind\"] == \"같다\":"
+   },
+   {
+    "file": "cli/register/generate.py",
+    "line": 280,
+    "func": "_by_headers",
+    "anchor": "go = _screen.answer(*ask, eof=None, need=_screen.need(\"register.variant\", \"양식 판단\", doc_typ"
+   },
+   {
+    "file": "cli/register/generate.py",
+    "line": 285,
+    "func": "_by_headers",
+    "anchor": "if j[\"kind\"] == \"같다\":"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md",
+   "match": "없음",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "패치섞임",
+   "note": "B219 서술 있음, 표는 중복 거부"
+  },
+  "screen": {
+   "match": "같음",
+   "where": "platform/web/index.html:676",
+   "note": "register.variant 카드 yes/no — reg_variant(IPQC02) 고정 흐름에서만"
+  },
+  "test": "t_reg_gen_06_same_form",
+  "test_how": "IPQC01 확정 뒤 IPQC02 generate → Y → revise 판 생성",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "REG-GEN-07",
+  "flow": "등록",
+  "stage": "새 양식 — 변형 이름",
+  "input": "judge kind 「새」 · 제안 이름 name0",
+  "condition": "kind 「새」·대화형: text 물음 「이름 [엔터=name0]」. 엔터면 name0, 글이면 그 이름을 variant로",
+  "site": "register.variant",
+  "options": [
+   "엔터(name0)",
+   "이름 글",
+   "n"
+  ],
+  "human_can_set": "변형 이름 자유 글",
+  "output": "variant=이름 → prepare",
+  "next": [
+   "REG-GEN-11"
+  ],
+  "code": [
+   {
+    "file": "cli/register/generate.py",
+    "line": 275,
+    "func": "_by_headers",
+    "anchor": "ask = (f\"   {said} · 이름 [엔터={name0}] \", \"text\")"
+   },
+   {
+    "file": "cli/register/generate.py",
+    "line": 276,
+    "func": "_by_headers",
+    "anchor": "vm = need_material.yn(said, j.get(\"diff\") or [], \"그렇게\", \"아니오 — 지금 그대로\") if ask[1] == \"Yes\""
+   },
+   {
+    "file": "cli/register/generate.py",
+    "line": 287,
+    "func": "_by_headers",
+    "anchor": "return False, go if isinstance(go, str) and go else name0"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md",
+   "match": "없음",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "일치",
+   "note": "변형(어댑터 N) 서술"
+  },
+  "screen": {
+   "match": "같음",
+   "where": "platform/web/index.html:676",
+   "note": "enter/no 버튼 + 「다른 변형 이름」 자유 글 — reg_variant_new 탐침 흐름에서만"
+  },
+  "test": "t_reg_gen_07_new_variant",
+  "test_how": "헤더 하나 다른 표본 → 엔터 → variant name0",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "REG-GEN-08",
+  "flow": "등록",
+  "stage": "양식 판단 — 아니오",
+  "input": "답 n",
+  "condition": "답이 n이면 (False,None) → guard 중복 거부 종료",
+  "site": "register.variant",
+  "options": [
+   "n"
+  ],
+  "human_can_set": "n",
+  "output": "종료",
+  "next": [
+   "REG-GEN-19"
+  ],
+  "code": [
+   {
+    "file": "cli/register/generate.py",
+    "line": 283,
+    "func": "_by_headers",
+    "anchor": "if go is False or str(go).lower() in (\"n\", \"no\", \"ㅜ\"):"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md",
+   "match": "없음",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "platform/web/index.html:676",
+   "note": "no 버튼"
+  },
+  "test": "t_reg_gen_08_variant_no",
+  "test_how": "같다 물음에 n → 종료",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "못 닿음 — 등록 상태 조합 필요(헤더 지문이 있는 등록분) — 고정 어댑터 cp는 지문이 없어 물음 없이 이름 중복 거부로 감(확인함)"
+ },
+ {
+  "id": "REG-GEN-09",
+  "flow": "등록",
+  "stage": "양식 판단 — 비대화형",
+  "input": "판단 섬 · 비대화형",
+  "condition": "판단이 섰는데 대화형이 아니면 물음 없이 종료하고 다음 줄(--revise/--variant 명령) 안내",
+  "site": "register.variant",
+  "options": [],
+  "human_can_set": "없음",
+  "output": "종료 + 다음 줄",
+  "next": [],
+  "code": [
+   {
+    "file": "cli/register/generate.py",
+    "line": 281,
+    "func": "_by_headers",
+    "anchor": "if go is None:"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md",
+   "match": "없음",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "해당 없음",
+   "where": "",
+   "note": "GUI 자식은 늘 --io json 대화 — 비대화형 갈래가 서지 않음"
+  },
+  "test": "t_reg_gen_09_variant_noninteractive",
+  "test_how": "stdin 닫고 같은 헤더 표본 generate → 종료·다음 줄",
+  "scope": "범위 안",
+  "defect": "비대화형이면 기본값으로 못 가고 종료 — 의도인지 의문",
+  "reached": "못 닿음 — 비대화형 갈래(작업대는 늘 대화형)"
+ },
+ {
+  "id": "REG-GEN-10",
+  "flow": "등록",
+  "stage": "--variant 충돌 플래그",
+  "input": "--variant · --as · --revise · --schema-only",
+  "condition": "--variant와 --as/--revise/--schema-only를 함께 쓰면 종료",
+  "site": null,
+  "options": [],
+  "human_can_set": "플래그 조합",
+  "output": "종료",
+  "next": [],
+  "code": [
+   {
+    "file": "cli/register/generate.py",
+    "line": 618,
+    "func": "cmd_generate",
+    "anchor": "if as_name or revise or schema_only:"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md",
+   "match": "없음",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "없음",
+   "where": "",
+   "note": "고정 명령 흐름(flows.py) — 이 갈래를 일으킬 인자·조작이 없음"
+  },
+  "test": "t_reg_gen_10_variant_conflict",
+  "test_how": "--variant v --as y → 종료",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "원본=v2 CLI 대조"
+ },
+ {
+  "id": "REG-GEN-11",
+  "flow": "등록",
+  "stage": "변형 준비 — prepare",
+  "input": "등록 항목 · 운영 어댑터 · 변형 이름 · 층",
+  "condition": "항목 없음→거부 · 산문이거나 운영 어댑터 없음→거부 · 이름이 기본이거나 '@' 포함→종료 · 층이 등록 층과 다르면 무시하고 알림 · 통과면 가장 가까운 어댑터(nearest)를 물려받고 decisions 상속, doc_type=작업 이름(이름@변형)",
+  "site": null,
+  "options": [],
+  "human_can_set": "변형 이름·층(층은 무시됨)",
+  "output": "작업 doc_type · 상속 패키지",
+  "next": [
+   "REG-GEN-19"
+  ],
+  "code": [
+   {
+    "file": "cli/register/variant.py",
+    "line": 69,
+    "func": "prepare",
+    "anchor": "_refuse(doc_type, \"내장(mock 자산)이라 등록부에 어댑터가 없다\" if registry.lookup(doc_type)"
+   },
+   {
+    "file": "cli/register/variant.py",
+    "line": 73,
+    "func": "prepare",
+    "anchor": "if sc.get(\"payload_kind\") == \"prose\" or not entry.get(\"adapter\"):"
+   },
+   {
+    "file": "cli/register/variant.py",
+    "line": 77,
+    "func": "prepare",
+    "anchor": "if name == registry.BASE_VARIANT or registry.VARIANT_SEP in name:"
+   },
+   {
+    "file": "cli/register/variant.py",
+    "line": 81,
+    "func": "prepare",
+    "anchor": "if layer and layer != entry.get(\"layer\"):"
+   },
+   {
+    "file": "cli/register/variant.py",
+    "line": 83,
+    "func": "prepare",
+    "anchor": "nm, ad, cost = nearest(doc_type, samples[0]) if samples else (registry.BASE_VARIANT, regis"
+   },
+   {
+    "file": "cli/register/generate.py",
+    "line": 622,
+    "func": "cmd_generate",
+    "anchor": "vr = variant_mod.prepare(doc_type, layer, samples, variant or None)"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md",
+   "match": "없음",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "일치",
+   "note": "스키마 1 + 어댑터 N, 스키마가 정체성"
+  },
+  "screen": {
+   "match": "같음 · 지정 일부 없음",
+   "where": "platform/backend/flows.py:166",
+   "note": "--variant 직접 지정 없음 — 헤더 판단 물음으로만 진입 — 화면 조작(지정 수단) 없음. 화면이 하는 범위의 동작은 원본과 같다(path_compare)"
+  },
+  "test": "t_reg_gen_11_variant_prepare",
+  "test_how": "산문 형식에 --variant → 거부 / 표 형식 → 작업 이름 생성",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "REG-GEN-12",
+  "flow": "등록",
+  "stage": "--as 새 이름",
+  "input": "--as 이름",
+  "condition": "--as가 있으면 doc_type을 그 이름으로 바꿔 새 형식으로 진행",
+  "site": null,
+  "options": [],
+  "human_can_set": "새 이름",
+  "output": "doc_type 교체",
+  "next": [
+   "REG-GEN-19"
+  ],
+  "code": [
+   {
+    "file": "cli/register/generate.py",
+    "line": 624,
+    "func": "cmd_generate",
+    "anchor": "if as_name:"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md 「명령」",
+   "match": "어긋남",
+   "note": "층·표본 없이 적음(REG-GEN-02)"
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "",
+   "note": "2바퀴에 화면 조작을 넣었다(등록 뒤 이어 칠 조작 · 등록 이어 칠 조작) — 시나리오 wb_reg_fail · wb_reg_more에서 화면 경로가 CLI와 같은 갈래로 닿음(path_compare 같음). 이전 판정: 없음 — 고정 명령 흐름(flows.py) — 이 갈래를 일으킬 인자·조작이 없음"
+  },
+  "test": "t_reg_gen_12_as",
+  "test_how": "등록된 ipqc 표본으로 --as ipqc2 → 새 형식 생성",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "REG-GEN-13",
+  "flow": "등록",
+  "stage": "--revise — 등록 형식 고치기",
+  "input": "doc_type · 등록부 · use_basic",
+  "condition": "use_basic이면 재생성 거부 · 미등록이면 종료 · 인입된 문서가 있으면 「자동 재인입 없음」 출력 후 진행",
+  "site": null,
+  "options": [],
+  "human_can_set": "--revise",
+  "output": "op(고치기) 정보, guard 통과",
+  "next": [
+   "REG-GEN-19"
+  ],
+  "code": [
+   {
+    "file": "cli/register/generate.py",
+    "line": 124,
+    "func": "_cmd_generate_revise",
+    "anchor": "draft_mod.refuse_regenerate(doc_type, _st_prev, \"생성\")    # B65 ④"
+   },
+   {
+    "file": "cli/register/generate.py",
+    "line": 125,
+    "func": "_cmd_generate_revise",
+    "anchor": "if not registry.lookup(doc_type):"
+   },
+   {
+    "file": "cli/register/generate.py",
+    "line": 140,
+    "func": "_cmd_generate_revise",
+    "anchor": "if _docs:"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md 「명령 — 다시 만들 때」",
+   "match": "어긋남",
+   "note": "인자 꼴 틀림, 재인입 없음 안내는 미기재"
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "",
+   "note": "2바퀴에 화면 조작을 넣었다(등록 이어 칠 조작) — 시나리오 wb_reg_fail에서 화면 경로가 CLI와 같은 갈래로 닿음(path_compare 같음). 이전 판정: 없음 — 고정 명령 흐름(flows.py) — 이 갈래를 일으킬 인자·조작이 없음"
+  },
+  "test": "t_reg_gen_13_revise",
+  "test_how": "미등록 이름 --revise → 종료 / 등록 이름 → 새 판",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "REG-GEN-14",
+  "flow": "등록",
+  "stage": "--schema-only — 스키마만",
+  "input": "운영 어댑터 · 스키마 payload_kind",
+  "condition": "revise=True로 취급. 산문 스키마이거나 운영 어댑터 파일 없으면 종료, 아니면 운영 어댑터를 고정하고 스키마만 생성",
+  "site": null,
+  "options": [],
+  "human_can_set": "--schema-only",
+  "output": "op{adapter,revision,schema}",
+  "next": [
+   "REG-GEN-19"
+  ],
+  "code": [
+   {
+    "file": "cli/register/generate.py",
+    "line": 147,
+    "func": "_cmd_generate_revise",
+    "anchor": "if _schema.get(\"payload_kind\") == \"prose\" or not _ad.exists():"
+   },
+   {
+    "file": "cli/register/generate.py",
+    "line": 156,
+    "func": "_cmd_generate_revise",
+    "anchor": "return {\"adapter\": str(draft_mod._rel(_ad)), \"revision\": _cur.get(\"revision\", 0), \"schema\""
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md",
+   "match": "없음",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "일치",
+   "note": "운영 어댑터 그대로 · human.hint.schema_only"
+  },
+  "screen": {
+   "match": "같음 · 지정 일부 없음",
+   "where": "",
+   "note": "고정 명령 흐름(flows.py) — 이 갈래를 일으킬 인자·조작이 없음"
+  },
+  "test": "t_reg_gen_14_schema_only",
+  "test_how": "prose 형식 --schema-only → 종료",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "REG-GEN-15",
+  "flow": "등록",
+  "stage": "--resume — 패키지 확인",
+  "input": "review/ 패키지 · state",
+  "condition": "--resume이면 guard·형태 판정보다 먼저 이어하기로 간다. 패키지가 없으면 종료. 옛 rounds는 이전(migrate), decisions 없으면 경고, 층·표본 인자는 무시(한 줄 경고)",
+  "site": null,
+  "options": [],
+  "human_can_set": "--resume",
+  "output": "이어하기 진입",
+  "next": [
+   "REG-GEN-16",
+   "REG-GEN-17",
+   "REG-GEN-18"
+  ],
+  "code": [
+   {
+    "file": "cli/register/generate.py",
+    "line": 631,
+    "func": "cmd_generate",
+    "anchor": "if resume:"
+   },
+   {
+    "file": "cli/register/generate.py",
+    "line": 165,
+    "func": "_cmd_generate_resume",
+    "anchor": "if not pkg_path.exists():"
+   },
+   {
+    "file": "cli/register/generate.py",
+    "line": 183,
+    "func": "_cmd_generate_resume",
+    "anchor": "if layer or samples:"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md 「명령」",
+   "match": "일치",
+   "note": "--resume 언급"
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "일치",
+   "note": "재생성·이어하기 입력은 패키지+대장+지난 FAIL"
+  },
+  "screen": {
+   "match": "같음",
+   "where": "",
+   "note": "2바퀴에 화면 조작을 넣었다(등록 뒤 이어 칠 조작 · 등록 이어 칠 조작) — 시나리오 wb_reg_fail · wb_reg_more에서 화면 경로가 CLI와 같은 갈래로 닿음(path_compare 같음). 이전 판정: 없음 — 고정 명령 흐름(flows.py) — 이 갈래를 일으킬 인자·조작이 없음"
+  },
+  "test": "t_reg_gen_15_resume_nopkg",
+  "test_how": "패키지 없이 --resume → 종료",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "REG-GEN-16",
+  "flow": "등록",
+  "stage": "이어하기 — 관문 PASS",
+  "input": "이전 초안 · 스키마",
+  "condition": "이전 초안과 스키마가 있고 regate가 PASS면 재생성 없이 _finish_generate (LLM 0)",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음",
+  "output": "PASS 마무리",
+  "next": [
+   "REG-FIN-01"
+  ],
+  "code": [
+   {
+    "file": "cli/register/generate.py",
+    "line": 215,
+    "func": "_cmd_generate_resume",
+    "anchor": "if _prior and _prior.exists() and st.get(\"schema\"):"
+   },
+   {
+    "file": "cli/register/generate.py",
+    "line": 222,
+    "func": "_cmd_generate_resume",
+    "anchor": "return gate._finish_generate(doc_type, st, st[\"samples\"], pkg)"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md",
+   "match": "일치",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "일치",
+   "note": "PASS면 초안 유지"
+  },
+  "screen": {
+   "match": "같음",
+   "where": "",
+   "note": "2바퀴에 화면 조작을 넣었다(등록 뒤 이어 칠 조작 · 등록 이어 칠 조작) — 시나리오 wb_reg_fail · wb_reg_more에서 화면 경로가 CLI와 같은 갈래로 닿음(path_compare 같음). 이전 판정: 없음 — 고정 명령 흐름(flows.py) — 이 갈래를 일으킬 인자·조작이 없음"
+  },
+  "test": "t_reg_gen_16_resume_pass",
+  "test_how": "PASS 초안 두고 --resume → LLM 0 · 뷰",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "REG-GEN-17",
+  "flow": "등록",
+  "stage": "이어하기 — 관문 FAIL",
+  "input": "regate 실패 줄",
+  "condition": "regate가 FAIL이면 실패 줄을 분류해 지시로 싣고 revision+1, by 「자동(이어하기 — 지난 관문 판정)」로 재생성",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음",
+  "output": "새 판 초안 → machine_gate",
+  "next": [
+   "REG-MG-01"
+  ],
+  "code": [
+   {
+    "file": "cli/register/generate.py",
+    "line": 230,
+    "func": "_cmd_generate_resume",
+    "anchor": "st[\"revision\"] = st.get(\"revision\", 0) + 1"
+   },
+   {
+    "file": "cli/register/generate.py",
+    "line": 235,
+    "func": "_cmd_generate_resume",
+    "anchor": "history=st.get(\"instructions\"))"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md",
+   "match": "일치",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "일치",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "",
+   "note": "2바퀴에 화면 조작을 넣었다(등록 이어 칠 조작) — 시나리오 wb_reg_fail에서 화면 경로가 CLI와 같은 갈래로 닿음(path_compare 같음). 이전 판정: 없음 — 고정 명령 흐름(flows.py) — 이 갈래를 일으킬 인자·조작이 없음"
+  },
+  "test": "t_reg_gen_17_resume_fail",
+  "test_how": "FAIL 초안 두고 --resume → rev+1",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "REG-GEN-18",
+  "flow": "등록",
+  "stage": "이어하기 — 초안 없음",
+  "input": "state · fixture",
+  "condition": "이전 초안이 없으면 draft로 새로 만들고, 어댑터가 None(mock fixture 없음)이면 「USE_MOCK fixture 부재」 종료",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음",
+  "output": "초안 → _finish_generate",
+  "next": [
+   "REG-FIN-01"
+  ],
+  "code": [
+   {
+    "file": "cli/register/generate.py",
+    "line": 237,
+    "func": "_cmd_generate_resume",
+    "anchor": "ad, sc = draft_mod.draft(doc_type)"
+   },
+   {
+    "file": "cli/register/generate.py",
+    "line": 238,
+    "func": "_cmd_generate_resume",
+    "anchor": "if ad is None:"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md",
+   "match": "없음",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "",
+   "note": "2바퀴에 화면 조작을 넣었다(등록 이어 칠 조작) — 시나리오 wb_reg_fail에서 화면 경로가 CLI와 같은 갈래로 닿음(path_compare 같음). 이전 판정: 없음 — 고정 명령 흐름(flows.py) — 이 갈래를 일으킬 인자·조작이 없음"
+  },
+  "test": "t_reg_gen_18_resume_nodraft",
+  "test_how": "패키지만 두고 --resume(mock fixture 없음) → 종료",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "REG-GEN-19",
+  "flow": "등록",
+  "stage": "guard — 중복·인자 검사",
+  "input": "doc_type · 표본 · 층 목록",
+  "condition": "등록됨이고 revise 아님→세 길 안내 종료 · 유니코드 대시 인자→종료 · 표본이 파일 아님→종료 · 층이 층 목록에 없음→종료",
+  "site": null,
+  "options": [],
+  "human_can_set": "doc_type·층·표본",
+  "output": "통과",
+  "next": [
+   "REG-SHT-01"
+  ],
+  "code": [
+   {
+    "file": "cli/register/generate.py",
+    "line": 292,
+    "func": "_cmd_generate_guard",
+    "anchor": "if registry.lookup(doc_type) and not revise:"
+   },
+   {
+    "file": "cli/register/generate.py",
+    "line": 317,
+    "func": "_cmd_generate_guard",
+    "anchor": "if dash:                                                              # 긴 대시로 바뀐 옵션 (B217 "
+   },
+   {
+    "file": "cli/register/generate.py",
+    "line": 319,
+    "func": "_cmd_generate_guard",
+    "anchor": "if bad:"
+   },
+   {
+    "file": "cli/register/generate.py",
+    "line": 329,
+    "func": "_cmd_generate_guard",
+    "anchor": "if layer not in layers:                       # ⑵-③ 층 선행 완결"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md",
+   "match": "없음",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "일치",
+   "note": "중복이면 거부"
+  },
+  "screen": {
+   "match": "없음",
+   "where": "",
+   "note": "고정 명령 흐름(flows.py) — 이 갈래를 일으킬 인자·조작이 없음"
+  },
+  "test": "t_reg_gen_19_guard",
+  "test_how": "없는 층 이름 → 종료",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "원본=v2 CLI 대조"
+ },
+ {
+  "id": "REG-GEN-20",
+  "flow": "등록",
+  "stage": "preflight 게이트웨이 확인",
+  "input": "게이트웨이 설정",
+  "condition": "doc_header·시트 역할 뒤 preflight.gate(chat=True)가 실패하면 종료",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음",
+  "output": "통과",
+  "next": [
+   "REG-FRM-01"
+  ],
+  "code": [
+   {
+    "file": "cli/register/generate.py",
+    "line": 645,
+    "func": "cmd_generate",
+    "anchor": "from cli import preflight as _pf"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md",
+   "match": "없음",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "",
+   "note": "자동 — mock 세계에서 통과"
+  },
+  "test": "t_reg_gen_20_preflight",
+  "test_how": "실호출 설정 없이 --allow-mock 없이 → 종료",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "REG-SHT-01",
+  "flow": "등록",
+  "stage": "표본 시트 역할 — 여러 표본 + --sheets",
+  "input": "표본 수 · --sheets",
+  "condition": "표본이 둘 이상인데 --sheets 지정이 있으면 종료(지정은 표본 하나일 때만)",
+  "site": null,
+  "options": [],
+  "human_can_set": "--sheets",
+  "output": "종료",
+  "next": [],
+  "code": [
+   {
+    "file": "cli/register/samples.py",
+    "line": 50,
+    "func": "sample_roles",
+    "anchor": "if spec and len(samples) > 1:"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md",
+   "match": "없음",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "없음",
+   "where": "",
+   "note": "고정 명령 흐름(flows.py) — 이 갈래를 일으킬 인자·조작이 없음"
+  },
+  "test": "t_reg_sht_01_multi_spec",
+  "test_how": "표본 2개 + --sheets → 종료",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "원본=v2 CLI 대조"
+ },
+ {
+  "id": "REG-SHT-02",
+  "flow": "등록",
+  "stage": "시트 역할 관문 건너뜀",
+  "input": "살아 있는 시트 수 · 판정 · 어댑터 expects.sheet",
+  "condition": "살아 있는(숨김 제외) 시트가 2 미만이거나, 형태가 TABLE이고 어댑터 expects.sheet가 시트 이름에 있으면 묻지 않고 건너뜀 — 형태가 표라서 건너뛰는 것은 아님",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음",
+  "output": "역할 없음(단일 시트)",
+  "next": [
+   "REG-SHT-07"
+  ],
+  "code": [
+   {
+    "file": "cli/sheet_gate.py",
+    "line": 267,
+    "func": "_gate",
+    "anchor": "if len(_live(rows, visible=False)) < 2 or (kind == form_mod.TABLE and adapters and _named("
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md 0″",
+   "match": "어긋남",
+   "note": "「표로 판정된 표본은 건너뛴다」 — 코드는 시트 ≥2면 형태와 상관없이 관문"
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "일치",
+   "note": "B214"
+  },
+  "screen": {
+   "match": "같음",
+   "where": "",
+   "note": "자동"
+  },
+  "test": "t_reg_sht_02_skip",
+  "test_how": "단일 시트 xlsx → 물음 없음 / 시트 2개 표 → 물음",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "REG-SHT-03",
+  "flow": "등록",
+  "stage": "시트 역할 — --sheets 지정",
+  "input": "--sheets 값",
+  "condition": "spec이 있으면 by_flag로 그대로 역할 결정(묻지 않음)",
+  "site": null,
+  "options": [],
+  "human_can_set": "번호:역할 지정 전부",
+  "output": "roles 기록",
+  "next": [
+   "REG-SHT-07"
+  ],
+  "code": [
+   {
+    "file": "cli/sheet_gate.py",
+    "line": 273,
+    "func": "_gate",
+    "anchor": "if spec:"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md",
+   "match": "없음",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "일치",
+   "note": ""
+  },
+  "screen": {
+   "match": "없음",
+   "where": "",
+   "note": "고정 명령 흐름(flows.py) — 이 갈래를 일으킬 인자·조작이 없음"
+  },
+  "test": "t_reg_sht_03_flag",
+  "test_how": "--sheets 2:read *:skip → 물음 없이 기록",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "원본=v2 CLI 대조"
+ },
+ {
+  "id": "REG-SHT-04",
+  "flow": "등록",
+  "stage": "시트 역할 — 지난 기록",
+  "input": "roles 기록 파일",
+  "condition": "기록이 있고 미결 시트가 없으면 기록대로(묻지 않음)",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음",
+  "output": "기록 재사용",
+  "next": [
+   "REG-SHT-07"
+  ],
+  "code": [
+   {
+    "file": "cli/sheet_gate.py",
+    "line": 276,
+    "func": "_gate",
+    "anchor": "if rec and not pend:"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md",
+   "match": "없음",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "",
+   "note": "자동"
+  },
+  "test": "t_reg_sht_04_record",
+  "test_how": "같은 표본 두 번째 generate → 물음 없음",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "REG-SHT-05",
+  "flow": "등록",
+  "stage": "시트 역할 물음",
+  "input": "시트 목록 · 자동 제안(auto)",
+  "condition": "대화형이고 기록·지정이 없으면 「번호:역할」 물음. Enter=미결 시트 제안대로 · q=중단(종료) · 지정 글 파싱, 미결이 남으면 다시 묻기",
+  "site": "register.sheet_roles",
+  "options": [
+   "Enter(제안대로)",
+   "q(중단)",
+   "번호:역할 글"
+  ],
+  "human_can_set": "시트마다 read/ref/skip",
+  "output": "roles 기록 · q면 종료",
+  "next": [
+   "REG-SHT-07"
+  ],
+  "code": [
+   {
+    "file": "cli/sheet_gate.py",
+    "line": 302,
+    "func": "_gate",
+    "anchor": "got = SCR.sheet_gate(rows, file=doc, doc_id=doc_id, rec=rec)"
+   },
+   {
+    "file": "cli/sheet_screen.py",
+    "line": 122,
+    "func": "sheet_gate",
+    "anchor": "ans = _screen.answer(\"\\n   역할 — 번호:역할 (예 2-3:read 4:ref *:ref · Enter=제안대로 · q=중단): \", \"te"
+   },
+   {
+    "file": "cli/sheet_gate.py",
+    "line": 304,
+    "func": "_gate",
+    "anchor": "if got is None:"
+   },
+   {
+    "file": "cli/register/samples.py",
+    "line": 61,
+    "func": "sample_roles",
+    "anchor": "if stop is not None:"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md 0″",
+   "match": "일치",
+   "note": "물음 형식은 맞음"
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "일치",
+   "note": "B214"
+  },
+  "screen": {
+   "match": "같음",
+   "where": "platform/web/index.html:roles",
+   "note": "roles 카드: 제안대로·중단 + 글 — reg_roles(RFQ01) 흐름에서만"
+  },
+  "test": "t_reg_sht_05_ask",
+  "test_how": "RFQ01 → 2-3:read 4:ref 입력 → 기록",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "REG-SHT-06",
+  "flow": "등록",
+  "stage": "시트 역할 — 비대화형",
+  "input": "대화형 아님",
+  "condition": "기록·지정 없이 비대화형이면 REFUSED → 종료(--sheets 안내)",
+  "site": "register.sheet_roles",
+  "options": [],
+  "human_can_set": "없음",
+  "output": "종료",
+  "next": [],
+  "code": [
+   {
+    "file": "cli/sheet_gate.py",
+    "line": 294,
+    "func": "_gate",
+    "anchor": "if not asking:"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md",
+   "match": "없음",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "해당 없음",
+   "where": "",
+   "note": "GUI 자식은 늘 --io json 대화 — 비대화형 갈래가 서지 않음"
+  },
+  "test": "t_reg_sht_06_noninteractive",
+  "test_how": "stdin 닫고 다시트 표본 → 종료",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "원본=v2 CLI 대조"
+ },
+ {
+  "id": "REG-SHT-07",
+  "flow": "등록",
+  "stage": "읽음 시트 한 형태 검사(one_form)",
+  "input": "read 시트들의 형태",
+  "condition": "read 역할 시트가 표+글로 섞이거나 표가 둘 이상이면 REFUSED → 종료",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음(역할을 다시 정해야)",
+  "output": "통과 또는 종료",
+  "next": [
+   "REG-GEN-20"
+  ],
+  "code": [
+   {
+    "file": "cli/sheet_gate.py",
+    "line": 244,
+    "func": "gate",
+    "anchor": "def gate(doc, doc_id, kind, *, spec=None, dry_run=False, ask=True, retry=None,"
+   },
+   {
+    "file": "cli/sheet_gate.py",
+    "line": 115,
+    "func": "one_form",
+    "anchor": "def one_form(doc, roles, kind, flag_cmd=None):"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md",
+   "match": "없음",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "",
+   "note": "자동"
+  },
+  "test": "t_reg_sht_07_one_form",
+  "test_how": "표 시트 2개 read → 종료",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "REG-FRM-01",
+  "flow": "등록",
+  "stage": "형태 판정 건너뜀",
+  "input": "op · vr",
+  "condition": "--revise/--schema-only(op) 또는 변형(vr)이면 형태 판정·기본 어댑터 제안을 건너뛰고 패키지로",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음",
+  "output": "패키지",
+  "next": [
+   "REG-PKG-01"
+  ],
+  "code": [
+   {
+    "file": "cli/register/generate.py",
+    "line": 652,
+    "func": "cmd_generate",
+    "anchor": "_r = None if (op or vr) else _cmd_generate_form(doc_type, layer, samples, hint, use_basic,"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md",
+   "match": "없음",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "",
+   "note": "자동"
+  },
+  "test": "t_reg_frm_01_skip",
+  "test_how": "--revise 시 form 물음 없음",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "REG-FRM-02",
+  "flow": "등록",
+  "stage": "형태 자동 판정",
+  "input": "표본 신호(찬반 표)",
+  "condition": "찬성 ≥ AUTO_MIN_FOR이고 반대 ≤ AUTO_MAX_AGAINST이면 verdict 확정(table/prose), 아니면 None",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음",
+  "output": "표본별 verdict",
+  "next": [
+   "REG-FRM-03",
+   "REG-FRM-08"
+  ],
+  "code": [
+   {
+    "file": "parser/form.py",
+    "line": 130,
+    "func": "judge",
+    "anchor": "for side, other in ((TABLE, PROSE), (PROSE, TABLE)):"
+   },
+   {
+    "file": "cli/register/generate.py",
+    "line": 359,
+    "func": "_cmd_generate_form",
+    "anchor": "_flines, _judged = draft_mod.form_block(samples)"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md mermaid",
+   "match": "어긋남",
+   "note": "형태 판정 FJ를 machine gate 안에 그림 — 코드는 패키지 앞"
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "일치",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "",
+   "note": "자동"
+  },
+  "test": "t_reg_frm_02_auto",
+  "test_how": "명확한 표 표본 → 물음 없음",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "REG-FRM-03",
+  "flow": "등록",
+  "stage": "형태 물음 — 표인가 산문인가",
+  "input": "모든 표본 verdict None",
+  "condition": "모든 표본 판정이 None이고 --use-basic·--no-basic 둘 다 없으면 [table/prose] 물음",
+  "site": "register.form",
+  "options": [
+   "table",
+   "prose"
+  ],
+  "human_can_set": "table/prose",
+  "output": "form 저장",
+  "next": [
+   "REG-FRM-04",
+   "REG-FRM-05",
+   "REG-FRM-06"
+  ],
+  "code": [
+   {
+    "file": "cli/register/generate.py",
+    "line": 363,
+    "func": "_cmd_generate_form",
+    "anchor": "if _judged and all(j.get(\"verdict\") is None for j in _judged) \\"
+   },
+   {
+    "file": "cli/register/draft.py",
+    "line": 538,
+    "func": "ask_form",
+    "anchor": "ans = (_screen.answer(\"  [table/prose] \", \"text\", eof=\"\", need=_screen.need(\"register.form"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md",
+   "match": "일치",
+   "note": "형태 물음 있음(위치는 어긋남)"
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "일치",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "platform/backend/flows.py:154",
+   "note": "lines 카드 table/prose + 글 — reg_form(FONT01)에서만"
+  },
+  "test": "t_reg_frm_03_ask",
+  "test_how": "FONT01 → 물음 서는지",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "원본=v2 CLI 대조"
+ },
+ {
+  "id": "REG-FRM-04",
+  "flow": "등록",
+  "stage": "형태 답 prose",
+  "input": "답 p…",
+  "condition": "답이 p로 시작하면 prose로 저장하고 기본 어댑터 제안을 다시 구함 — 제안 없으면 _refuse_basic 종료, 있으면 _use_basic",
+  "site": "register.form",
+  "options": [
+   "prose"
+  ],
+  "human_can_set": "prose",
+  "output": "고정 어댑터 등록 초안 또는 종료",
+  "next": [
+   "REG-FRM-11"
+  ],
+  "code": [
+   {
+    "file": "cli/register/draft.py",
+    "line": 541,
+    "func": "ask_form",
+    "anchor": "if ans.startswith(\"p\"):"
+   },
+   {
+    "file": "cli/register/generate.py",
+    "line": 369,
+    "func": "_cmd_generate_form",
+    "anchor": "if _ans == \"prose\":"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md",
+   "match": "일치",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "일치",
+   "note": "prose는 생성 세션 없음"
+  },
+  "screen": {
+   "match": "같음",
+   "where": "",
+   "note": ""
+  },
+  "test": "t_reg_frm_04_prose",
+  "test_how": "FONT01 → prose → 고정 어댑터",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "원본=v2 CLI 대조"
+ },
+ {
+  "id": "REG-FRM-05",
+  "flow": "등록",
+  "stage": "형태 답 table",
+  "input": "답 t…",
+  "condition": "답이 t로 시작하면 table로 저장하고 no_basic=True(고정 어댑터 제안 안 함) → LLM 생성",
+  "site": "register.form",
+  "options": [
+   "table"
+  ],
+  "human_can_set": "table",
+  "output": "form 저장 → 패키지",
+  "next": [
+   "REG-PKG-01"
+  ],
+  "code": [
+   {
+    "file": "cli/register/generate.py",
+    "line": 379,
+    "func": "_cmd_generate_form",
+    "anchor": "no_basic = True          # 사람이 표라고 정했다 — 권유를 다시 하지 않는다"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md",
+   "match": "일치",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "일치",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "",
+   "note": ""
+  },
+  "test": "t_reg_frm_05_table",
+  "test_how": "FONT01 → table → 생성",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "원본=v2 CLI 대조"
+ },
+ {
+  "id": "REG-FRM-06",
+  "flow": "등록",
+  "stage": "형태 답 그 밖 · 비대화형",
+  "input": "답 없음/기타",
+  "condition": "답이 p·t로 시작하지 않거나 비대화형(EOF 빈 글)이면 종료",
+  "site": "register.form",
+  "options": [],
+  "human_can_set": "없음",
+  "output": "종료",
+  "next": [],
+  "code": [
+   {
+    "file": "cli/register/draft.py",
+    "line": 545,
+    "func": "ask_form",
+    "anchor": "raise SystemExit(                                                     # [상태]"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md",
+   "match": "없음",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "해당 없음",
+   "where": "",
+   "note": "GUI 자식은 늘 --io json 대화 — 비대화형 갈래가 서지 않음"
+  },
+  "test": "t_reg_frm_06_other",
+  "test_how": "stdin 닫고 FONT01 → 종료",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "못 닿음 — 비대화형 갈래(작업대는 늘 대화형)"
+ },
+ {
+  "id": "REG-FRM-07",
+  "flow": "등록",
+  "stage": "--use-basic 지정",
+  "input": "표본 확장자 · said_prose",
+  "condition": "--use-basic이면 said_prose=True로 제안 — None이면 _refuse_basic 종료, 있으면 _use_basic",
+  "site": null,
+  "options": [],
+  "human_can_set": "--use-basic",
+  "output": "고정 어댑터 초안",
+  "next": [
+   "REG-FRM-11"
+  ],
+  "code": [
+   {
+    "file": "cli/register/generate.py",
+    "line": 344,
+    "func": "_cmd_generate_form",
+    "anchor": "if use_basic:"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md",
+   "match": "일치",
+   "note": "관문 블록이 --use-basic 제안"
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "일치",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "",
+   "note": "2바퀴에 화면 조작을 넣었다(내 파일 흐름 · 등록 뒤 이어 칠 조작) — 시나리오 any_rfq_basic · wb_reg_more에서 화면 경로가 CLI와 같은 갈래로 닿음(path_compare 같음). 이전 판정: 없음 — 고정 명령 흐름(flows.py) — 이 갈래를 일으킬 인자·조작이 없음"
+  },
+  "test": "t_reg_frm_07_use_basic",
+  "test_how": "pptx+xlsx 섞임 --use-basic → 거부",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "REG-FRM-08",
+  "flow": "등록",
+  "stage": "고정 어댑터로 갈까",
+  "input": "기본 어댑터 제안 · 표본 판정",
+  "condition": "--no-basic이 아니고 제안이 서고 모든 표본이 산문(_all_prose)이면 [Y/n] 물음 — Y면 _use_basic, n이면 LLM 생성",
+  "site": "register.basic",
+  "options": [
+   "Y",
+   "n"
+  ],
+  "human_can_set": "Y/n",
+  "output": "고정 어댑터 또는 LLM 초안",
+  "next": [
+   "REG-FRM-11",
+   "REG-PKG-01"
+  ],
+  "code": [
+   {
+    "file": "cli/register/generate.py",
+    "line": 382,
+    "func": "_cmd_generate_form",
+    "anchor": "if not no_basic:"
+   },
+   {
+    "file": "cli/register/generate.py",
+    "line": 391,
+    "func": "_cmd_generate_form",
+    "anchor": "_go = _screen.answer(\"  고정 어댑터로 갈까? [Y/n] \", \"Yes\", eof=None, need=_screen.need(\"register."
+   },
+   {
+    "file": "cli/register/generate.py",
+    "line": 399,
+    "func": "_cmd_generate_form",
+    "anchor": "print(\"  → LLM 생성으로 간다 (사람이 골랐다)\")"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md mermaid",
+   "match": "어긋남",
+   "note": "prose→basic을 관문 안에 그림"
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "일치",
+   "note": "B58 prose 고정본"
+  },
+  "screen": {
+   "match": "같음",
+   "where": "platform/backend/flows.py:156",
+   "note": "reg_basic(DOC01) · reg_roles(RFQ01)"
+  },
+  "test": "t_reg_frm_08_basic",
+  "test_how": "DOC01 → Y → 고정 어댑터",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "REG-FRM-09",
+  "flow": "등록",
+  "stage": "고정 어댑터 — 비대화형",
+  "input": "대화형 아님",
+  "condition": "비대화형이면 묻지 않고 True(고정 어댑터로)",
+  "site": "register.basic",
+  "options": [],
+  "human_can_set": "없음",
+  "output": "고정 어댑터",
+  "next": [
+   "REG-FRM-11"
+  ],
+  "code": [
+   {
+    "file": "cli/register/generate.py",
+    "line": 393,
+    "func": "_cmd_generate_form",
+    "anchor": "if _go is None:"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md",
+   "match": "없음",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "해당 없음",
+   "where": "",
+   "note": "GUI 자식은 늘 --io json 대화 — 비대화형 갈래가 서지 않음"
+  },
+  "test": "t_reg_frm_09_basic_noninteractive",
+  "test_how": "stdin 닫고 DOC01 → 고정",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "못 닿음 — 비대화형 갈래(작업대는 늘 대화형)"
+ },
+ {
+  "id": "REG-FRM-10",
+  "flow": "등록",
+  "stage": "기본 어댑터 제안 조건",
+  "input": "표본 확장자 · 시트 판정 · 청크",
+  "condition": "확장자가 .pdf/.docx만이면 그 제안 · .pptx만이면 pptx 제안 · xlsx/csv면 표로 자동 판정된 표본이 하나라도 있으면 없음, 프레임 0이거나 청크 ≤ 표본 수이면서 산문 근거(said_prose 또는 전부 PROSE)가 없으면 없음 · 확장자 섞이면 없음",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음",
+  "output": "제안 또는 None",
+  "next": [
+   "REG-FRM-08"
+  ],
+  "code": [
+   {
+    "file": "cli/register/draft.py",
+    "line": 569,
+    "func": "basic_adapter_proposal",
+    "anchor": "def basic_adapter_proposal(samples, *, said_prose=False):"
+   },
+   {
+    "file": "cli/register/draft.py",
+    "line": 585,
+    "func": "basic_adapter_proposal",
+    "anchor": "if kinds and kinds <= set(reader.GRID_EXT):"
+   },
+   {
+    "file": "cli/register/draft.py",
+    "line": 587,
+    "func": "basic_adapter_proposal",
+    "anchor": "if kinds != {\".pptx\"}:"
+   },
+   {
+    "file": "cli/register/draft.py",
+    "line": 637,
+    "func": "_basic_prose_xlsx_proposal",
+    "anchor": "if any(f[\"verdict\"] == form.TABLE for f in forms):"
+   },
+   {
+    "file": "cli/register/draft.py",
+    "line": 644,
+    "func": "_basic_prose_xlsx_proposal",
+    "anchor": "if not frames or chunks <= len(samples):"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md",
+   "match": "없음",
+   "note": "docx 기본 어댑터·조건 미기재"
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "",
+   "note": "자동"
+  },
+  "test": "t_reg_frm_10_proposal",
+  "test_how": "docx만 → 제안 / docx+xlsx → None",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "REG-FRM-11",
+  "flow": "등록",
+  "stage": "고정 어댑터 등록 초안(_use_basic)",
+  "input": "제안",
+  "condition": "래퍼 어댑터 작성 · prose 스키마 fields {} · state use_basic=True · 이전 form 유지 → _finish_generate",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음",
+  "output": "어댑터·스키마·state",
+  "next": [
+   "REG-FIN-01"
+  ],
+  "code": [
+   {
+    "file": "cli/register/generate.py",
+    "line": 662,
+    "func": "_use_basic",
+    "anchor": "def _use_basic(doc_type, layer, samples, hint, proposal, revise=False):"
+   },
+   {
+    "file": "cli/register/generate.py",
+    "line": 728,
+    "func": "_use_basic",
+    "anchor": "rc = gate._finish_generate(doc_type, st, samples, pkg)"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md",
+   "match": "일치",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "일치",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "",
+   "note": ""
+  },
+  "test": "t_reg_frm_11_use_basic_out",
+  "test_how": "DOC01 고정 → state.use_basic True",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "REG-PKG-01",
+  "flow": "등록",
+  "stage": "입력 패키지 조립",
+  "input": "표본 · hint · 층 · 운영/변형 어댑터",
+  "condition": "사람 4 + 시스템 5. hint는 --no-fewshot/--schema-only/변형이면 dict, 아니면 문자열 · reader_head+열 프로파일+행 사실 · 어댑터 골격은 운영 어댑터 또는 가장 가까운 변형 전문, 없으면 스켈레톤",
+  "site": null,
+  "options": [],
+  "human_can_set": "--hint · --no-fewshot · --lenses",
+  "output": "review/패키지 파일",
+  "next": [
+   "REG-IV-01"
+  ],
+  "code": [
+   {
+    "file": "cli/register/generate.py",
+    "line": 415,
+    "func": "_cmd_generate_package",
+    "anchor": "pkg = {"
+   },
+   {
+    "file": "cli/register/generate.py",
+    "line": 424,
+    "func": "_cmd_generate_package",
+    "anchor": "\"hint\": ({\"text\": hint, **({\"no_fewshot\": True} if no_fewshot else {}),"
+   },
+   {
+    "file": "cli/register/generate.py",
+    "line": 477,
+    "func": "_cmd_generate_package",
+    "anchor": "\"adapter_skeleton\": (draft_mod._at((operating or variant[\"nearest\"])[\"adapter\"]).read_text"
+   },
+   {
+    "file": "cli/register/generate.py",
+    "line": 509,
+    "func": "_cmd_generate_package",
+    "anchor": "write_file(d / \"input_package.json\", json.dumps(pkg, ensure_ascii=False, indent=2) + \"\\n\")"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md 「입력 패키지」",
+   "match": "어긋남",
+   "note": "decisions 위치를 human.hint.decisions[]로 적음 — 실제는 hint.interview[] 묶음 안"
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "일치",
+   "note": "사람 4 + 시스템 5"
+  },
+  "screen": {
+   "match": "같음 · 지정 일부 없음",
+   "where": "platform/backend/flows.py:21",
+   "note": "--hint·--no-fewshot·--lenses 지정 없음(인자 고정) — 화면 조작(지정 수단) 없음. 화면이 하는 범위의 동작은 원본과 같다(path_compare)"
+  },
+  "test": "t_reg_pkg_01",
+  "test_how": "패키지 키 9개·hint 꼴 확인",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "REG-IV-01",
+  "flow": "등록",
+  "stage": "이전 문답 넣을까",
+  "input": "이전 문답 묶음(prior)",
+  "condition": "prior가 있고 --drop-interview이거나 _keep_prior 답이 n이면 묶음을 dropped 표시. 물음은 [Y 넣고 진행 / n 빼고 진행]",
+  "site": "register.interview_prior",
+  "options": [
+   "Y",
+   "n"
+  ],
+  "human_can_set": "Y/n · --drop-interview",
+  "output": "패키지 문답 묶음 유지/제외",
+  "next": [
+   "REG-IV-03"
+  ],
+  "code": [
+   {
+    "file": "cli/register/generate.py",
+    "line": 497,
+    "func": "_cmd_generate_package",
+    "anchor": "if prior and (drop_interview or not ivlog._keep_prior(prior, ivlog.read_log(doc_type))):"
+   },
+   {
+    "file": "cli/register/interview.py",
+    "line": 129,
+    "func": "_keep_prior",
+    "anchor": "go = _screen.answer(f\"   이전 문답 {n}라운드(묶음 {len(prior)})가 있다 — 이번 생성에 넣을까? \""
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md",
+   "match": "없음",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "일치",
+   "note": "이전 문답 이어가기"
+  },
+  "screen": {
+   "match": "같음",
+   "where": "platform/backend/flows.py:186",
+   "note": "reg_prior 흐름 — --drop-interview는 없음"
+  },
+  "test": "t_reg_iv_01_prior",
+  "test_how": "문답 두 번째 → n → dropped",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "못 닿음 — 등록 상태 조합 필요(이전 문답 묶음이 남은 상태에서 다시 generate) — mock 문답 재생으로 못 만듦"
+ },
+ {
+  "id": "REG-IV-02",
+  "flow": "등록",
+  "stage": "이전 문답 — 비대화형/유지",
+  "input": "prior · 대화형 여부",
+  "condition": "비대화형이면 묻지 않고 넣음(True). 넣으면 _age_rounds로 오래된 라운드 stale 표시",
+  "site": "register.interview_prior",
+  "options": [],
+  "human_can_set": "없음",
+  "output": "prior 유지",
+  "next": [
+   "REG-IV-03"
+  ],
+  "code": [
+   {
+    "file": "cli/register/interview.py",
+    "line": 135,
+    "func": "_keep_prior",
+    "anchor": "if go is None:"
+   },
+   {
+    "file": "cli/register/generate.py",
+    "line": 500,
+    "func": "_cmd_generate_package",
+    "anchor": "elif prior:"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md",
+   "match": "없음",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "해당 없음",
+   "where": "",
+   "note": "GUI 자식은 늘 --io json 대화 — 비대화형 갈래가 서지 않음"
+  },
+  "test": "t_reg_iv_02_prior_noninteractive",
+  "test_how": "stdin 닫고 → 유지",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "못 닿음 — 비대화형 갈래(작업대는 늘 대화형)"
+ },
+ {
+  "id": "REG-IV-03",
+  "flow": "등록",
+  "stage": "문답 라운드",
+  "input": "패키지 · 기억(memory)",
+  "condition": "--interview이면 라운드마다 질문 → 답(번호·건너뜀·글) → 교정/추가. 종료는 「진행」, EOF(=진행), 빈 라운드 2연속. 첫 라운드 기억이 있으면 prefill·불일치 질문",
+  "site": "register.interview",
+  "options": [
+   "번호 고르기",
+   "건너뜀",
+   "진행",
+   "글"
+  ],
+  "human_can_set": "답·교정·추가 자유 글",
+  "output": "문답 로그 라운드",
+  "next": [
+   "REG-IV-04"
+  ],
+  "code": [
+   {
+    "file": "cli/register/generate.py",
+    "line": 540,
+    "func": "_cmd_generate_interview",
+    "anchor": "rounds = _interview(pkg, on_round=_persist, memory=ivlog.memory(doc_type, samples))   # 열 "
+   },
+   {
+    "file": "cli/interview.py",
+    "line": 627,
+    "func": "_interview",
+    "anchor": "raw = _ask_with(f\"   Q{i} 답 (번호 또는 문장 · 빈 줄=건너뜀 · «진행»=종료) > \","
+   },
+   {
+    "file": "cli/interview.py",
+    "line": 648,
+    "func": "_interview",
+    "anchor": "stop = extra.lower() in INTERVIEW_STOP"
+   },
+   {
+    "file": "cli/interview.py",
+    "line": 670,
+    "func": "_interview",
+    "anchor": "blanks = blanks + 1 if not ans else 0"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md",
+   "match": "어긋남",
+   "note": "「«진행»으로만 끝난다」 — 코드는 EOF·빈 라운드 2연속도 종료"
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "일치",
+   "note": "종료는 사람"
+  },
+  "screen": {
+   "match": "같음",
+   "where": "platform/web/index.html:question",
+   "note": "question 카드(고르기·건너뜀·진행·글) — reg_interview 흐름"
+  },
+  "test": "t_reg_iv_03_rounds",
+  "test_how": "빈 답 두 라운드 → 종료",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "REG-IV-04",
+  "flow": "등록",
+  "stage": "확정 요약",
+  "input": "decisions 요약",
+  "condition": "[Y / 수정(번호) / 추가(문장)]. Y·빈 입력·진행 → 확정 · n+retry → 요약 다시(1회) · 「추가 …」 → 항목 추가 · 번호 → 고칠 글 · EOF → 그대로 진행",
+  "site": "register.interview",
+  "options": [
+   "Y",
+   "수정(번호)",
+   "추가(문장)",
+   "n(다시 1회)"
+  ],
+  "human_can_set": "요약 항목 고침·추가",
+  "output": "decisions → 패키지",
+  "next": [
+   "REG-DRF-01"
+  ],
+  "code": [
+   {
+    "file": "cli/interview.py",
+    "line": 357,
+    "func": "confirm",
+    "anchor": "raw = _ask_with(\"   확정 요약이 맞나? [Y / 수정(번호) / 추가(문장)] > \", need_material.decisions(decision"
+   },
+   {
+    "file": "cli/interview.py",
+    "line": 358,
+    "func": "confirm",
+    "anchor": "except (EOFError, KeyboardInterrupt, StopIteration):"
+   },
+   {
+    "file": "cli/interview.py",
+    "line": 389,
+    "func": "finalize",
+    "anchor": "def finalize(pkg, history, context=None):"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md",
+   "match": "일치",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "일치",
+   "note": "B60 ②"
+  },
+  "screen": {
+   "match": "같음",
+   "where": "platform/web/index.html:decisions",
+   "note": "decisions 카드(맞다·요약 다시·수정·추가)"
+  },
+  "test": "t_reg_iv_04_confirm",
+  "test_how": "수정 2 → 글 → 반영",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "REG-IV-05",
+  "flow": "등록",
+  "stage": "힌트만 — 문답 없음",
+  "input": "--hint · --interview 없음",
+  "condition": "--interview 없이 --hint만 있으면 hint_only_decisions로 요약을 지어 확정 요약(iv_confirm)",
+  "site": "register.interview",
+  "options": [
+   "Y",
+   "수정",
+   "추가"
+  ],
+  "human_can_set": "요약 고침",
+  "output": "decisions",
+  "next": [
+   "REG-DRF-01"
+  ],
+  "code": [
+   {
+    "file": "cli/register/generate.py",
+    "line": 551,
+    "func": "_cmd_generate_interview",
+    "anchor": "elif (hint or \"\").strip():"
+   },
+   {
+    "file": "cli/register/interview.py",
+    "line": 181,
+    "func": "hint_only_decisions",
+    "anchor": "def hint_only_decisions(text):"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md",
+   "match": "없음",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "없음",
+   "where": "",
+   "note": "고정 명령 흐름(flows.py) — 이 갈래를 일으킬 인자·조작이 없음 (--hint 없음)"
+  },
+  "test": "t_reg_iv_05_hint_only",
+  "test_how": "--hint 글 → 요약 물음",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "원본=v2 CLI 대조"
+ },
+ {
+  "id": "REG-IV-06",
+  "flow": "등록",
+  "stage": "문답 없음 — 이전 결정 확인",
+  "input": "live 묶음",
+  "condition": "--interview·--hint 둘 다 없고 살아 있는 이전 묶음이 있으면 그 decisions로 확정 요약 · 없으면 decisions 없음 경고",
+  "site": "register.interview",
+  "options": [
+   "Y",
+   "수정",
+   "추가"
+  ],
+  "human_can_set": "요약 고침",
+  "output": "decisions",
+  "next": [
+   "REG-DRF-01"
+  ],
+  "code": [
+   {
+    "file": "cli/register/generate.py",
+    "line": 560,
+    "func": "_cmd_generate_interview",
+    "anchor": "live = [b for b in ivlog._hint_batches(pkg[\"human\"][\"hint\"]) if not b.get(\"stale\")]"
+   },
+   {
+    "file": "cli/register/generate.py",
+    "line": 503,
+    "func": "_cmd_generate_package",
+    "anchor": "if not interview:"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md",
+   "match": "없음",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "platform/backend/flows.py:190",
+   "note": "reg_gate_more 등 문답 남은 세계에서 decisions 카드"
+  },
+  "test": "t_reg_iv_06_prev_decisions",
+  "test_how": "문답 뒤 그냥 generate → 요약 물음",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "REG-DRF-01",
+  "flow": "등록",
+  "stage": "초안 생성 — mock",
+  "input": "fixture {dt}_rev{N} / {dt}",
+  "condition": "mock이면 fixture 「형식_revN」 다음 「형식」. schema_only면 운영 어댑터 · 변형이면 settle · 없으면 (None,None)",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음",
+  "output": "어댑터·스키마",
+  "next": [
+   "REG-DRF-03",
+   "REG-MG-01"
+  ],
+  "code": [
+   {
+    "file": "cli/register/draft.py",
+    "line": 46,
+    "func": "draft",
+    "anchor": "if gateway.use_mock():"
+   },
+   {
+    "file": "cli/register/draft.py",
+    "line": 60,
+    "func": "draft",
+    "anchor": "if so and sc.exists():"
+   },
+   {
+    "file": "cli/register/draft.py",
+    "line": 62,
+    "func": "draft",
+    "anchor": "if vr and ad.exists():                 # 변형 — 픽스처 스키마는 「초안이 낸 스키마」(있으면 병합 키를 잰다)"
+   },
+   {
+    "file": "cli/register/draft.py",
+    "line": 67,
+    "func": "draft",
+    "anchor": "return None, None"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md",
+   "match": "없음",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "platform/backend/flows.py:46",
+   "note": "MOCK_REGEN — 작업대 임시 세계에 참조 어댑터를 재생성 답으로 둠"
+  },
+  "test": "t_reg_drf_01_mock",
+  "test_how": "rev2 fixture 있을 때 그것 선택",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "REG-DRF-02",
+  "flow": "등록",
+  "stage": "초안 생성 — 실호출",
+  "input": "패키지 · 게이트웨이",
+  "condition": "gateway.require · 패키지 없으면 종료 · 생성 답에서 unmappable 병합 · told.json 기록 · generation_report. 변형이면 settle(스키마 diff: 칸 더하기면 schema_version+1, 다르면 판정 불가 종료, 같으면 등록 스키마 복사)",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음",
+  "output": "어댑터 · 스키마 · told.json",
+  "next": [
+   "REG-DRF-03",
+   "REG-MG-01"
+  ],
+  "code": [
+   {
+    "file": "cli/register/draft.py",
+    "line": 371,
+    "func": "_draft_live",
+    "anchor": "gateway.require(\"generate\")          # 설정 미비를 먼저 알린다 — 준비 순서가 그쪽이 먼저다"
+   },
+   {
+    "file": "cli/register/draft.py",
+    "line": 415,
+    "func": "_draft_live",
+    "anchor": "if out.get(\"unmappable\") is not None:"
+   },
+   {
+    "file": "cli/register/draft.py",
+    "line": 424,
+    "func": "_draft_live",
+    "anchor": "write_file(d / \"told.json\", json.dumps(out.get(\"told\") or [], ensure_ascii=False))     # 관"
+   },
+   {
+    "file": "cli/register/variant.py",
+    "line": 437,
+    "func": "settle",
+    "anchor": "diff = schema_diff(fixed, prop)"
+   },
+   {
+    "file": "cli/register/variant.py",
+    "line": 448,
+    "func": "settle",
+    "anchor": "if diff:"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md",
+   "match": "일치",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "일치",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "",
+   "note": "probe 흐름만 실호출 경로(가짜 응답기)"
+  },
+  "test": "t_reg_drf_02_live",
+  "test_how": "fake_gateway로 told.json 생성 확인",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "REG-DRF-03",
+  "flow": "등록",
+  "stage": "초안 없음 → 종료",
+  "input": "ad None",
+  "condition": "draft가 어댑터 None을 돌려주면 종료",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음",
+  "output": "종료",
+  "next": [],
+  "code": [
+   {
+    "file": "cli/register/generate.py",
+    "line": 575,
+    "func": "_cmd_generate_draft",
+    "anchor": "if ad is None:"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md",
+   "match": "없음",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "platform/backend/flows.py:183",
+   "note": "reg_interview 흐름 hint: mock 답 없어 멈춤"
+  },
+  "test": "t_reg_drf_03_none",
+  "test_how": "fixture 없는 형식 mock generate → 종료",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "REG-MG-01",
+  "flow": "등록",
+  "stage": "관문 입구 — told 강제(enforce)",
+  "input": "told.json · 사람 말(지시·문답)",
+  "condition": "told 항목마다: role→대장 set_role · decision→문답 set_decision · unlock→헤더 확인 · header_row/data_start_row/columns.*→_fact(헤더 쪽은 REG-HDR). 근거가 사람 말에 없으면 「근거가 사람 말에 없다」로 거부. 어댑터 _ENF 구획 작성",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음(사람 말에서 옴)",
+  "output": "어댑터 _ENF · 대장 · decisions",
+  "next": [
+   "REG-MG-02"
+  ],
+  "code": [
+   {
+    "file": "cli/register/variant.py",
+    "line": 291,
+    "func": "enforce",
+    "anchor": "def enforce(name, st, samples=()):"
+   },
+   {
+    "file": "cli/register/variant.py",
+    "line": 313,
+    "func": "enforce",
+    "anchor": "old = next((r.get(\"role\") for r in ledger.read_ledger(name) if at in (r.get(\"col\"), r.get("
+   },
+   {
+    "file": "cli/register/variant.py",
+    "line": 316,
+    "func": "enforce",
+    "anchor": "why = \"근거가 사람 말에 없다\" if not t[\"ok\"] else ("
+   },
+   {
+    "file": "cli/register/variant.py",
+    "line": 327,
+    "func": "enforce",
+    "anchor": "if want:"
+   },
+   {
+    "file": "cli/register/gate.py",
+    "line": 666,
+    "func": "machine_gate",
+    "anchor": "for _ln in variant_mod.enforce(doc_type, st, samples):          # 사람 지시(told)를 대조해 쓴다 (B22"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md",
+   "match": "없음",
+   "note": "told 강제 미기재"
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "일치",
+   "note": "LLM은 고르고 시스템이 쓴다(B62)"
+  },
+  "screen": {
+   "match": "같음 · 지정 일부 없음",
+   "where": "platform/web/index.html:790",
+   "note": "화면은 told 결과 ✔/✗만 보임 — 강제 항목을 직접 고르지 못함(지시 글로만) — 화면 조작(지정 수단) 없음. 화면이 하는 범위의 동작은 원본과 같다(path_compare)"
+  },
+  "test": "t_reg_mg_01_enforce",
+  "test_how": "근거 없는 role told → 거부 줄",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "REG-MG-02",
+  "flow": "등록",
+  "stage": "시스템 값 찍기(stamp)",
+  "input": "스키마 kind · header_row · columns",
+  "condition": "schema_only면 건너뜀. 표가 아니거나 header_row 없음 → 판 번호만 · resolve_columns 불량이거나 header_row 의심 → 판 번호만 · 아니면 unmappable 찍기 + 작업 사본(review/)에 씀",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음",
+  "output": "찍힌 어댑터·스키마(작업 사본)",
+  "next": [
+   "REG-MG-03"
+  ],
+  "code": [
+   {
+    "file": "cli/register/gate.py",
+    "line": 668,
+    "func": "machine_gate",
+    "anchor": "_info = None if draft_mod.schema_only_of(doc_type) else stamp_system_fields(st, samples)"
+   },
+   {
+    "file": "cli/register/gate.py",
+    "line": 529,
+    "func": "stamp_system_fields",
+    "anchor": "if a.get(\"payload_kind\") != \"table\" or not exp.get(\"header_row\"):"
+   },
+   {
+    "file": "cli/register/gate.py",
+    "line": 541,
+    "func": "stamp_system_fields",
+    "anchor": "cols, bad = ({}, []) if raw is None else preflight.resolve_columns(raw, exp)"
+   },
+   {
+    "file": "cli/register/gate.py",
+    "line": 547,
+    "func": "stamp_system_fields",
+    "anchor": "for _ln in ledger.stamp_unmappable(st[\"doc_type\"], st, raw, exp):     # 안 읽음 목록도 열문자로 (B24"
+   },
+   {
+    "file": "cli/register/gate.py",
+    "line": 574,
+    "func": "_write_stamp",
+    "anchor": "if REVIEW not in path.parents:"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md",
+   "match": "일치",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "일치",
+   "note": "관문 입구에서 시스템이 아는 값을 쓴다"
+  },
+  "screen": {
+   "match": "같음",
+   "where": "",
+   "note": "자동"
+  },
+  "test": "t_reg_mg_02_stamp",
+  "test_how": "header_row 없는 초안 → 판 번호만",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "REG-MG-03",
+  "flow": "등록",
+  "stage": "열 판정 대장 동기화",
+  "input": "스키마 · 어댑터 columns · 열 프로파일",
+  "condition": "sync_ledger — 산문이면 대장을 지움, 표면 열 프로파일 ∪ columns 열로 행을 세움",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음",
+  "output": "columns.json",
+  "next": [
+   "REG-MG-04"
+  ],
+  "code": [
+   {
+    "file": "cli/register/gate.py",
+    "line": 673,
+    "func": "machine_gate",
+    "anchor": "ledger.sync_ledger(doc_type, st, samples)"
+   },
+   {
+    "file": "cli/register/ledger.py",
+    "line": 277,
+    "func": "sync_ledger",
+    "anchor": "def sync_ledger(doc_type, st, samples=None):"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md",
+   "match": "없음",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "일치",
+   "note": "B67·B76"
+  },
+  "screen": {
+   "match": "같음",
+   "where": "",
+   "note": "자동"
+  },
+  "test": "t_reg_mg_03_ledger",
+  "test_how": "prose 초안 → 대장 없음",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "REG-MG-04",
+  "flow": "등록",
+  "stage": "하네스 G 검사 + G4L",
+  "input": "어댑터 · 스키마 · 패키지 · 대장",
+  "condition": "run_adapter 하네스(① G11~G1B ② G21~G27 ③ G31~G3A ④ G41~G4P ⑤ G51~G54)의 종료코드 0이고 G4L 실패 줄이 없으면 ok",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음",
+  "output": "ok · 문면",
+  "next": [
+   "REG-MG-05"
+  ],
+  "code": [
+   {
+    "file": "cli/register/gate.py",
+    "line": 674,
+    "func": "machine_gate",
+    "anchor": "ok, out = harness(draft_mod._at(st[\"adapter\"]), draft_mod._at(st[\"schema\"]), samples,"
+   },
+   {
+    "file": "cli/register/gate.py",
+    "line": 74,
+    "func": "harness",
+    "anchor": "return r.returncode == 0 and \"[FAIL] G4L\" not in g4l, r.stdout + g4l"
+   },
+   {
+    "file": "cli/register/gate.py",
+    "line": 77,
+    "func": "_g4l",
+    "anchor": "def _g4l(schema_path, recs_path):"
+   },
+   {
+    "file": "kit/run_adapter.py",
+    "line": 633,
+    "func": "main",
+    "anchor": "sys.exit(0 if gate_screen.ok_all else 1)"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md",
+   "match": "일치",
+   "note": "하네스 서술"
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "일치",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "",
+   "note": "자동 — 화면은 [FAIL] 줄"
+  },
+  "test": "t_reg_mg_04_harness",
+  "test_how": "G13 FAIL 초안 → ok False",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "REG-MG-05",
+  "flow": "등록",
+  "stage": "변형 잠금 G4V",
+  "input": "변형 어댑터 · 상속 결정",
+  "condition": "변형 등록이면 variant.lock이 상속한 열·결정이 바뀌었는지 보고 G4V 줄",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음",
+  "output": "G4V 줄",
+  "next": [
+   "REG-MG-06"
+  ],
+  "code": [
+   {
+    "file": "cli/register/gate.py",
+    "line": 679,
+    "func": "machine_gate",
+    "anchor": "ok, out = variant_mod.lock(doc_type, st, ok, out)            # G4V — 물려받은 헤더 잠금 (B213 ③)"
+   },
+   {
+    "file": "cli/register/variant.py",
+    "line": 194,
+    "func": "lock",
+    "anchor": "def lock(name, st, ok, out):"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md",
+   "match": "없음",
+   "note": "G4V 미기재"
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "",
+   "note": "자동"
+  },
+  "test": "t_reg_mg_05_g4v",
+  "test_how": "변형이 상속 열 role을 바꾸면 G4V FAIL",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "REG-MG-06",
+  "flow": "등록",
+  "stage": "시트 확인 G4S",
+  "input": "표본 시트 역할 기록 · 어댑터 expects.sheet",
+  "condition": "samples.sheet_check — 어댑터가 읽는 시트가 read 역할 시트와 맞는지 G4S 줄. sheet_fact는 패키지 hint에 실림",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음",
+  "output": "G4S 줄",
+  "next": [
+   "REG-MG-07"
+  ],
+  "code": [
+   {
+    "file": "cli/register/gate.py",
+    "line": 680,
+    "func": "machine_gate",
+    "anchor": "ok, out = samples_mod.sheet_check(st, _roles, ok, out)       # G4S — 여러 시트 표본의 표 시트 이름 (B2"
+   },
+   {
+    "file": "cli/register/samples.py",
+    "line": 90,
+    "func": "sheet_check",
+    "anchor": "def sheet_check(st, roles_map, ok, out):"
+   },
+   {
+    "file": "cli/register/generate.py",
+    "line": 639,
+    "func": "cmd_generate",
+    "anchor": "_sc = registry.schema_of((vr or {}).get(\"doc_type\") or doc_type) if (vr or revise) else No"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md",
+   "match": "없음",
+   "note": "G4S·sheet_fact 미기재"
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "",
+   "note": "자동"
+  },
+  "test": "t_reg_mg_06_g4s",
+  "test_how": "ref 시트를 읽는 어댑터 → G4S FAIL",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "REG-MG-07",
+  "flow": "등록",
+  "stage": "남는 열 · 판정",
+  "input": "대장 · 스키마 unmappable",
+  "condition": "orphans(스키마에 없고 안 읽음도 아닌 열) 계산 → gate_verdict = 하네스 ok ∧ 파싱 ok ∧ orphan 없음 → mark_ledger_fails",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음",
+  "output": "machine_gate 판정",
+  "next": [
+   "REG-MG-08"
+  ],
+  "code": [
+   {
+    "file": "cli/register/gate.py",
+    "line": 696,
+    "func": "machine_gate",
+    "anchor": "orphan = variant_mod.orphans(doc_type, st)                   # 안 읽은 열 — 관문 · 뷰 · status 한 "
+   },
+   {
+    "file": "cli/register/gate.py",
+    "line": 699,
+    "func": "machine_gate",
+    "anchor": "verdict = _round_event(doc_type, st, out, ledger.gate_verdict(ok, True, orphan), fix)"
+   },
+   {
+    "file": "cli/register/ledger.py",
+    "line": 401,
+    "func": "gate_verdict",
+    "anchor": "def gate_verdict(harness_ok, parses_ok, orphan):"
+   },
+   {
+    "file": "cli/register/gate.py",
+    "line": 702,
+    "func": "machine_gate",
+    "anchor": "ledger.mark_ledger_fails(doc_type, fail_lines(out))"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md",
+   "match": "없음",
+   "note": "orphan이 판정에 드는 것 미기재"
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "일치",
+   "note": "모든 열은 판정을 갖는다(B49)"
+  },
+  "screen": {
+   "match": "같음",
+   "where": "",
+   "note": "자동"
+  },
+  "test": "t_reg_mg_07_verdict",
+  "test_how": "남는 열 1개 → FAIL",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "REG-MG-08",
+  "flow": "등록",
+  "stage": "PASS 반환 · fix=False 반환",
+  "input": "판정 · fix",
+  "condition": "PASS면 바로 반환. fix=False(regate — status·confirm)면 FAIL이어도 해소 없이 반환",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음",
+  "output": "PASS/FAIL",
+  "next": [
+   "REG-FIN-01",
+   "REG-MG-09"
+  ],
+  "code": [
+   {
+    "file": "cli/register/gate.py",
+    "line": 703,
+    "func": "machine_gate",
+    "anchor": "if verdict == \"PASS\":"
+   },
+   {
+    "file": "cli/register/gate.py",
+    "line": 705,
+    "func": "machine_gate",
+    "anchor": "if not fix:"
+   },
+   {
+    "file": "cli/register/gate.py",
+    "line": 363,
+    "func": "regate",
+    "anchor": "st[\"machine_gate\"] = machine_gate(doc_type, st, st[\"samples\"], pkg, fix=False)"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md",
+   "match": "일치",
+   "note": "status·confirm 재검"
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "일치",
+   "note": "관문은 저장된 판정을 믿지 않는다(B60 ①)"
+  },
+  "screen": {
+   "match": "같음",
+   "where": "",
+   "note": "자동"
+  },
+  "test": "t_reg_mg_08_nofix",
+  "test_how": "regate FAIL → 재생성 없이 FAIL",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "REG-MG-09",
+  "flow": "등록",
+  "stage": "실패 분류 auto/ask",
+  "input": "실패 줄",
+  "condition": "실패 줄마다 AUTO_FIX 키(21개) 중 하나라도 포함하면 auto, 아니면 ask. WITH_EVIDENCE(G51~G53)는 분류에 쓰이지 않음",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음",
+  "output": "auto · ask 줄",
+  "next": [
+   "REG-MG-10"
+  ],
+  "code": [
+   {
+    "file": "cli/register/gate.py",
+    "line": 711,
+    "func": "machine_gate",
+    "anchor": "auto, ask = classify_failures(out)"
+   },
+   {
+    "file": "cli/register/gate.py",
+    "line": 119,
+    "func": "AUTO_FIX",
+    "anchor": "AUTO_FIX = {"
+   },
+   {
+    "file": "cli/register/gate.py",
+    "line": 186,
+    "func": "classify_failures",
+    "anchor": "for ln in [x.strip() for x in harness_out.splitlines() if \"[FAIL]\" in x]:"
+   },
+   {
+    "file": "cli/register/gate.py",
+    "line": 162,
+    "func": "WITH_EVIDENCE",
+    "anchor": "WITH_EVIDENCE = {"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md",
+   "match": "어긋남",
+   "note": "「AUTO_FIX 8줄」 — 코드 21개 키"
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "일치",
+   "note": "처분 셋(B59 ②)"
+  },
+  "screen": {
+   "match": "같음",
+   "where": "",
+   "note": "자동"
+  },
+  "test": "t_reg_mg_09_classify",
+  "test_how": "G13 줄 → auto, 결과만 말하는 줄 → ask",
+  "scope": "범위 안",
+  "defect": "WITH_EVIDENCE가 정의만 되고 분류 코드에서 안 쓰임 — 의도 확인 필요",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "REG-MG-10",
+  "flow": "등록",
+  "stage": "남는 열만 실패",
+  "input": "orphan · auto·ask 비어 있음",
+  "condition": "auto·ask가 없고 orphan만 남으면 남는 열을 auto 줄로 지어 넣음",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음",
+  "output": "auto 줄",
+  "next": [
+   "REG-MG-11"
+  ],
+  "code": [
+   {
+    "file": "cli/register/gate.py",
+    "line": 714,
+    "func": "machine_gate",
+    "anchor": "if orphan and not (auto or ask):"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md",
+   "match": "없음",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "",
+   "note": "자동"
+  },
+  "test": "t_reg_mg_10_orphan_only",
+  "test_how": "하네스 PASS·남는 열만 → auto 줄",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "REG-MG-11",
+  "flow": "등록",
+  "stage": "관문 자체 결함(GATE_SELF)",
+  "input": "실패 코드",
+  "condition": "실패 코드가 전부 GATE_SELF(G54·G4G)이면 재생성하지 않고 FAIL 반환",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음",
+  "output": "FAIL",
+  "next": [
+   "REG-FIN-03"
+  ],
+  "code": [
+   {
+    "file": "cli/register/gate.py",
+    "line": 721,
+    "func": "machine_gate",
+    "anchor": "if _codes and all(c in GATE_SELF for c in _codes):"
+   },
+   {
+    "file": "cli/register/gate.py",
+    "line": 170,
+    "func": "GATE_SELF",
+    "anchor": "GATE_SELF = {"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md",
+   "match": "없음",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "",
+   "note": "자동"
+  },
+  "test": "t_reg_mg_11_gate_self",
+  "test_how": "G54만 실패 → 바로 FAIL",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "못 닿음 — 예외 경계(강제 시나리오 없음)"
+ },
+ {
+  "id": "REG-MG-12",
+  "flow": "등록",
+  "stage": "헤더 행 실패(G26)",
+  "input": "G26 실패 줄",
+  "condition": "G26이면 헤더 범위 물음(ask_header)으로 가고 루프 continue — 세부는 헤더 구간",
+  "site": "register.header_range",
+  "options": [],
+  "human_can_set": "→ REG-HDR-*",
+  "output": "→ REG-HDR",
+  "next": [
+   "REG-HDR-*"
+  ],
+  "code": [
+   {
+    "file": "cli/register/gate.py",
+    "line": 725,
+    "func": "machine_gate",
+    "anchor": "if \"G26\" in _codes and variant_mod.ask_header(doc_type, st, samples):   # 사실로 안 갈린 헤더 범위는 "
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md 「사람이 정하는 셋」",
+   "match": "일치",
+   "note": "헤더 범위"
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "미확인",
+   "note": "REG-HDR 담당"
+  },
+  "screen": {
+   "match": "같음",
+   "where": "platform/web/index.html:702",
+   "note": "REG-HDR 담당"
+  },
+  "test": "t_reg_mg_12_g26_route",
+  "test_how": "G26 초안 → 헤더 물음으로",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "REG-MG-13",
+  "flow": "등록",
+  "stage": "남는 열 물음 — 모두 안 읽음",
+  "input": "orphan 열 · 대화형",
+  "condition": "대화형이면 「모두 안 읽음 [Y] · 하나씩 [s] · 아니오 [n]」. Y면 전 열을 told unmappable 지시(by 사람(관문 물음))로 → 「again」 → 루프 continue",
+  "site": "register.orphans",
+  "options": [
+   "Y(모두)",
+   "s(하나씩)",
+   "n"
+  ],
+  "human_can_set": "안 읽음 여부",
+  "output": "지시 → 재생성",
+  "next": [
+   "REG-MG-21"
+  ],
+  "code": [
+   {
+    "file": "cli/register/variant.py",
+    "line": 352,
+    "func": "ask_orphans",
+    "anchor": "a = _screen.interactive() and _screen.answer(\"   모두 안 읽음 [Y] · 하나씩 [s] · 아니오 [n] > \", \"tex"
+   },
+   {
+    "file": "cli/register/variant.py",
+    "line": 357,
+    "func": "ask_orphans",
+    "anchor": "if pick:                                       # 사람 지시 기록 — 고른 값은 `told` 꼴(적용은 관문 입구)"
+   },
+   {
+    "file": "cli/register/variant.py",
+    "line": 364,
+    "func": "ask_orphans",
+    "anchor": "return None if a is None else \"again\" if len(pick) == len(orphan) else \"stop\""
+   },
+   {
+    "file": "cli/register/gate.py",
+    "line": 727,
+    "func": "machine_gate",
+    "anchor": "_ao = orphan and orphan[0].get(\"col\") and variant_mod.ask_orphans(doc_type, st, samples, o"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md 「사람이 정하는 셋」",
+   "match": "일치",
+   "note": "안 읽는 열"
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "platform/web/index.html:691",
+   "note": "orphans 카드 모두 안 읽음·하나씩·아니오 — reg_variant_new 탐침 흐름"
+  },
+  "test": "t_reg_mg_13_orphans_all",
+  "test_how": "비고 열 남음 → Y → 재생성",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "REG-MG-14",
+  "flow": "등록",
+  "stage": "남는 열 — 하나씩",
+  "input": "s 답",
+  "condition": "s면 열마다 「안 읽음 [Y/n]」 물음 — 고른 열만 told 지시",
+  "site": "register.orphans",
+  "options": [
+   "Y",
+   "n"
+  ],
+  "human_can_set": "열마다 Y/n",
+  "output": "지시",
+  "next": [
+   "REG-MG-15"
+  ],
+  "code": [
+   {
+    "file": "cli/register/variant.py",
+    "line": 356,
+    "func": "ask_orphans",
+    "anchor": "f\"     {u['col']} {u['field']!r} 안 읽음 [Y/n] > \", \"text\", eof=None, need=_screen.need(\"regi"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md",
+   "match": "없음",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "platform/web/index.html:691",
+   "note": "하나씩 need는 options 없는 text — 카드는 yes/no 버튼을 그리나 그 동사가 받아들여지는지 미확인 · 화면 경로에서 CLI와 같은 갈래로 닿음(지도 줄 추적 대조)"
+  },
+  "test": "t_reg_mg_14_orphans_each",
+  "test_how": "s → 첫 열 Y 둘째 n",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "REG-MG-15",
+  "flow": "등록",
+  "stage": "남는 열 — 아니오/남음",
+  "input": "n 답 또는 고르지 않은 열",
+  "condition": "고르지 않은 열이 남으면 열마다 --instruct 줄 안내하고 「stop」 → machine_gate FAIL",
+  "site": "register.orphans",
+  "options": [
+   "n"
+  ],
+  "human_can_set": "n",
+  "output": "FAIL + --instruct 줄",
+  "next": [
+   "REG-FIN-03"
+  ],
+  "code": [
+   {
+    "file": "cli/register/variant.py",
+    "line": 361,
+    "func": "ask_orphans",
+    "anchor": "for u in (x for x in orphan if x not in pick):"
+   },
+   {
+    "file": "cli/register/gate.py",
+    "line": 730,
+    "func": "machine_gate",
+    "anchor": "if _ao:                                                      # 「아니오」가 있다 — 읽을 필드가 필요하다 · 멈"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md",
+   "match": "없음",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "platform/web/index.html:691",
+   "note": "아니오 버튼"
+  },
+  "test": "t_reg_mg_15_orphans_no",
+  "test_how": "n → FAIL·안내 줄",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "REG-MG-16",
+  "flow": "등록",
+  "stage": "남는 열 — 비대화형",
+  "input": "대화형 아님",
+  "condition": "비대화형이면 None → 물음 없이 다음 단계(반복 멈춤/_ask_more)로 진행",
+  "site": "register.orphans",
+  "options": [],
+  "human_can_set": "없음",
+  "output": "루프 계속",
+  "next": [
+   "REG-MG-17"
+  ],
+  "code": [
+   {
+    "file": "cli/register/variant.py",
+    "line": 352,
+    "func": "ask_orphans",
+    "anchor": "a = _screen.interactive() and _screen.answer(\"   모두 안 읽음 [Y] · 하나씩 [s] · 아니오 [n] > \", \"tex"
+   },
+   {
+    "file": "cli/register/variant.py",
+    "line": 364,
+    "func": "ask_orphans",
+    "anchor": "return None if a is None else \"again\" if len(pick) == len(orphan) else \"stop\""
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md",
+   "match": "없음",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음 · 지정 일부 없음",
+   "where": "",
+   "note": "GUI 자식은 늘 --io json 대화 — 비대화형 갈래가 서지 않음"
+  },
+  "test": "t_reg_mg_16_orphans_noninteractive",
+  "test_how": "stdin 닫고 남는 열 → 재생성 루프",
+  "scope": "범위 안",
+  "defect": "비대화형이면 남는 열을 정하지 못한 채 자동 재생성이 계속됨 — 의문",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "REG-MG-17",
+  "flow": "등록",
+  "stage": "같은 실패 반복 멈춤",
+  "input": "tries · 지난 실패 코드",
+  "condition": "재시도 1회 이상이고 실패 코드 집합이 지난번과 같으면 멈추고 FAIL",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음",
+  "output": "FAIL",
+  "next": [
+   "REG-FIN-03"
+  ],
+  "code": [
+   {
+    "file": "cli/register/gate.py",
+    "line": 733,
+    "func": "machine_gate",
+    "anchor": "if tries >= 1 and _codes == prev_codes:"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md",
+   "match": "일치",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "패치섞임",
+   "note": "「자동 재생성은 1회다」 절과 B62 ④ 「더 돈다」 절이 함께 있음"
+  },
+  "screen": {
+   "match": "같음",
+   "where": "",
+   "note": "자동"
+  },
+  "test": "t_reg_mg_17_same_fail",
+  "test_how": "같은 G13 두 번 → 멈춤",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "REG-MG-18",
+  "flow": "등록",
+  "stage": "더 돌릴까",
+  "input": "tries ≥1 · 다른 실패",
+  "condition": "재시도 1회 이상이고 실패가 바뀌었으면 「더 돌릴까? [Y/n]」 — n이면 FAIL, Y면 재생성",
+  "site": "register.gate_more",
+  "options": [
+   "Y",
+   "n"
+  ],
+  "human_can_set": "Y/n",
+  "output": "재생성 또는 FAIL",
+  "next": [
+   "REG-MG-20",
+   "REG-FIN-03"
+  ],
+  "code": [
+   {
+    "file": "cli/register/gate.py",
+    "line": 409,
+    "func": "_ask_more",
+    "anchor": "go = _screen.answer(\"   더 돌릴까? [Y/n] \", \"Yes\", eof=None, need=_screen.need(\"register.gate_"
+   },
+   {
+    "file": "cli/register/gate.py",
+    "line": 739,
+    "func": "machine_gate",
+    "anchor": "if tries >= 1 and not _ask_more(doc_type, _codes):"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md 표 f",
+   "match": "어긋남",
+   "note": "「[y/N] 비대화형이면 끄고 FAIL」 — 코드 [Y/n]"
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "일치",
+   "note": "B62 ④ 기본 Y"
+  },
+  "screen": {
+   "match": "같음",
+   "where": "platform/backend/flows.py:190",
+   "note": "reg_gate_more 흐름(CP01을 ipqc로)"
+  },
+  "test": "t_reg_mg_18_more",
+  "test_how": "다른 FAIL 두 번째 → n → FAIL",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "REG-MG-19",
+  "flow": "등록",
+  "stage": "더 돌릴까 — 비대화형",
+  "input": "대화형 아님",
+  "condition": "비대화형이면 True(계속 돈다)",
+  "site": "register.gate_more",
+  "options": [],
+  "human_can_set": "없음",
+  "output": "재생성",
+  "next": [
+   "REG-MG-20"
+  ],
+  "code": [
+   {
+    "file": "cli/register/gate.py",
+    "line": 411,
+    "func": "_ask_more",
+    "anchor": "if go is None:"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md 표 f",
+   "match": "어긋남",
+   "note": "비대화형이면 FAIL이라 적음 — 코드는 계속"
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "일치",
+   "note": ""
+  },
+  "screen": {
+   "match": "해당 없음",
+   "where": "",
+   "note": "GUI 자식은 늘 --io json 대화 — 비대화형 갈래가 서지 않음"
+  },
+  "test": "t_reg_mg_19_more_noninteractive",
+  "test_how": "stdin 닫고 → 계속",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "못 닿음 — 비대화형 갈래(작업대는 늘 대화형)"
+ },
+ {
+  "id": "REG-MG-20",
+  "flow": "등록",
+  "stage": "재생성 지시 짓기",
+  "input": "auto · ask 줄",
+  "condition": "ask가 있으면 문답(context=실패 원문) → 답 있으면 「사람 문답: …+관문 판정 원문」 by 사람(문답), 답 없으면 원문만 by 자동(하네스 문면 — 문답 무응답) · ask 없으면 auto만 by 자동(하네스)",
+  "site": "register.interview",
+  "options": [
+   "문답 답",
+   "진행"
+  ],
+  "human_can_set": "실패에 대한 답 글",
+  "output": "지시 글 + by",
+  "next": [
+   "REG-MG-21"
+  ],
+  "code": [
+   {
+    "file": "cli/register/gate.py",
+    "line": 611,
+    "func": "_instruction_of",
+    "anchor": "def _instruction_of(doc_type, pkg, samples, auto, ask):"
+   },
+   {
+    "file": "cli/register/gate.py",
+    "line": 417,
+    "func": "_failure_persist",
+    "anchor": "def _failure_persist(doc_type, pkg, samples, ask):"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md",
+   "match": "일치",
+   "note": "문답 + 원문 동봉"
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "일치",
+   "note": "B59 ②"
+  },
+  "screen": {
+   "match": "같음",
+   "where": "",
+   "note": "question 카드"
+  },
+  "test": "t_reg_mg_20_instruction",
+  "test_how": "ask 줄 → 문답 무응답 → by 자동",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "REG-MG-21",
+  "flow": "등록",
+  "stage": "재생성 루프",
+  "input": "지시 · state",
+  "condition": "revision+1, instructions 이력 추가, draft 재호출 → 어댑터 None이면 FAIL, 아니면 루프 처음(enforce)으로",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음",
+  "output": "새 판 → 다시 관문",
+  "next": [
+   "REG-MG-01",
+   "REG-FIN-03"
+  ],
+  "code": [
+   {
+    "file": "cli/register/gate.py",
+    "line": 743,
+    "func": "machine_gate",
+    "anchor": "instruction, by = _instruction_of(doc_type, pkg, samples, auto, ask)"
+   },
+   {
+    "file": "cli/register/gate.py",
+    "line": 758,
+    "func": "machine_gate",
+    "anchor": "if ad is None:"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md mermaid",
+   "match": "어긋남",
+   "note": "순서 OR→CL 다름 — 코드: 분류→GATE_SELF→G26→남는 열→반복→더 돌릴까"
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "일치",
+   "note": "어디서 일어나든 관문을 다시 지난다"
+  },
+  "screen": {
+   "match": "같음",
+   "where": "",
+   "note": "자동"
+  },
+  "test": "t_reg_mg_21_loop",
+  "test_how": "FAIL→rev2 fixture PASS",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "REG-FIN-01",
+  "flow": "등록",
+  "stage": "생성 마무리 — PASS",
+  "input": "machine_gate PASS",
+  "condition": "PASS면 cmd_review(llm_coord=False, extract=False)로 뷰까지 만듦",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음",
+  "output": "view.json/html",
+  "next": [
+   "REG-REV-05"
+  ],
+  "code": [
+   {
+    "file": "cli/register/gate.py",
+    "line": 454,
+    "func": "_finish_generate",
+    "anchor": "st[\"machine_gate\"] = machine_gate(doc_type, st, samples, pkg)"
+   },
+   {
+    "file": "cli/register/gate.py",
+    "line": 465,
+    "func": "_finish_generate",
+    "anchor": "rc = view.cmd_review(doc_type, llm_coord=False, extract=False)"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md",
+   "match": "일치",
+   "note": "생성이 뷰까지"
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "일치",
+   "note": "검수 뷰는 생성이 만든다"
+  },
+  "screen": {
+   "match": "같음",
+   "where": "",
+   "note": "자동"
+  },
+  "test": "t_reg_fin_01_pass",
+  "test_how": "PASS → view.html 존재",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "REG-FIN-02",
+  "flow": "등록",
+  "stage": "생성 마무리 — 뷰 판정 FAIL",
+  "input": "뷰 리허설 결과",
+  "condition": "관문 PASS였어도 뷰의 리허설 파싱이 실패(rc)면 관문 블록 출력",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음",
+  "output": "gate_block",
+  "next": [
+   "REG-REV-03"
+  ],
+  "code": [
+   {
+    "file": "cli/register/gate.py",
+    "line": 466,
+    "func": "_finish_generate",
+    "anchor": "if rc:                                     # 뷰 판정 FAIL — confirm 안내 0 · 고칠 다음 줄만 (B220 ④)"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md",
+   "match": "없음",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "",
+   "note": "자동"
+  },
+  "test": "t_reg_fin_02_view_fail",
+  "test_how": "파싱 실패 초안 → 블록",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "못 닿음 — 등록 상태 조합 필요(관문 PASS인데 리허설 파싱 실패) — mock 고정 답으로 못 만듦"
+ },
+ {
+  "id": "REG-FIN-03",
+  "flow": "등록",
+  "stage": "생성 마무리 — FAIL",
+  "input": "machine_gate FAIL",
+  "condition": "FAIL이면 관문 블록(실패 줄 + --instruct 줄 + --use-basic 제안 + status) + --resume 줄",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음",
+  "output": "gate_block · 다음 줄",
+  "next": [
+   "REG-REV-03",
+   "REG-GEN-15"
+  ],
+  "code": [
+   {
+    "file": "cli/register/gate.py",
+    "line": 476,
+    "func": "_finish_generate",
+    "anchor": "print(f\"   기계 관문 FAIL — **뷰를 만들지 않았다.** 산출은 \""
+   },
+   {
+    "file": "cli/register/gate.py",
+    "line": 368,
+    "func": "_next_lines",
+    "anchor": "def _next_lines(doc_type, st, fails):"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md",
+   "match": "일치",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "일치",
+   "note": "B59 ① 같은 블록"
+  },
+  "screen": {
+   "match": "같음 · 지정 일부 없음",
+   "where": "platform/web/index.html:803",
+   "note": "화면은 격자 지시만 — --resume·--use-basic·status 다음 줄을 칠 수단 없음 — 화면 조작(지정 수단) 없음. 화면이 하는 범위의 동작은 원본과 같다(path_compare)"
+  },
+  "test": "t_reg_fin_03_fail",
+  "test_how": "FAIL → 블록·--resume 줄",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "REG-REV-01",
+  "flow": "등록",
+  "stage": "review 입구",
+  "input": "state · --rows",
+  "condition": "state 없으면 종료 · --rows가 정수 아니면 종료(prose 기본 all, 표 기본 200)",
+  "site": null,
+  "options": [],
+  "human_can_set": "--rows · --llm-coord · --extract",
+  "output": "진행",
+  "next": [
+   "REG-REV-02"
+  ],
+  "code": [
+   {
+    "file": "cli/register/view.py",
+    "line": 544,
+    "func": "cmd_review",
+    "anchor": "if not st:"
+   },
+   {
+    "file": "cli/register/__main__.py",
+    "line": 167,
+    "func": "_run",
+    "anchor": "raise SystemExit(f\"[뷰 확인] --rows 는 정수 또는 all 이다: {raw_rows!r}\")  # [사용법]"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md ②",
+   "match": "일치",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "일치",
+   "note": "부분 리허설 기본"
+  },
+  "screen": {
+   "match": "없음",
+   "where": "platform/backend/flows.py:28",
+   "note": "review는 인자 고정(--rows·--llm-coord·--extract 없음) — 화면 조작(지정 수단) 없음. 화면이 하는 범위의 동작은 원본과 같다(path_compare)"
+  },
+  "test": "t_reg_rev_01_entry",
+  "test_how": "state 없이 review → 종료",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "원본=v2 CLI 대조"
+ },
+ {
+  "id": "REG-REV-02",
+  "flow": "등록",
+  "stage": "지시 — 고정 어댑터 거부",
+  "input": "--instruct · use_basic",
+  "condition": "--instruct이고 state.use_basic이면 재생성 거부 종료",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음",
+  "output": "종료",
+  "next": [],
+  "code": [
+   {
+    "file": "cli/register/view.py",
+    "line": 393,
+    "func": "_cmd_review_instruct",
+    "anchor": "if instruct and st.get(\"use_basic\"):"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md",
+   "match": "없음",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "없음",
+   "where": "",
+   "note": "고정 명령 흐름(flows.py) — 이 갈래를 일으킬 인자·조작이 없음 (instruct는 wb_reg ipqc에서만)"
+  },
+  "test": "t_reg_rev_02_basic_refuse",
+  "test_how": "DOC01 고정 후 --instruct → 거부",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "원본=v2 CLI 대조"
+ },
+ {
+  "id": "REG-REV-03",
+  "flow": "등록",
+  "stage": "지시로 재생성",
+  "input": "--instruct 글",
+  "condition": "revision+1, 이력 by 사람(검수 지시), 지시를 decisions에 「지시 (rev N)」 항목으로 추가 → draft → machine_gate(같은 해소 절차: 문답·더 돌릴까·남는 열·헤더 물음이 다시 열릴 수 있음). FAIL이면 블록 출력하고 1",
+  "site": null,
+  "options": [
+   "자유 글"
+  ],
+  "human_can_set": "지시 자유 글(헤더 행·열↔필드·role·안 읽음·문장)",
+  "output": "새 판 · 관문",
+  "next": [
+   "REG-MG-01"
+  ],
+  "code": [
+   {
+    "file": "cli/register/view.py",
+    "line": 397,
+    "func": "_cmd_review_instruct",
+    "anchor": "st[\"revision\"] += 1"
+   },
+   {
+    "file": "cli/register/view.py",
+    "line": 402,
+    "func": "_cmd_review_instruct",
+    "anchor": "_hit = ivlog.apply_instruction_to_decisions(doc_type, instruct, st[\"revision\"])"
+   },
+   {
+    "file": "cli/register/view.py",
+    "line": 421,
+    "func": "_cmd_review_instruct",
+    "anchor": "st[\"machine_gate\"] = gate.machine_gate(doc_type, st, st[\"samples\"], _pkg)"
+   },
+   {
+    "file": "cli/register/view.py",
+    "line": 423,
+    "func": "_cmd_review_instruct",
+    "anchor": "if st[\"machine_gate\"] != \"PASS\":"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md ②",
+   "match": "어긋남",
+   "note": "「입력을 받는 건 둘」 — 지시가 관문 물음 전부를 다시 열 수 있음"
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "일치",
+   "note": "[정정] 40"
+  },
+  "screen": {
+   "match": "같음 · 지정 일부 없음",
+   "where": "platform/backend/system_server.py:247",
+   "note": "격자 클릭이 지은 줄(헤더/데이터 행·필드↔열·열 role) + textarea 편집 가능 — wb_reg(ipqc) then에서만, 늘 --allow-mock, 다른 review 인자 없음 — 화면 조작(지정 수단) 없음. 화면이 하는 범위의 동작은 원본과 같다(path_compare)"
+  },
+  "test": "t_reg_rev_03_instruct",
+  "test_how": "「D열은 attribute」 → rev+1·관문",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "REG-REV-04",
+  "flow": "등록",
+  "stage": "지시 — 초안 없음",
+  "input": "draft 결과 None",
+  "condition": "재생성 어댑터가 None이면 경고만 하고 옛 초안 유지, 관문 없이 진행 — revision·이력은 이미 올라가 있음",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음",
+  "output": "옛 초안 유지",
+  "next": [
+   "REG-REV-05"
+  ],
+  "code": [
+   {
+    "file": "cli/register/view.py",
+    "line": 408,
+    "func": "_cmd_review_instruct",
+    "anchor": "if ad is None:"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md",
+   "match": "없음",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "없음",
+   "where": "",
+   "note": "고정 명령 흐름(flows.py) — 이 갈래를 일으킬 인자·조작이 없음"
+  },
+  "test": "t_reg_rev_04_instruct_none",
+  "test_how": "fixture 없는 rev → 경고·revision 증가 확인",
+  "scope": "범위 안",
+  "defect": "revision·이력이 오른 채 초안은 옛 판 — 판 번호와 내용 어긋남",
+  "reached": "못 닿음 — mock 고정 답 한계(지시 뒤 재생성 어댑터가 None) — mock 재생성은 늘 어댑터를 내줌, 실호출 답이 있어야 섬"
+ },
+ {
+  "id": "REG-REV-05",
+  "flow": "등록",
+  "stage": "관문 FAIL이어도 뷰",
+  "input": "state.machine_gate",
+  "condition": "machine_gate가 PASS가 아니면 블록만 찍고 뷰는 계속 만든다",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음",
+  "output": "블록 + 뷰",
+  "next": [
+   "REG-REV-06"
+  ],
+  "code": [
+   {
+    "file": "cli/register/view.py",
+    "line": 560,
+    "func": "cmd_review",
+    "anchor": "if st.get(\"machine_gate\") != \"PASS\":"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md",
+   "match": "없음",
+   "note": "FAIL 상태 뷰 생성 미기재"
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "일치",
+   "note": "B59 ① 어느 명령이든 블록"
+  },
+  "screen": {
+   "match": "같음",
+   "where": "",
+   "note": "자동"
+  },
+  "test": "t_reg_rev_05_view_on_fail",
+  "test_how": "FAIL state로 review → 블록·view.html",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "원본=v2 CLI 대조"
+ },
+ {
+  "id": "REG-REV-06",
+  "flow": "등록",
+  "stage": "리허설 파싱",
+  "input": "게이트웨이 · 표본 · 행 수",
+  "condition": "_gateway_ready(preflight 실패면 종료) → 1차 무LLM 파싱. 고정 어댑터이고 extract=False면 LLM 주입 끔",
+  "site": null,
+  "options": [],
+  "human_can_set": "--rows",
+  "output": "파싱 결과",
+  "next": [
+   "REG-REV-07"
+  ],
+  "code": [
+   {
+    "file": "cli/register/view.py",
+    "line": 577,
+    "func": "cmd_review",
+    "anchor": "_gateway_ready()          # ⑥-1 연결 확인이 먼저다 — 60초×N을 기다리게 하지 않는다"
+   },
+   {
+    "file": "cli/register/view.py",
+    "line": 219,
+    "func": "_gateway_ready",
+    "anchor": "def _gateway_ready():"
+   },
+   {
+    "file": "cli/register/view.py",
+    "line": 500,
+    "func": "_review_parse",
+    "anchor": "basic = registry.basic_of(getattr(mod, \"__file__\", None)) if extract is False else None"
+   },
+   {
+    "file": "cli/register/view.py",
+    "line": 529,
+    "func": "_review_parse",
+    "anchor": "results = _run(None)"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md",
+   "match": "일치",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "일치",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "",
+   "note": "자동"
+  },
+  "test": "t_reg_rev_06_parse",
+  "test_how": "표본 200행 → 부분 리허설 경고",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "REG-REV-07",
+  "flow": "등록",
+  "stage": "좌표 미스 — LLM 보조",
+  "input": "coord 미스 수 · --llm-coord",
+  "condition": "미스 0 → 끔 · --llm-coord/--no-llm-coord 지정 → 그 값 · mock → 끔(묻지 않음) · 아니면 「켤까? [y/N]」. 켜면 다시 파싱",
+  "site": "register.coord_llm",
+  "options": [
+   "y",
+   "N"
+  ],
+  "human_can_set": "y/N · 플래그",
+  "output": "재파싱 여부",
+  "next": [
+   "REG-REV-08"
+  ],
+  "code": [
+   {
+    "file": "cli/register/view.py",
+    "line": 265,
+    "func": "_ask_llm_coord",
+    "anchor": "if n == 0:"
+   },
+   {
+    "file": "cli/register/view.py",
+    "line": 270,
+    "func": "_ask_llm_coord",
+    "anchor": "if assume is not None:"
+   },
+   {
+    "file": "cli/register/view.py",
+    "line": 273,
+    "func": "_ask_llm_coord",
+    "anchor": "if gateway.use_mock():"
+   },
+   {
+    "file": "cli/register/view.py",
+    "line": 276,
+    "func": "_ask_llm_coord",
+    "anchor": "on = _screen.answer(f\"   LLM 보조를 켜면 최대 {len(kinds):,}회 호출한다(표기 종수). 켤까? [y/N] \", \"yes\", eo"
+   },
+   {
+    "file": "cli/register/view.py",
+    "line": 531,
+    "func": "_review_parse",
+    "anchor": "if _ask_llm_coord(misses, llm_coord):"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md ②",
+   "match": "일치",
+   "note": "입력 둘 중 하나"
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "일치",
+   "note": "예고 + 상한"
+  },
+  "screen": {
+   "match": "같음",
+   "where": "platform/web/index.html:716",
+   "note": "coord_llm 카드 — reg_variant_new 탐침 흐름에서만(mock은 묻지 않음)"
+  },
+  "test": "t_reg_rev_07_coord",
+  "test_how": "탐침에서 미스 1 → 물음",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "REG-REV-08",
+  "flow": "등록",
+  "stage": "추출 리허설 켤까",
+  "input": "형태 · machine_gate · --extract",
+  "condition": "prose이고 machine_gate PASS일 때만. --extract/--no-extract 지정이면 그 값 · 없으면 [Y/n] · 비대화형이면 False",
+  "site": "register.rehearsal",
+  "options": [
+   "Y",
+   "n"
+  ],
+  "human_can_set": "Y/n · 플래그",
+  "output": "추출 리허설 실행 여부",
+  "next": [
+   "REG-REV-09"
+  ],
+  "code": [
+   {
+    "file": "cli/register/view.py",
+    "line": 438,
+    "func": "_cmd_review_rehearsal",
+    "anchor": "if kind == \"prose\" and st.get(\"machine_gate\") == \"PASS\":"
+   },
+   {
+    "file": "cli/register/view.py",
+    "line": 443,
+    "func": "_cmd_review_rehearsal",
+    "anchor": "want = _screen.answer(\"   켤까? [Y/n] \", \"Yes\", eof=None, need=_screen.need(\"register.rehear"
+   },
+   {
+    "file": "cli/register/view.py",
+    "line": 445,
+    "func": "_cmd_review_rehearsal",
+    "anchor": "if want is None:"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md ②",
+   "match": "일치",
+   "note": "입력 둘 중 하나"
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "platform/backend/flows.py:181",
+   "note": "reg_rehearsal(DOC01)"
+  },
+  "test": "t_reg_rev_08_rehearsal",
+  "test_how": "DOC01 review → Y",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "REG-REV-09",
+  "flow": "등록",
+  "stage": "추출 리허설 결과",
+  "input": "추출 대상 · rc · 체크포인트",
+  "condition": "원하는 대상 없음 → source none · rc 실패 → 실패 표시 · 체크포인트 없음 → 표시",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음",
+  "output": "extract_rehearsal",
+  "next": [
+   "REG-REV-10"
+  ],
+  "code": [
+   {
+    "file": "cli/register/view.py",
+    "line": 315,
+    "func": "_extract_rehearsal",
+    "anchor": "if not want:"
+   },
+   {
+    "file": "cli/register/view.py",
+    "line": 330,
+    "func": "_extract_rehearsal",
+    "anchor": "if res.get(\"rc\") and \"docs\" not in res:"
+   },
+   {
+    "file": "cli/register/view.py",
+    "line": 336,
+    "func": "_extract_rehearsal",
+    "anchor": "if not cps:"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md",
+   "match": "없음",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "",
+   "note": "자동"
+  },
+  "test": "t_reg_rev_09_extract",
+  "test_how": "추출 실패 → 뷰 표시",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "REG-REV-10",
+  "flow": "등록",
+  "stage": "뷰 이상 표시",
+  "input": "리허설 · 대장 · 표본 수",
+  "condition": "부분 리허설 경고 · 표본 1부 경고 · 관문 실패 · 파싱 실패 · 제목 행 경고 · unmappable 3분류(excluded/…/undecided) · undecided→질문 · orphan→실패 · 좌표 쌍 경고",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음",
+  "output": "view anomalies",
+  "next": [
+   "REG-REV-11"
+  ],
+  "code": [
+   {
+    "file": "cli/register/view.py",
+    "line": 43,
+    "func": "_build_view_anomalies",
+    "anchor": "def _build_view_anomalies(st, results, harness_ok, harness_out, schema, mod):"
+   },
+   {
+    "file": "cli/register/view.py",
+    "line": 67,
+    "func": "_build_view_anomalies",
+    "anchor": "if len(st[\"samples\"]) < 2:                     # D-22 확장 문구 — **필수 표시**"
+   },
+   {
+    "file": "cli/register/view.py",
+    "line": 85,
+    "func": "_build_view_anomalies",
+    "anchor": "excluded, undecided, _o = ledger.unmappable_of(schema, mod)"
+   },
+   {
+    "file": "cli/register/view.py",
+    "line": 88,
+    "func": "_build_view_anomalies",
+    "anchor": "for u in undecided:"
+   },
+   {
+    "file": "cli/register/view.py",
+    "line": 94,
+    "func": "_build_view_anomalies",
+    "anchor": "for u in orphan:"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md",
+   "match": "일치",
+   "note": "1부 경고"
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "일치",
+   "note": "1부 경고 필수 · B49 unmappable"
+  },
+  "screen": {
+   "match": "같음 · 지정 일부 없음",
+   "where": "platform/web/index.html:803",
+   "note": "작업대 격자 요약은 헤더·데이터·필드·지시 중심 — 이상 목록 전체를 같은 형태로 보이는지 미확인 — 화면 조작(지정 수단) 없음. 화면이 하는 범위의 동작은 원본과 같다(path_compare)"
+  },
+  "test": "t_reg_rev_10_anomalies",
+  "test_how": "표본 1부 → 경고 줄",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "REG-REV-11",
+  "flow": "등록",
+  "stage": "뷰 빌드 · 판정",
+  "input": "리허설 · 형태 판정",
+  "condition": "형태 질문/경고, prose→추출 리허설 표 · 표→role 표. view.json/html 쓰기 → view_gate=machine_gate=gate_verdict(관문 ok, 파싱 전부 ok, orphan 없음) → 0/1",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음",
+  "output": "view.json · view.html · view_gate",
+  "next": [
+   "REG-CNF-01",
+   "REG-STS-01"
+  ],
+  "code": [
+   {
+    "file": "cli/register/view.py",
+    "line": 141,
+    "func": "build_view",
+    "anchor": "forms = []"
+   },
+   {
+    "file": "cli/register/view.py",
+    "line": 203,
+    "func": "build_view",
+    "anchor": "**({\"extract_rehearsal\": rehearsal or {\"source\": \"none\"}}"
+   },
+   {
+    "file": "cli/register/view.py",
+    "line": 596,
+    "func": "cmd_review",
+    "anchor": "view = build_view(st, results, ok, out, rehearsal)"
+   },
+   {
+    "file": "cli/register/view.py",
+    "line": 608,
+    "func": "cmd_review",
+    "anchor": "st[\"machine_gate\"] = st[\"view_gate\"] = ledger.gate_verdict(ok, all(r.ok for r in results),"
+   },
+   {
+    "file": "cli/register/view.py",
+    "line": 620,
+    "func": "cmd_review",
+    "anchor": "return 0 if st[\"machine_gate\"] == \"PASS\" else 1"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md",
+   "match": "없음",
+   "note": "view_gate 미기재"
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "일치",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음 · 지정 일부 없음",
+   "where": "platform/web/index.html:803",
+   "note": "view.html 자체가 아니라 작업대 격자로 그림 — 화면 조작(지정 수단) 없음. 화면이 하는 범위의 동작은 원본과 같다(path_compare)"
+  },
+  "test": "t_reg_rev_11_view_gate",
+  "test_how": "파싱 실패 → view_gate FAIL",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "REG-CNF-01",
+  "flow": "등록",
+  "stage": "확정 대상 고르기",
+  "input": "doc_type · --variant · 진행 중 작업",
+  "condition": "--variant면 작업 이름(이름@변형) · '@' 있거나 미등록이면 그대로 · 진행 중 작업이 둘 이상이면 목록 보이고 1 · 하나면 그것",
+  "site": null,
+  "options": [],
+  "human_can_set": "--variant · 이름",
+  "output": "확정할 작업",
+  "next": [
+   "REG-CNF-02"
+  ],
+  "code": [
+   {
+    "file": "cli/register/confirm.py",
+    "line": 131,
+    "func": "cmd_confirm_named",
+    "anchor": "def cmd_confirm_named(doc_type, approved_by, variant=None):"
+   },
+   {
+    "file": "cli/register/confirm.py",
+    "line": 139,
+    "func": "cmd_confirm_named",
+    "anchor": "if len(busy) > 1:"
+   },
+   {
+    "file": "cli/register/__main__.py",
+    "line": 183,
+    "func": "_run",
+    "anchor": "return confirm.cmd_confirm_named(rest[0], opt(\"--by\") or _io.BY, opt(\"--variant\", None))  "
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md",
+   "match": "없음",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음 · 지정 일부 없음",
+   "where": "platform/backend/system_server.py:248",
+   "note": "confirm에 --variant 없음 · 이름은 흐름 reg_type 고정 — 화면 조작(지정 수단) 없음. 화면이 하는 범위의 동작은 원본과 같다(path_compare)"
+  },
+  "test": "t_reg_cnf_01_named",
+  "test_how": "변형 작업 2개 → 목록·1",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "REG-CNF-02",
+  "flow": "등록",
+  "stage": "확정 — state 없음",
+  "input": "state",
+  "condition": "state 없으면 종료",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음",
+  "output": "종료",
+  "next": [],
+  "code": [
+   {
+    "file": "cli/register/confirm.py",
+    "line": 26,
+    "func": "cmd_confirm",
+    "anchor": "if not st:"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md ③",
+   "match": "일치",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "없음",
+   "where": "",
+   "note": "고정 명령 흐름(flows.py) — 이 갈래를 일으킬 인자·조작이 없음"
+  },
+  "test": "t_reg_cnf_02_nostate",
+  "test_how": "state 없이 confirm → 종료",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "원본=v2 CLI 대조"
+ },
+ {
+  "id": "REG-CNF-03",
+  "flow": "등록",
+  "stage": "확정 — 관문 다시",
+  "input": "regate",
+  "condition": "regate(fix=False)가 PASS 아니면 블록 출력 후 1. view_gate는 보지 않음",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음",
+  "output": "거부 또는 계속",
+  "next": [
+   "REG-CNF-04"
+  ],
+  "code": [
+   {
+    "file": "cli/register/confirm.py",
+    "line": 33,
+    "func": "cmd_confirm",
+    "anchor": "if gate.regate(doc_type, st) != \"PASS\":"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md ③",
+   "match": "어긋남",
+   "note": "조건을 「저장된 machine_gate == PASS」로 적음 — 실제는 다시 돎 / 「status가 보인 판정이 confirm이 쓰는 판정」 — status는 view_gate도 봄"
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "일치",
+   "note": "B60 ①"
+  },
+  "screen": {
+   "match": "같음",
+   "where": "",
+   "note": "자동"
+  },
+  "test": "t_reg_cnf_03_regate",
+  "test_how": "view_gate FAIL·관문 PASS → confirm 통과(결함 재현)",
+  "scope": "범위 밖",
+  "defect": "status는 view_gate FAIL을 막는데 confirm은 막지 않음 — 리허설 파싱 실패 형식이 확정될 수 있음",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "REG-CNF-04",
+  "flow": "등록",
+  "stage": "확정 — 승인자",
+  "input": "--by",
+  "condition": "approved_by가 없으면 종료 — regate 뒤에 검사",
+  "site": null,
+  "options": [],
+  "human_can_set": "--by 이름",
+  "output": "approval",
+  "next": [
+   "REG-CNF-05",
+   "REG-CNF-07",
+   "REG-CNF-08"
+  ],
+  "code": [
+   {
+    "file": "cli/register/confirm.py",
+    "line": 37,
+    "func": "cmd_confirm",
+    "anchor": "if not approved_by:"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md ③",
+   "match": "어긋남",
+   "note": "조건 셋의 순서/종류 다름"
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "없음",
+   "where": "platform/backend/flows.py:25",
+   "note": "--by는 서버 값/「작업대」 고정 — 사람이 승인자 이름을 못 정함 — 화면 조작(지정 수단) 없음. 화면이 하는 범위의 동작은 원본과 같다(path_compare)"
+  },
+  "test": "t_reg_cnf_04_by",
+  "test_how": "--by 없이 → 종료(관문 뒤)",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "원본=v2 CLI 대조"
+ },
+ {
+  "id": "REG-CNF-05",
+  "flow": "등록",
+  "stage": "변형 확정 — 열린 충돌",
+  "input": "변형 notes",
+  "condition": "열린 충돌(헤더 맞춤 미결)이 있으면 1",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음",
+  "output": "거부",
+  "next": [],
+  "code": [
+   {
+    "file": "cli/register/confirm.py",
+    "line": 43,
+    "func": "cmd_confirm",
+    "anchor": "if variant_mod.of(doc_type):                       # 같은 종류의 다른 양식 — 그 doc_type에 변형을 더한다 (B"
+   },
+   {
+    "file": "cli/register/variant.py",
+    "line": 514,
+    "func": "confirm",
+    "anchor": "open_c = [h for h in m[\"conflict\"] if h not in m[\"told\"]]"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md",
+   "match": "없음",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "",
+   "note": "2바퀴에 화면 조작을 넣었다(변형 확정 · 형식 지정 조작) — 시나리오 probe_variant_confirm에서 화면 경로가 CLI와 같은 갈래로 닿음(path_compare 같음). 이전 판정: 없음 — 고정 명령 흐름(flows.py) — 이 갈래를 일으킬 인자·조작이 없음 (--variant 없음)"
+  },
+  "test": "t_reg_cnf_05_variant_conflict",
+  "test_how": "충돌 남은 변형 confirm → 1",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "REG-CNF-06",
+  "flow": "등록",
+  "stage": "변형 확정 — 스키마 칸 더하기",
+  "input": "settle added · 바이트",
+  "condition": "칸 더하기면 모든 변형 gate_all — 하나라도 나쁘면 1, 아니면 등록 스키마 덮어씀 · 바이트가 다르면 종료 · add_variant·어댑터 복사·approval",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음",
+  "output": "변형 등록",
+  "next": [
+   "REG-CNF-09"
+  ],
+  "code": [
+   {
+    "file": "cli/register/variant.py",
+    "line": 522,
+    "func": "confirm",
+    "anchor": "add = added(json.loads(reg_sc.read_text(encoding=\"utf-8\")), mine, st.get(\"instructions\"), "
+   },
+   {
+    "file": "cli/register/variant.py",
+    "line": 537,
+    "func": "confirm",
+    "anchor": "if not reg_sc or draft_mod._at(st[\"schema\"]).read_bytes() != reg_sc.read_bytes():"
+   },
+   {
+    "file": "cli/register/variant.py",
+    "line": 542,
+    "func": "confirm",
+    "anchor": "rel = registry.variant_adapter(dt, vname)"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md",
+   "match": "없음",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "일치",
+   "note": "스키마 1 + 어댑터 N, 하네스 ④ 호환"
+  },
+  "screen": {
+   "match": "같음",
+   "where": "",
+   "note": "2바퀴에 화면 조작을 넣었다(변형 확정 · 형식 지정 조작) — 시나리오 probe_variant_confirm에서 화면 경로가 CLI와 같은 갈래로 닿음(path_compare 같음). 이전 판정: 없음 — 고정 명령 흐름(flows.py) — 이 갈래를 일으킬 인자·조작이 없음"
+  },
+  "test": "t_reg_cnf_06_variant_added",
+  "test_how": "칸 더한 변형 → 다른 변형 gate_all",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "REG-CNF-07",
+  "flow": "등록",
+  "stage": "스키마만 확정",
+  "input": "schema_only",
+  "condition": "gate_all(운영 어댑터 전부)이 나쁘면 1",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음",
+  "output": "거부 또는 계속",
+  "next": [
+   "REG-CNF-08"
+  ],
+  "code": [
+   {
+    "file": "cli/register/confirm.py",
+    "line": 45,
+    "func": "cmd_confirm",
+    "anchor": "if draft_mod.schema_only_of(doc_type):"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md",
+   "match": "없음",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "일치",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "",
+   "note": "2바퀴에 화면 조작을 넣었다(등록 이어 칠 조작) — 시나리오 wb_reg_fail에서 화면 경로가 CLI와 같은 갈래로 닿음(path_compare 같음). 이전 판정: 없음 — 고정 명령 흐름(flows.py) — 이 갈래를 일으킬 인자·조작이 없음"
+  },
+  "test": "t_reg_cnf_07_schema_only",
+  "test_how": "변형을 깨는 스키마 → 1",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "REG-CNF-08",
+  "flow": "등록",
+  "stage": "등록 vs 고치기",
+  "input": "revise_of · 등록부",
+  "condition": "revise_of가 있고 등록돼 있으면 registry.revise, 아니면 registry.register(lenses 포함)",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음",
+  "output": "등록부 항목",
+  "next": [
+   "REG-CNF-09"
+  ],
+  "code": [
+   {
+    "file": "cli/register/confirm.py",
+    "line": 65,
+    "func": "cmd_confirm",
+    "anchor": "_revising = bool(st.get(\"revise_of\")) and bool(registry.lookup(doc_type))"
+   },
+   {
+    "file": "cli/register/confirm.py",
+    "line": 66,
+    "func": "cmd_confirm",
+    "anchor": "_fn = registry.revise if _revising else registry.register"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md ③",
+   "match": "일치",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "platform/backend/flows.py:61",
+   "note": "wb_reg then confirm → 새 등록만"
+  },
+  "test": "t_reg_cnf_08_revise",
+  "test_how": "--revise 작업 confirm → 판 올림",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "REG-CNF-09",
+  "flow": "등록",
+  "stage": "승격 · 승인 · 정리",
+  "input": "작업 사본",
+  "condition": "_promote(review→운영) · approval 기록(추출 리허설 포함, 이전 승인 꼬리) · 빠진(dropped) 문답 정리",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음",
+  "output": "운영 어댑터 · 스키마 · approval",
+  "next": [],
+  "code": [
+   {
+    "file": "cli/register/confirm.py",
+    "line": 73,
+    "func": "cmd_confirm",
+    "anchor": "view._promote(doc_type, st)              # 등재가 성립한 뒤에만 실물을 옮긴다"
+   },
+   {
+    "file": "cli/register/confirm.py",
+    "line": 114,
+    "func": "cmd_confirm",
+    "anchor": "_g, _r = _iv.purge_dropped(doc_type)          # 버린 문답(보관)은 새 판 확정 때 정리(B206 ⑥)"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md ③",
+   "match": "일치",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "일치",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "",
+   "note": "자동"
+  },
+  "test": "t_reg_cnf_09_promote",
+  "test_how": "확정 뒤 운영 어댑터 바이트 = review 사본",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "REG-STS-01",
+  "flow": "등록",
+  "stage": "status — 등록된 형식",
+  "input": "등록부 · state",
+  "condition": "등록됐고 state 없음, 또는 등록됨, 또는 확정된 변형이면 운영 어댑터로 하네스만 + gate_all — FAIL이면 --instruct 또는 「허브로」",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음",
+  "output": "판정 줄",
+  "next": [],
+  "code": [
+   {
+    "file": "cli/register/view.py",
+    "line": 700,
+    "func": "cmd_status",
+    "anchor": "if not st and _reg0.get(\"status\") == \"registered\" and _reg0.get(\"adapter\"):"
+   },
+   {
+    "file": "cli/register/view.py",
+    "line": 709,
+    "func": "cmd_status",
+    "anchor": "if _reg.get(\"status\") == \"registered\" and _reg.get(\"adapter\"):"
+   },
+   {
+    "file": "cli/register/view.py",
+    "line": 653,
+    "func": "_status_registered",
+    "anchor": "def _status_registered(doc_type, st, reg):"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md",
+   "match": "없음",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "일치",
+   "note": "status는 다시 돈다"
+  },
+  "screen": {
+   "match": "같음",
+   "where": "",
+   "note": "2바퀴에 화면 조작을 넣었다(등록 뒤 이어 칠 조작 · 등록 이어 칠 조작 · 변형 확정 · 형식 지정 조작) — 시나리오 probe_variant_confirm · wb_reg_fail · wb_reg_more에서 화면 경로가 CLI와 같은 갈래로 닿음(path_compare 같음). 이전 판정: 없음 — 고정 명령 흐름(flows.py) — 이 갈래를 일으킬 인자·조작이 없음 — status 흐름 없음"
+  },
+  "test": "t_reg_sts_01_registered",
+  "test_how": "확정된 ipqc status → PASS",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "REG-STS-02",
+  "flow": "등록",
+  "stage": "status — 없음",
+  "input": "state · 등록부",
+  "condition": "state 없고 미등록이면 종료",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음",
+  "output": "종료",
+  "next": [],
+  "code": [
+   {
+    "file": "cli/register/view.py",
+    "line": 702,
+    "func": "cmd_status",
+    "anchor": "if not st:"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md",
+   "match": "없음",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "",
+   "note": "2바퀴에 화면 조작을 넣었다(등록 이어 칠 조작) — 시나리오 wb_reg_fail에서 화면 경로가 CLI와 같은 갈래로 닿음(path_compare 같음). 이전 판정: 없음 — 고정 명령 흐름(flows.py) — 이 갈래를 일으킬 인자·조작이 없음"
+  },
+  "test": "t_reg_sts_02_none",
+  "test_how": "없는 이름 status → 종료",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "REG-STS-03",
+  "flow": "등록",
+  "stage": "status — 관문·뷰 판정",
+  "input": "regate · view_gate",
+  "condition": "regate(fix=False)가 PASS 아니거나 view_gate가 FAIL이면 블록 출력 후 1",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음",
+  "output": "블록",
+  "next": [
+   "REG-REV-03"
+  ],
+  "code": [
+   {
+    "file": "cli/register/view.py",
+    "line": 716,
+    "func": "cmd_status",
+    "anchor": "if gate.regate(doc_type, st) != \"PASS\" or st.get(\"view_gate\") == \"FAIL\":    # 지금 판정 · 뷰 판정"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md",
+   "match": "어긋남",
+   "note": "「status가 보인 판정이 confirm이 쓰는 판정」 — confirm은 view_gate를 안 봄"
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "일치",
+   "note": "B60 ①"
+  },
+  "screen": {
+   "match": "같음",
+   "where": "",
+   "note": "2바퀴에 화면 조작을 넣었다(등록 이어 칠 조작) — 시나리오 wb_reg_fail에서 화면 경로가 CLI와 같은 갈래로 닿음(path_compare 같음). 이전 판정: 없음 — 고정 명령 흐름(flows.py) — 이 갈래를 일으킬 인자·조작이 없음"
+  },
+  "test": "t_reg_sts_03_fail",
+  "test_how": "view_gate FAIL → status 1",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "REG-STS-04",
+  "flow": "등록",
+  "stage": "status — 통과",
+  "input": "PASS",
+  "condition": "통과면 다음 줄로 confirm 명령 안내",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음",
+  "output": "다음 줄",
+  "next": [
+   "REG-CNF-01"
+  ],
+  "code": [
+   {
+    "file": "cli/register/view.py",
+    "line": 727,
+    "func": "cmd_status",
+    "anchor": "print(f\"     python -m cli.register confirm {doc_type} --by <승인자>\")"
+   }
+  ],
+  "structure_doc": {
+   "ref": "구조도/01_등록_흐름.md",
+   "match": "일치",
+   "note": ""
+  },
+  "spec": {
+   "ref": "docs/spec/6_파서와구축모드.md §6.5",
+   "match": "일치",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "",
+   "note": "2바퀴에 화면 조작을 넣었다(등록 뒤 이어 칠 조작) — 시나리오 wb_reg_more에서 화면 경로가 CLI와 같은 갈래로 닿음(path_compare 같음). 이전 판정: 없음 — 고정 명령 흐름(flows.py) — 이 갈래를 일으킬 인자·조작이 없음"
+  },
+  "test": "t_reg_sts_04_pass",
+  "test_how": "PASS → confirm 줄",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ }
+]

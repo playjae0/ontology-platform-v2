@@ -1,0 +1,59 @@
+{
+ "what": "Equipment를 process · quality 두 층에 선언 → bootstrap이 home 빈칸으로 멈추는가(ask) → 그 상태로 인입",
+ "steps": [
+  {
+   "run": [
+    "bootstrap"
+   ],
+   "say": []
+  },
+  {
+   "edit": "layers/process/config.json",
+   "path": [
+    "categories"
+   ],
+   "put": [
+    "Equipment",
+    "공정에 쓰이는 설비 개체(호기). 기종(Unit)과 다르다."
+   ]
+  },
+  {
+   "edit": "layers/quality/config.json",
+   "path": [
+    "categories"
+   ],
+   "put": [
+    "Equipment",
+    "공정에 쓰이는 설비 개체(호기). 기종(Unit)과 다르다."
+   ]
+  },
+  {
+   "run": [
+    "bootstrap"
+   ],
+   "say": []
+  },
+  {
+   "run": [
+    "ingest-file",
+    "tests/fixtures/raw/CP01.xlsx",
+    "--allow-mock",
+    "--step"
+   ],
+   "say": [
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,2946 @@
+[
+ {
+  "id": "ING-T-01",
+  "flow": "인입-표",
+  "stage": "진입 · 플래그 해석",
+  "input": "run.py ingest-file 인자",
+  "condition": "run.py 명령표 ingest-file → cli.ingest.main. 인자 0이면 사용법 종료. --split-only와 --extract-only 둘 다면 사용법 거부 · --interpret는 --split-only 없으면 거부 · --step-every/--progress-every 뒤가 1 이상 정수가 아니면 거부 · --narrow가 embed|overlap|auto 밖이면 거부 · 남은 '--' 인자가 있으면 「모르는 옵션」 거부 · mock 관문(require_live_or_allow)",
+  "site": null,
+  "options": [
+   "--doc-type X",
+   "--dry-run",
+   "--step",
+   "--step-every N",
+   "--progress-every N",
+   "--narrow embed|overlap|auto",
+   "--sheets …|auto",
+   "--no-sheet-llm",
+   "--coord 이름|none",
+   "--revise",
+   "--no-replay",
+   "--split-only",
+   "--extract-only",
+   "--interpret",
+   "--no-images",
+   "--no-capture",
+   "--adapters",
+   "--coord-llm off|N"
+  ],
+  "human_can_set": "명령 줄 플래그 전부(사람이 지정)",
+  "output": "플래그 값 · 사용법 오류는 SystemExit(쓰기 0)",
+  "next": [
+   "ING-T-02"
+  ],
+  "code": [
+   {
+    "file": "run.py",
+    "line": 553,
+    "func": "COMMANDS",
+    "anchor": "\"ingest-file\": lambda: cmd_ingest_batch(sys.argv[2:])"
+   },
+   {
+    "file": "cli/ingest.py",
+    "line": 602,
+    "func": "main",
+    "anchor": "raise SystemExit(\"[투입] --split-only와 --extract-only는 같이 주지 않는다"
+   },
+   {
+    "file": "cli/ingest.py",
+    "line": 613,
+    "func": "main",
+    "anchor": "raise SystemExit(\"[투입] --step-every 뒤에 1 이상의 수가 필요하다\")"
+   },
+   {
+    "file": "cli/ingest.py",
+    "line": 665,
+    "func": "main",
+    "anchor": "raise SystemExit(f\"[투입] 모르는 옵션:"
+   }
+  ],
+  "structure_doc": {
+   "ref": "02_파싱과_추출.md 「일괄 투입 (B46)」",
+   "match": "일치",
+   "note": "ingest-file이 parse→extract→build를 차례로 부른다"
+  },
+  "spec": {
+   "ref": "spec/6_파서와구축모드.md §6.4 (125행 판정까지)",
+   "match": "일치",
+   "note": "--split-only와 같이 주지 않는다"
+  },
+  "screen": {
+   "match": "같음 · 지정 일부 없음",
+   "where": "platform/backend/flows.py:77-92",
+   "note": "작업대는 흐름마다 고정 인자(cp01·pfmea: --step, cp01_mid: --step-every 10)만 — 플래그를 사람이 고를 수 없다 — 화면 조작(지정 수단) 없음. 화면이 하는 범위의 동작은 원본과 같다(path_compare)"
+  },
+  "test": "t_ing_t_01_flags",
+  "test_how": "--split-only --extract-only 동시 · --step-every 0 · --bogus 각각 종료코드/문면 확인",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "ING-T-02",
+  "flow": "인입-표",
+  "stage": "대상 분기 — 파일·폴더·raw",
+  "input": "args[0]",
+  "condition": "인자 없음 → <상태>/raw 폴더(재귀). 대상이 폴더면 ingest_dir: --step·--step-every는 무시 문면, --split-only/--extract-only·--coord·--sheets 역할문자열(auto 제외)은 사용법 거부. 파일이면 ingest_file 1건",
+  "site": null,
+  "options": [
+   "파일 1건",
+   "폴더(일괄)"
+  ],
+  "human_can_set": "대상 경로",
+  "output": "결과 행 목록 → summary 출력",
+  "next": [
+   "ING-T-03"
+  ],
+  "code": [
+   {
+    "file": "cli/ingest.py",
+    "line": 668,
+    "func": "main",
+    "anchor": "if not args:"
+   },
+   {
+    "file": "cli/ingest.py",
+    "line": 673,
+    "func": "main",
+    "anchor": "if target.is_dir():"
+   },
+   {
+    "file": "cli/ingest.py",
+    "line": 676,
+    "func": "main",
+    "anchor": "print(\"[투입] --step 무시 — ingest-dir는 일괄이다 \""
+   },
+   {
+    "file": "cli/ingest.py",
+    "line": 697,
+    "func": "main",
+    "anchor": "rows = [ingest_file(target, dt, dry, adapter_paths, coord_cap=cap, step=step,"
+   }
+  ],
+  "structure_doc": {
+   "ref": "02_파싱과_추출.md 「일괄 투입 (B46)」",
+   "match": "일치",
+   "note": ""
+  },
+  "spec": {
+   "ref": "미확인",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음 · 지정 일부 없음",
+   "where": "platform/backend/flows.py:77-92",
+   "note": "GUI는 파일 1건 흐름만(폴더 인입 없음)"
+  },
+  "test": "t_ing_t_02_dir_ignores_step",
+  "test_how": "폴더에 --step 주면 무시 줄 · --coord 주면 SystemExit",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "ING-T-03",
+  "flow": "인입-표",
+  "stage": "선택 — 포맷 거부",
+  "input": "문서 확장자",
+  "condition": "확장자가 LEGACY_BINARY(.doc 등)면 unsupported(저장 형식 안내) · SUPPORTED 밖이면 unsupported",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음(파일을 바꿔야 함)",
+  "output": "status unsupported → ING-T-11(미선택)",
+  "next": [
+   "ING-T-11"
+  ],
+  "code": [
+   {
+    "file": "cli/ingest_select.py",
+    "line": 51,
+    "func": "select",
+    "anchor": "if p.suffix.lower() in LEGACY_BINARY:"
+   },
+   {
+    "file": "cli/ingest_select.py",
+    "line": 53,
+    "func": "select",
+    "anchor": "if p.suffix.lower() not in SUPPORTED:"
+   }
+  ],
+  "structure_doc": {
+   "ref": "미확인",
+   "match": "미확인",
+   "note": ""
+  },
+  "spec": {
+   "ref": "미확인",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "없음",
+   "where": "",
+   "note": "GUI 흐름은 고정 xlsx라 닿지 않음"
+  },
+  "test": "t_ing_t_03_unsupported",
+  "test_how": "x.doc / x.txt 투입 → 미선택 줄 · 종료코드 1",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "원본=v2 CLI 대조"
+ },
+ {
+  "id": "ING-T-04",
+  "flow": "인입-표",
+  "stage": "선택 — --doc-type 미등록",
+  "input": "--doc-type X",
+  "condition": "doc_type이 주어졌고 registry.schema_of(X)가 None",
+  "site": null,
+  "options": [],
+  "human_can_set": "--doc-type 값",
+  "output": "status none 「미등록 doc_type — 구축 모드(register) 대상」",
+  "next": [
+   "ING-T-11"
+  ],
+  "code": [
+   {
+    "file": "cli/ingest_select.py",
+    "line": 57,
+    "func": "select",
+    "anchor": "if registry.schema_of(doc_type) is None:"
+   }
+  ],
+  "structure_doc": {
+   "ref": "02_파싱과_추출.md 「일괄 투입」",
+   "match": "일치",
+   "note": "인입이 미등록 doc_type을 거부(B3)"
+  },
+  "spec": {
+   "ref": "미확인",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음 · 지정 일부 없음",
+   "where": "platform/backend/system_server.py:247",
+   "note": "--doc-type은 wb_reg의 MORE 인입에서만(값 고정 ipqc) — 화면 조작(지정 수단) 없음. 화면이 하는 범위의 동작은 원본과 같다(path_compare)"
+  },
+  "test": "t_ing_t_04_unregistered",
+  "test_how": "--doc-type nosuch → 미선택",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "원본=v2 CLI 대조"
+ },
+ {
+  "id": "ING-T-05",
+  "flow": "인입-표",
+  "stage": "선택 — --doc-type 어댑터 실물 없음",
+  "input": "--doc-type X · 등록부 변형 · 소재지",
+  "condition": "adapter_paths가 None이면 등록부 변형(adapter_variants) 중 doc_type=X, 없으면 scan.adapters(소재지 · mock이면 내장 소재지 포함)에서 ADAPTER.doc_type=X. 둘 다 0건",
+  "site": null,
+  "options": [],
+  "human_can_set": "--doc-type · --adapters",
+  "output": "status none 「어댑터 실물이 소재지에 없다」",
+  "next": [
+   "ING-T-11"
+  ],
+  "code": [
+   {
+    "file": "cli/ingest_select.py",
+    "line": 63,
+    "func": "select",
+    "anchor": "mine = [p_ for dt_, _n, p_ in registry.adapter_variants() if dt_ == doc_type] if adapter_paths is None else []"
+   },
+   {
+    "file": "cli/ingest_select.py",
+    "line": 65,
+    "func": "select",
+    "anchor": "if not mine:"
+   }
+  ],
+  "structure_doc": {
+   "ref": "미확인",
+   "match": "미확인",
+   "note": ""
+  },
+  "spec": {
+   "ref": "미확인",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음 · 지정 일부 없음",
+   "where": "",
+   "note": "--adapters 지정 없음"
+  },
+  "test": "t_ing_t_05_no_adapter",
+  "test_how": "스키마만 있고 어댑터 없는 dt 지정",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "ING-T-06",
+  "flow": "인입-표",
+  "stage": "선택 — --doc-type 변형 하나",
+  "input": "--doc-type X",
+  "condition": "실물 변형이 정확히 1개 → chosen(basis.by=human · form=형태 판정). 등록 어댑터가 기본 어댑터(basic_*)이고 파일 형식에 맞는 기본 어댑터가 다르면 basic 근거 줄 추가. 지문 대조는 여기서 하지 않음(preflight 몫)",
+  "site": null,
+  "options": [],
+  "human_can_set": "--doc-type",
+  "output": "status chosen · adapter · basis",
+  "next": [
+   "ING-T-12"
+  ],
+  "code": [
+   {
+    "file": "cli/ingest_select.py",
+    "line": 70,
+    "func": "select",
+    "anchor": "if len(mine) == 1:"
+   },
+   {
+    "file": "cli/ingest_select.py",
+    "line": 76,
+    "func": "select",
+    "anchor": "return {**out, \"status\": \"chosen\", \"doc_type\": doc_type, \"adapter\": Path(mine[0]),"
+   }
+  ],
+  "structure_doc": {
+   "ref": "02_파싱과_추출.md 「⓪ 형태 판정」",
+   "match": "일치",
+   "note": "판정이 지정을 뒤집지 않는다"
+  },
+  "spec": {
+   "ref": "미확인",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음 · 지정 일부 없음",
+   "where": "platform/backend/flows.py:61",
+   "note": "wb_reg 흐름에서만 --doc-type ipqc 고정 — 화면 조작(지정 수단) 없음. 화면이 하는 범위의 동작은 원본과 같다(path_compare)"
+  },
+  "test": "t_ing_t_06_human_pick",
+  "test_how": "CP01 + --doc-type cp → 선택 근거 by human",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "ING-T-07",
+  "flow": "인입-표",
+  "stage": "선택 — --doc-type 변형 여럿(지문으로)",
+  "input": "--doc-type X · 지문 스캔",
+  "condition": "변형 ≥2 → _pick_variant: 그 dt의 eligible 중 완전 일치(candidate) >1이면 ambiguous · 완전 일치 1이면 그것 · 0이면 누락+잉여 최소 변형으로 chosen(파싱 앞 preflight가 adapter_mismatch로 멈춤) · eligible 0이면 none",
+  "site": null,
+  "options": [],
+  "human_can_set": "--doc-type(변형은 못 고름)",
+  "output": "chosen/ambiguous/none",
+  "next": [
+   "ING-T-12",
+   "ING-T-23"
+  ],
+  "code": [
+   {
+    "file": "cli/ingest_select.py",
+    "line": 145,
+    "func": "_pick_variant",
+    "anchor": "if len(full) > 1:"
+   },
+   {
+    "file": "cli/ingest_select.py",
+    "line": 149,
+    "func": "_pick_variant",
+    "anchor": "pick = full[0] if full else min(ds, key=lambda d: len(d[\"missing\"]) + len(d[\"extra\"]), default=None)"
+   }
+  ],
+  "structure_doc": {
+   "ref": "미확인",
+   "match": "미확인",
+   "note": ""
+  },
+  "spec": {
+   "ref": "미확인",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "",
+   "note": "2바퀴에 화면 조작을 넣었다(변형 확정 · 형식 지정 조작) — 시나리오 probe_variant_confirm에서 화면 경로가 CLI와 같은 갈래로 닿음(path_compare 같음). 이전 판정: 없음 — 변형 선택 자리 없음"
+  },
+  "test": "t_ing_t_07_variant",
+  "test_how": "같은 dt 변형 둘(헤더 다름) 등록 뒤 투입 → 완전 일치 변형 선택 / 둘 다 일치면 ambiguous",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "ING-T-08",
+  "flow": "인입-표",
+  "stage": "선택 — 지문 스캔 유일 일치",
+  "input": "doc_type 없음 · 헤더 지문",
+  "condition": "scan.scan 후보(candidate: eligible이고 missing 0 · extra 0)가 정확히 1 → 그 dt의 스키마가 등록부에 없으면 none(B3) · 있으면 chosen(basis.by=scan · match 'header_labels 완전 일치 m/d' · rejected 목록 · form). eligible = table 어댑터이고 expects.header_labels/header_row 있음",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음(자동) — 바꾸려면 --doc-type",
+  "output": "chosen by scan",
+  "next": [
+   "ING-T-12"
+  ],
+  "code": [
+   {
+    "file": "cli/ingest_select.py",
+    "line": 84,
+    "func": "select",
+    "anchor": "if len(cands) == 1:"
+   },
+   {
+    "file": "cli/ingest_select.py",
+    "line": 88,
+    "func": "select",
+    "anchor": "if registry.schema_of(dt) is None:"
+   },
+   {
+    "file": "cli/ingest_select.py",
+    "line": 95,
+    "func": "select",
+    "anchor": "\"basis\": {\"by\": \"scan\", \"doc_type\": dt, **_variant_of(f),"
+   }
+  ],
+  "structure_doc": {
+   "ref": "02_파싱과_추출.md 「일괄 투입 (B46)」",
+   "match": "일치",
+   "note": "유일 일치면 그 doc_type으로 간다"
+  },
+  "spec": {
+   "ref": "미확인",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "platform/web/index.html:625",
+   "note": "선택 단계 카드가 지문 근거를 풀어 보인다(계속/멈춤만)"
+  },
+  "test": "t_ing_t_08_scan_unique",
+  "test_how": "CP01.xlsx 지정 없이 → 선택 근거 scan · 완전 일치",
+  "scope": "범위 안",
+  "defect": "cli/scan.py 모듈 문서는 「유일 일치여도 자동 라우팅하지 않는다(P7)」 — 코드는 자동 선택(문서 주석 낡음)",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "ING-T-09",
+  "flow": "인입-표",
+  "stage": "선택 — 지문 다중 일치",
+  "input": "doc_type 없음",
+  "condition": "후보 >1 → ambiguous 「사람이 --doc-type으로 고른다」",
+  "site": null,
+  "options": [],
+  "human_can_set": "--doc-type",
+  "output": "status ambiguous",
+  "next": [
+   "ING-T-11"
+  ],
+  "code": [
+   {
+    "file": "cli/ingest_select.py",
+    "line": 99,
+    "func": "select",
+    "anchor": "if len(cands) > 1:"
+   }
+  ],
+  "structure_doc": {
+   "ref": "02_파싱과_추출.md 「일괄 투입」",
+   "match": "일치",
+   "note": "둘 이상이면 사람이 --doc-type"
+  },
+  "spec": {
+   "ref": "미확인",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "",
+   "note": "2바퀴에 화면 조작을 넣었다(등록 뒤 이어 칠 조작) — 시나리오 wb_reg_more에서 화면 경로가 CLI와 같은 갈래로 닿음(path_compare 같음). 이전 판정: 없음 — GUI에서 doc-type을 고를 수 없음"
+  },
+  "test": "t_ing_t_09_ambiguous",
+  "test_how": "같은 헤더 어댑터 둘 등록 → ambiguous",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "ING-T-10",
+  "flow": "인입-표",
+  "stage": "선택 — 일치 0건 네 갈래",
+  "input": "doc_type 없음 · scan 결과",
+  "condition": "후보 0: ①not_fingerprintable(비정형) → none '--doc-type 지정' ②details 없음 → '소재지가 비었다 · register generate' ③eligible 0 → 어댑터별 사유 · '--doc-type 또는 --revise' ④eligible 있음 → 누락·잉여 수 + _variant_next(변형 등록 줄)",
+  "site": null,
+  "options": [],
+  "human_can_set": "--doc-type 또는 등록",
+  "output": "status none + reason/next",
+  "next": [
+   "ING-T-11"
+  ],
+  "code": [
+   {
+    "file": "cli/ingest_select.py",
+    "line": 106,
+    "func": "select",
+    "anchor": "if res.get(\"not_fingerprintable\"):"
+   },
+   {
+    "file": "cli/ingest_select.py",
+    "line": 110,
+    "func": "select",
+    "anchor": "if not res[\"details\"]:"
+   },
+   {
+    "file": "cli/ingest_select.py",
+    "line": 115,
+    "func": "select",
+    "anchor": "if not eligible:"
+   },
+   {
+    "file": "cli/ingest_select.py",
+    "line": 125,
+    "func": "select",
+    "anchor": "return {**out, \"status\": \"none\", \"next\": _variant_next(p, eligible),"
+   }
+  ],
+  "structure_doc": {
+   "ref": "02_파싱과_추출.md 「일괄 투입 (B46)」",
+   "match": "일치",
+   "note": "0건은 네 갈래 · 갈래마다 다음 줄"
+  },
+  "spec": {
+   "ref": "미확인",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "",
+   "note": "2바퀴에 화면 조작을 넣었다(형식 정해 인입 조작) — 시나리오 rfq_more에서 화면 경로가 CLI와 같은 갈래로 닿음(path_compare 같음). 이전 판정: 없음 — "
+  },
+  "test": "t_ing_t_10_zero_match",
+  "test_how": "헤더 한 칸 바꾼 CP01 → ④갈래 누락1·잉여1 · next 줄",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "ING-T-11",
+  "flow": "인입-표",
+  "stage": "미선택 처리",
+  "input": "select 결과 status != chosen",
+  "condition": "status가 chosen이 아니면 '미선택 — 사유' + next 줄 출력 후 끝(행 status SKIP)",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음",
+  "output": "결과 행 SKIP → 종료코드 1",
+  "next": [
+   "ING-T-53"
+  ],
+  "code": [
+   {
+    "file": "cli/ingest.py",
+    "line": 127,
+    "func": "_ingest_file_select",
+    "anchor": "if sel[\"status\"] != \"chosen\":"
+   }
+  ],
+  "structure_doc": {
+   "ref": "미확인",
+   "match": "미확인",
+   "note": ""
+  },
+  "spec": {
+   "ref": "미확인",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "",
+   "note": "결과 화면에서 SKIP 행 표시 여부 미확인 · 화면 경로에서 CLI와 같은 갈래로 닿음(지도 줄 추적 대조)"
+  },
+  "test": "t_ing_t_11_unselected_rc",
+  "test_how": "미선택 문서 → rc 1",
+  "scope": "범위 안",
+  "defect": "미선택이 SKIP인데 종료코드 1 — 실패와 구분 안 됨",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "ING-T-12",
+  "flow": "인입-표",
+  "stage": "--step 비대화형 무시",
+  "input": "--step · 표준입력",
+  "condition": "step이고 _screen.interactive()가 거짓(tty 아님 · json 통로 아님) → '--step 무시 — 비대화형' 출력, step=False로 이후 전부 묻지 않음",
+  "site": null,
+  "options": [],
+  "human_can_set": "터미널이거나 --io json",
+  "output": "step 꺼짐",
+  "next": [
+   "ING-T-13"
+  ],
+  "code": [
+   {
+    "file": "cli/ingest.py",
+    "line": 137,
+    "func": "_ingest_file_select",
+    "anchor": "if step and not _screen.interactive():"
+   },
+   {
+    "file": "cli/_screen.py",
+    "line": 70,
+    "func": "interactive",
+    "anchor": "return _chan.on() or stream_tty(sys.stdin)"
+   }
+  ],
+  "structure_doc": {
+   "ref": "06_손잡이_대장.md 3.1 --step",
+   "match": "일치",
+   "note": "비대화형·ingest-dir는 무시"
+  },
+  "spec": {
+   "ref": "spec/7_구현규격과검증.md 140행 --step 관문",
+   "match": "일치",
+   "note": "대화형 전용"
+  },
+  "screen": {
+   "match": "같음",
+   "where": "platform/backend/system_server.py",
+   "note": "작업대는 --io json으로 돌려 interactive 참"
+  },
+  "test": "t_ing_t_12_step_noninteractive",
+  "test_how": "파이프 입력으로 --step → 무시 줄 · 물음 0",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "ING-T-13",
+  "flow": "인입-표",
+  "stage": "단계 [1/7] 선택 관문",
+  "input": "선택 근거",
+  "condition": "단계 머리는 늘 출력. step이면 why + [계속 c / 멈춤 q] (kind go — c/ㅊ 계속, q/ㅂ/n 멈춤, 그 밖 재질문, EOF=계속). 멈추면 SKIP '사람이 멈췄다 — 선택까지'",
+  "site": "ingest.go.step",
+  "options": [
+   "계속 c",
+   "멈춤 q"
+  ],
+  "human_can_set": "계속/멈춤",
+  "output": "SKIP 또는 다음",
+  "next": [
+   "ING-T-14"
+  ],
+  "code": [
+   {
+    "file": "cli/ingest.py",
+    "line": 140,
+    "func": "_ingest_file_select",
+    "anchor": "if not SCR._step_gate(0, row[\"basis\"] if step else row[\"basis\"].split(\"\\n\")[0], prose=(registry.schema_of("
+   },
+   {
+    "file": "cli/ingest_screen.py",
+    "line": 207,
+    "func": "_step_gate",
+    "anchor": "if not ask:"
+   },
+   {
+    "file": "cli/ingest_screen.py",
+    "line": 211,
+    "func": "_step_gate",
+    "anchor": "_screen.answer(\"   [계속 c / 멈춤 q] \", \"go\", eof=True, need=_screen.need(site or _SITE.get(i, \"ingest.go.step\")"
+   }
+  ],
+  "structure_doc": {
+   "ref": "06_손잡이_대장.md 3.1 --step",
+   "match": "일치",
+   "note": "7단계마다 [c/q]"
+  },
+  "spec": {
+   "ref": "spec/7_구현규격과검증.md 140행",
+   "match": "일치",
+   "note": "표 7단"
+  },
+  "screen": {
+   "match": "같음",
+   "where": "platform/web/index.html:519",
+   "note": "goActs 계속/멈춤 버튼 · stepSummary '선택' 카드"
+  },
+  "test": "t_ing_t_13_step0_stop",
+  "test_how": "--step · q → SKIP 선택까지 · parsed/ 없음",
+  "scope": "범위 안",
+  "defect": "사람 멈춤인데 status SKIP → 종료코드 1(명세 7: 멈춤은 실패가 아니다)",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "ING-T-14",
+  "flow": "인입-표",
+  "stage": "형태 판정 ↔ payload_kind 어긋남",
+  "input": "basis.form.verdict · 스키마 payload_kind",
+  "condition": "form verdict가 있고 payload_kind가 있고 둘이 다르면 경고만(지정대로 진행 · 기록에 남음). form_of는 GRID_EXT만 판정, 예외면 verdict None",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음",
+  "output": "경고 줄",
+  "next": [
+   "ING-T-15"
+  ],
+  "code": [
+   {
+    "file": "cli/ingest.py",
+    "line": 150,
+    "func": "_ingest_file_select",
+    "anchor": "if _f.get(\"verdict\") and _kind and _f[\"verdict\"] != _kind:"
+   }
+  ],
+  "structure_doc": {
+   "ref": "02_파싱과_추출.md 「⓪ 형태 판정」",
+   "match": "일치",
+   "note": "경고하고 지정대로 간다"
+  },
+  "spec": {
+   "ref": "미확인",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "",
+   "note": "카드에 형태 판정 줄은 있으나 경고 줄 별도 표시 미확인 · 화면 경로에서 CLI와 같은 갈래로 닿음(지도 줄 추적 대조)"
+  },
+  "test": "t_ing_t_14_form_warn",
+  "test_how": "산문형 xlsx를 표 dt로 지정 → 경고 줄",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "ING-T-15",
+  "flow": "인입-표",
+  "stage": "같은 doc_id · 다른 원본 경로",
+  "input": "doc_registry 앞 기록 source_path",
+  "condition": "앞 기록이 있고 source_path 정규화가 현재 경로와 다르면: dry_run이고 revise 아님 → 경고만 · revise 아님 → FAIL '[상태] 같은 doc_id · 다른 원본 경로' · revise → '개정' 줄 후 진행",
+  "site": null,
+  "options": [
+   "--revise"
+  ],
+  "human_can_set": "--revise",
+  "output": "FAIL 또는 진행",
+  "next": [
+   "ING-T-16"
+  ],
+  "code": [
+   {
+    "file": "cli/ingest.py",
+    "line": 160,
+    "func": "_ingest_file_select",
+    "anchor": "if prev and prev.get(\"source_path\") and _norm_path(prev[\"source_path\"], recorded=True) != _norm_path(doc):"
+   },
+   {
+    "file": "cli/ingest.py",
+    "line": 164,
+    "func": "_ingest_file_select",
+    "anchor": "elif not revise:"
+   }
+  ],
+  "structure_doc": {
+   "ref": "03_구축.md 「① 재인입 검사」",
+   "match": "없음",
+   "note": "경로 거부는 03에 없음(재인입=개정판으로만 서술)"
+  },
+  "spec": {
+   "ref": "미확인",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "",
+   "note": "2바퀴에 화면 조작을 넣었다(등록 뒤 이어 칠 조작) — 시나리오 wb_reg_more에서 화면 경로가 CLI와 같은 갈래로 닿음(path_compare 같음). 이전 판정: 없음 — --revise를 GUI에서 줄 수 없음 — 같은 이름 다른 폴더 문서는 GUI에서 막힘"
+  },
+  "test": "t_ing_t_15_path_conflict",
+  "test_how": "CP01을 다른 폴더에서 재투입 → FAIL · --revise면 진행",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "ING-T-16",
+  "flow": "인입-표",
+  "stage": "시트 역할 관문 — 건너뜀 조건",
+  "input": "문서 시트들 · 스키마 payload_kind · 어댑터 expects.sheet",
+  "condition": "보이는 비지 않은 시트(숨김 포함 계수) < 2 이거나, kind가 table이고 첫 어댑터의 expects.sheet 이름이 문서 시트에 있으면 관문 없이 통과(roles None). kind는 payload_kind(생략=table)",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음",
+  "output": "roles None",
+  "next": [
+   "ING-T-19"
+  ],
+  "code": [
+   {
+    "file": "cli/ingest.py",
+    "line": 183,
+    "func": "_sheet_gate",
+    "anchor": "kind = (_sc.get(\"payload_kind\") or \"table\") if _sc else None"
+   },
+   {
+    "file": "cli/sheet_gate.py",
+    "line": 267,
+    "func": "_gate",
+    "anchor": "if len(_live(rows, visible=False)) < 2 or (kind == form_mod.TABLE and adapters and _named(adapters[0]) in names):"
+   }
+  ],
+  "structure_doc": {
+   "ref": "02_파싱과_추출.md 「시트 역할 — 두 모드」 · 「일괄 투입」 시트 역할 관문",
+   "match": "어긋남",
+   "note": "문서는 「산문 엑셀이고 시트 둘 이상」 — 코드는 형태 무관(B214) · 표도 expects.sheet 없으면 관문"
+  },
+  "spec": {
+   "ref": "미확인",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "platform/web/index.html:535",
+   "note": "roles 카드"
+  },
+  "test": "t_ing_t_16_sheet_skip",
+  "test_how": "시트 1장 CP01 → 관문 없음 · 시트 3장 표에 expects.sheet 없으면 관문",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "ING-T-17",
+  "flow": "인입-표",
+  "stage": "시트 역할 관문 — 정하기",
+  "input": "--sheets · 기록 registry/sheet_roles · 대화형 여부",
+  "condition": "①--sheets 있으면 by_flag(역할 없는 시트 남으면 SystemExit) ②기록이 있고 미결 시트 없으면 기록대로(LLM 0) ③dry_run → 표만 보이고 통과 ④묻지 못함(not ask 또는 비대화형) → REFUSED(FAIL) ⑤대화형 → 시트 표+두 제안 후 물음 · None이면 STOPPED(SKIP) · 답은 기록(gate)",
+  "site": "ingest.sheet_roles",
+  "options": [
+   "시트별 read|ref|skip",
+   "Enter=제안대로",
+   "q 멈춤"
+  ],
+  "human_can_set": "시트마다 역할(--sheets 문자열 · auto · 화면 답)",
+  "output": "roles · 기록 파일",
+  "next": [
+   "ING-T-18"
+  ],
+  "code": [
+   {
+    "file": "cli/sheet_gate.py",
+    "line": 273,
+    "func": "_gate",
+    "anchor": "if spec:"
+   },
+   {
+    "file": "cli/sheet_gate.py",
+    "line": 276,
+    "func": "_gate",
+    "anchor": "if rec and not pend:"
+   },
+   {
+    "file": "cli/sheet_gate.py",
+    "line": 290,
+    "func": "_gate",
+    "anchor": "if dry_run:"
+   },
+   {
+    "file": "cli/sheet_gate.py",
+    "line": 294,
+    "func": "_gate",
+    "anchor": "if not asking:"
+   },
+   {
+    "file": "cli/sheet_screen.py",
+    "line": 123,
+    "func": "sheet_gate",
+    "anchor": "need=_screen.need((\"register\" if _screen._chan.COMMAND == \"register\" else \"ingest\") + \".sheet_roles\""
+   },
+   {
+    "file": "cli/ingest.py",
+    "line": 192,
+    "func": "_sheet_gate",
+    "anchor": "return None, {\"status\": FAIL if stop[\"kind\"] == SG.REFUSED else SKIP,"
+   }
+  ],
+  "structure_doc": {
+   "ref": "02_파싱과_추출.md 「시트 역할 — 두 모드」",
+   "match": "일치",
+   "note": "사람 지정 기본 · 비대화형 거부 · --sheets auto"
+  },
+  "spec": {
+   "ref": "미확인",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음 · 지정 일부 없음",
+   "where": "platform/web/index.html:535",
+   "note": "roles 카드는 있으나 --sheets/--no-sheet-llm 지정은 없음 — 화면 조작(지정 수단) 없음. 화면이 하는 범위의 동작은 원본과 같다(path_compare)"
+  },
+  "test": "t_ing_t_17_sheet_roles",
+  "test_how": "시트 3장 표 · 비대화형 → FAIL 거부 · --sheets \"1:read *:ref\" → 기록",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "ING-T-18",
+  "flow": "인입-표",
+  "stage": "한 doc_type 한 형태",
+  "input": "정해진 roles · kind",
+  "condition": "roles가 있으면 one_form: kind가 prose이거나 read 시트 <2면 통과 · 표 계열인데 read 시트 ≥2 또는 표+글 섞임 → REFUSED(FAIL)",
+  "site": null,
+  "options": [],
+  "human_can_set": "--sheets로 read 하나",
+  "output": "FAIL 또는 통과",
+  "next": [
+   "ING-T-19"
+  ],
+  "code": [
+   {
+    "file": "cli/sheet_gate.py",
+    "line": 249,
+    "func": "gate",
+    "anchor": "stop = stop or (one_form(doc, roles, kind, flag_cmd) if roles else None)"
+   },
+   {
+    "file": "cli/sheet_gate.py",
+    "line": 126,
+    "func": "one_form",
+    "anchor": "elif len(tab) > 1:"
+   }
+  ],
+  "structure_doc": {
+   "ref": "미확인",
+   "match": "미확인",
+   "note": ""
+  },
+  "spec": {
+   "ref": "미확인",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음 · 지정 일부 없음",
+   "where": "",
+   "note": ""
+  },
+  "test": "t_ing_t_18_one_form",
+  "test_how": "표 dt · --sheets \"1:read 2:read\" → FAIL",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "ING-T-19",
+  "flow": "인입-표",
+  "stage": "문서 좌표 정하기",
+  "input": "--coord · registry/doc_coords · 파일명/시트 이름 · 골격 1단",
+  "condition": "시트 관문이 멈추지 않았을 때. ①--coord 있으면 그것(none=없음 · write면 '사람' 기록) ②기록 있으면 기록 ③제안(suggest_doc_coord — 파일명 조각·시트 이름이 골격 이름/별칭 하나에) · ask(=ask and not dry_run)이고 (제안 있음 또는 1단 >1)이고 대화형이면 한 번 묻는다(Enter=제안 수락/없음 · -=없음 · 이름) · 답 None(Ctrl-C)이면 KeyboardInterrupt · 답은 '사람' 기록. 비대화형은 제안 그대로(기록 안 함)",
+  "site": "ingest.doc_coord",
+  "options": [
+   "Enter=제안 수락",
+   "골격 이름",
+   "- 없음"
+  ],
+  "human_can_set": "문서 좌표(골격 노드 하나 또는 없음)",
+  "output": "doc_coord → 파서 run_parse에 전달",
+  "next": [
+   "ING-T-20"
+  ],
+  "code": [
+   {
+    "file": "cli/ingest.py",
+    "line": 190,
+    "func": "_sheet_gate",
+    "anchor": "return roles, None, DC.decide(doc, sel[\"doc_id\"], spec=coord, ask=ask and not dry_run,"
+   },
+   {
+    "file": "cli/doc_coord.py",
+    "line": 87,
+    "func": "decide",
+    "anchor": "if spec is not None:"
+   },
+   {
+    "file": "cli/doc_coord.py",
+    "line": 92,
+    "func": "decide",
+    "anchor": "elif recorded(doc_id) is not None:"
+   },
+   {
+    "file": "cli/doc_coord.py",
+    "line": 102,
+    "func": "decide",
+    "anchor": "if ask and (sug or len(roots) > 1) and _screen.interactive():"
+   },
+   {
+    "file": "cli/doc_coord.py",
+    "line": 106,
+    "func": "decide",
+    "anchor": "if ans is None:"
+   }
+  ],
+  "structure_doc": {
+   "ref": "02_파싱과_추출.md 「행의 좌표」 문서 좌표 정하기",
+   "match": "일치",
+   "note": "--coord → 기록 → 제안 · 1단 둘 이상이면 묻는다"
+  },
+  "spec": {
+   "ref": "미확인",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음 · 지정 일부 없음",
+   "where": "platform/web/index.html:533",
+   "note": "nodes 카드(Enter/없음/나무 클릭)는 있음 · --coord 지정 없음 — 화면 조작(지정 수단) 없음. 화면이 하는 범위의 동작은 원본과 같다(path_compare)"
+  },
+  "test": "t_ing_t_19_doc_coord",
+  "test_how": "노칭_CP01.xlsx → 제안 '노칭' 물음 · 비대화형 → 제안 · 두 번째 투입은 기록",
+  "scope": "범위 안",
+  "defect": "Ctrl-C → KeyboardInterrupt가 ingest_file의 try 밖에서 남 — 문서 단위 독립(C14) 밖으로 실행 전체 중단",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "ING-T-20",
+  "flow": "인입-표",
+  "stage": "--dry-run 끝",
+  "input": "--dry-run",
+  "condition": "dry_run이면 시트·좌표 관문 뒤 status '선택만'(파싱·인입 0 · 기록 0)",
+  "site": null,
+  "options": [
+   "--dry-run"
+  ],
+  "human_can_set": "--dry-run",
+  "output": "선택만(종료코드 0)",
+  "next": [
+   "ING-T-53"
+  ],
+  "code": [
+   {
+    "file": "cli/ingest.py",
+    "line": 387,
+    "func": "ingest_file",
+    "anchor": "if dry_run:"
+   }
+  ],
+  "structure_doc": {
+   "ref": "미확인",
+   "match": "미확인",
+   "note": ""
+  },
+  "spec": {
+   "ref": "미확인",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "없음",
+   "where": "",
+   "note": "dry-run 흐름 없음"
+  },
+  "test": "t_ing_t_20_dry",
+  "test_how": "--dry-run → 선택만 · parsed/ 없음",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "원본=v2 CLI 대조"
+ },
+ {
+  "id": "ING-T-21",
+  "flow": "인입-표",
+  "stage": "사전 점검",
+  "input": "실행 공유 pf · doc_type",
+  "condition": "실행당 1회 PF.gate(chat · embed=narrow_choice가 embed · images=그림 있고 --no-images 아님 · capture=PPT/PDF) · 통과면 doc_type마다 1회 schema_gate(recheck — FAIL 줄만 멈춤 · 경고는 출력). 실패면 FAIL '사전 점검 실패 — 파싱 전에 멈췄다'",
+  "site": null,
+  "options": [],
+  "human_can_set": "--narrow · --no-images · --no-capture",
+  "output": "FAIL 또는 통과",
+  "next": [
+   "ING-T-22"
+  ],
+  "code": [
+   {
+    "file": "cli/ingest.py",
+    "line": 554,
+    "func": "_preflight_once",
+    "anchor": "pf[\"ok\"] = PF.gate(chat=True, embed=narrow_choice()[0] == \"embed\", images=imgs, capture=cap)"
+   },
+   {
+    "file": "cli/ingest.py",
+    "line": 558,
+    "func": "_preflight_once",
+    "anchor": "if pf[\"ok\"] and doc_type and doc_type not in done:"
+   },
+   {
+    "file": "cli/ingest.py",
+    "line": 391,
+    "func": "ingest_file",
+    "anchor": "if not _preflight_once(doc, preflight, no_images, sel.get(\"doc_type\"), no_capture):"
+   }
+  ],
+  "structure_doc": {
+   "ref": "02_파싱과_추출.md 「사전 점검 — 파싱 전 (B98 ①)」",
+   "match": "일치",
+   "note": "선택·시트 역할 다음 파싱 전 · 스키마 재대조 FAIL이면 멈춤"
+  },
+  "spec": {
+   "ref": "미확인",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "",
+   "note": "점검 실패 카드 미확인 · 화면 경로에서 CLI와 같은 갈래로 닿음(지도 줄 추적 대조)"
+  },
+  "test": "t_ing_t_21_preflight",
+  "test_how": "스키마를 층 어휘 밖으로 고친 dt → FAIL 사전 점검",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "ING-T-22",
+  "flow": "인입-표",
+  "stage": "파싱 — 헤더 범위 · 데이터 첫 행",
+  "input": "어댑터 expects.header_row · data_start_row",
+  "condition": "fill_data_start: header_row가 [시작,끝] 범위 꼴이고 data_start_row 선언이 없을 때만 끝+1을 채운다. 정수 꼴·선언 있음은 그대로 → 헤더 3~5행 · 데이터 8행은 header_row [3,5] + data_start_row 8로 선언 가능(6·7행은 어댑터 extract 루프 range(data_start_row, …)가 건너뜀). 범위 헤더 이름은 merged_names(범위 안 병합만 펴고 위→아래 ' › ' 연결)",
+  "site": null,
+  "options": [
+   "header_row 정수|[a,b]",
+   "data_start_row"
+  ],
+  "human_can_set": "어댑터 expects(등록 단에서) — 인입 화면에서는 못 바꿈",
+  "output": "exp 채움 → 어댑터 extract",
+  "next": [
+   "ING-T-23"
+  ],
+  "code": [
+   {
+    "file": "parser/pipeline.py",
+    "line": 602,
+    "func": "parse",
+    "anchor": "exp = preflight.fill_data_start(a.get(\"expects\") or {})"
+   },
+   {
+    "file": "parser/preflight.py",
+    "line": 48,
+    "func": "fill_data_start",
+    "anchor": "if sp and is_range(exp[\"header_row\"]) and \"data_start_row\" not in exp:"
+   },
+   {
+    "file": "parser/preflight.py",
+    "line": 53,
+    "func": "merged_names",
+    "anchor": "def merged_names(sh, hr):"
+   }
+  ],
+  "structure_doc": {
+   "ref": "02_파싱과_추출.md 「파서 3단 + 2」②",
+   "match": "일치",
+   "note": "header_row ↔ header_labels 완전 일치"
+  },
+  "spec": {
+   "ref": "spec/6_파서와구축모드.md §6.4 지문 추출 규약",
+   "match": "일치",
+   "note": "[시작,끝] 범위 · data_start_row 생략은 끝+1"
+  },
+  "screen": {
+   "match": "같음 · 지정 일부 없음",
+   "where": "",
+   "note": "인입 화면에서 헤더/데이터 행 지정 없음(등록 화면 몫)"
+  },
+  "test": "t_ing_t_22_header_range",
+  "test_how": "header_row [3,5] · data_start_row 8 어댑터 + 6·7행 메모 행 표본 → 레코드는 8행부터 · 헤더 이름 병합 연결",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "ING-T-23",
+  "flow": "인입-표",
+  "stage": "파싱 — preflight 양식 표류",
+  "input": "raw · adapter",
+  "condition": "table: ①expects에 header_row 또는 header_labels 없음 → False ②sheet_of 오류(시트 해석 실패·여럿) → False ③header_row_suspect(columns가 가리키는 열의 헤더 셀이 빔 — 범위면 범위 전 행) → False ④선언 정규화 vs 실물 header_labels missing/extra 하나라도 → False. False면 adapter_mismatch(문서 단위 중단 · extract 안 돎)",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음(어댑터 수정/재등록)",
+  "output": "res fail adapter_mismatch → ING-T-25",
+  "next": [
+   "ING-T-25",
+   "ING-T-24"
+  ],
+  "code": [
+   {
+    "file": "parser/pipeline.py",
+    "line": 617,
+    "func": "parse",
+    "anchor": "ok, detail = preflight.check(adapter, raw)"
+   },
+   {
+    "file": "parser/preflight.py",
+    "line": 389,
+    "func": "check",
+    "anchor": "if not hr or declared is None:"
+   },
+   {
+    "file": "parser/preflight.py",
+    "line": 396,
+    "func": "check",
+    "anchor": "if _err:"
+   },
+   {
+    "file": "parser/preflight.py",
+    "line": 401,
+    "func": "check",
+    "anchor": "if suspect:"
+   },
+   {
+    "file": "parser/preflight.py",
+    "line": 410,
+    "func": "check",
+    "anchor": "return not detail[\"missing\"] and not detail[\"extra\"], detail"
+   }
+  ],
+  "structure_doc": {
+   "ref": "02_파싱과_추출.md 「파서 3단 + 2」②",
+   "match": "일치",
+   "note": "mismatch → 문서 단위 중단"
+  },
+  "spec": {
+   "ref": "spec/6_파서와구축모드.md §6.4",
+   "match": "일치",
+   "note": "지문 추출 규약"
+  },
+  "screen": {
+   "match": "같음",
+   "where": "",
+   "note": "실패 블록 카드 미확인 · 화면 경로에서 CLI와 같은 갈래로 닿음(지도 줄 추적 대조)"
+  },
+  "test": "t_ing_t_23_mismatch",
+  "test_how": "CP01 헤더 셀 하나 바꿈 + --doc-type cp → adapter_mismatch 큐 · FAIL",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "ING-T-24",
+  "flow": "인입-표",
+  "stage": "파싱 — 어댑터 실행 실패",
+  "input": "adapter.extract",
+  "condition": "extract 예외 → parse_failure(예외 문면) · 산출 비었음 → parse_failure · 계약 validator 실패 → parse_failure. hierarchy_unresolved는 표시(실패 아님)",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음",
+  "output": "res fail parse_failure",
+  "next": [
+   "ING-T-25"
+  ],
+  "code": [
+   {
+    "file": "parser/pipeline.py",
+    "line": 628,
+    "func": "parse",
+    "anchor": "except Exception as e:                                           # C14 — 통째 실패"
+   },
+   {
+    "file": "parser/pipeline.py",
+    "line": 678,
+    "func": "parse",
+    "anchor": "if not ok:"
+   }
+  ],
+  "structure_doc": {
+   "ref": "02_파싱과_추출.md 「파서 3단 + 2」③⑥",
+   "match": "일치",
+   "note": ""
+  },
+  "spec": {
+   "ref": "미확인",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "미확인",
+   "where": "",
+   "note": ""
+  },
+  "test": "t_ing_t_24_parse_fail",
+  "test_how": "extract에서 raise하는 어댑터 → parse_failure",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "원본=v2 CLI 대조"
+ },
+ {
+  "id": "ING-T-25",
+  "flow": "인입-표",
+  "stage": "파싱 실패 처리",
+  "input": "ParseResult ok 거짓",
+  "condition": "res.ok 거짓 → store.enqueue('parse_failure', …) · FAIL '파싱 실패 — [kind] reason' · fail_block(queued=1)",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음",
+  "output": "큐 parse_failure 1 · FAIL",
+  "next": [
+   "ING-T-53"
+  ],
+  "code": [
+   {
+    "file": "cli/ingest.py",
+    "line": 295,
+    "func": "_parse_doc",
+    "anchor": "if not res.ok:"
+   },
+   {
+    "file": "cli/ingest.py",
+    "line": 300,
+    "func": "_parse_doc",
+    "anchor": "store.enqueue(\"parse_failure\", \"; \".join(r[\"reason\"] for r in rows)[:300],"
+   }
+  ],
+  "structure_doc": {
+   "ref": "02_파싱과_추출.md 「파서 3단 + 2」",
+   "match": "일치",
+   "note": ""
+  },
+  "spec": {
+   "ref": "미확인",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "미확인",
+   "where": "",
+   "note": ""
+  },
+  "test": "t_ing_t_25_parse_fail_queue",
+  "test_how": "adapter_mismatch 문서 → 큐에 parse_failure 1건",
+  "scope": "범위 안",
+  "defect": "adapter_mismatch도 인입 경로에서는 큐 kind parse_failure 1건으로만 남는다(adapter_mismatch는 파서 실패 kind일 뿐 · enqueue 자리 0) — 02 문서·ingest_select 주석(141행 「큐 adapter_mismatch」)과 어긋남",
+  "reached": "원본=v2 CLI 대조"
+ },
+ {
+  "id": "ING-T-26",
+  "flow": "인입-표",
+  "stage": "좌표 태깅 — 찾는 순서",
+  "input": "records process_ref · 골격 닫힌 목록 · 표기 대장",
+  "condition": "행 좌표 = process_ref → process_group → 문서 좌표(둘 다 빌 때만). 표기마다: 정확 일치/표기 대조 키(fold) → 좌표 학습 기록 적중((표기,범위) · 가리키는 노드가 목록에 있을 때 · LLM 0 · coord_tag_source=learned) → 목록 밖 기억(list_version 같으면 묻지 않음) → LLM pick(묻는 단위=표기). 기록은 좌표 층 이름이 있을 때만",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음(사후: show learned · ops learn-promote/reject)",
+  "output": "rows meta · report.coord_tag",
+  "next": [
+   "ING-T-27"
+  ],
+  "code": [
+   {
+    "file": "parser/pipeline.py",
+    "line": 304,
+    "func": "_parse_coord",
+    "anchor": "pieces = tagger.tag(pieces, layer=layer, nodes=nodes, pick=pick_coord,"
+   },
+   {
+    "file": "parser/tagger.py",
+    "line": 531,
+    "func": "tag",
+    "anchor": "book = learned() if layer else {\"채택\": {}, \"목록밖\": {}}"
+   },
+   {
+    "file": "parser/tagger.py",
+    "line": 539,
+    "func": "tag",
+    "anchor": "ver = list_version(nodes) if layer else None"
+   },
+   {
+    "file": "parser/tagger.py",
+    "line": 611,
+    "func": "tag",
+    "anchor": "r.setdefault(\"meta\", {}).update(coord_tag_source=\"learned\", coord_tag_from=ref)"
+   }
+  ],
+  "structure_doc": {
+   "ref": "02_파싱과_추출.md 「파서 3단 + 2」⑤ · 「행의 좌표」",
+   "match": "일치",
+   "note": "찾는 순서 일치"
+  },
+  "spec": {
+   "ref": "spec/2_계약.md 계약 ②",
+   "match": "미확인",
+   "note": "부착 규칙만 읽음"
+  },
+  "screen": {
+   "match": "같음 · 지정 일부 없음",
+   "where": "",
+   "note": "태깅 결과는 좌표 단계 카드에 수만"
+  },
+  "test": "t_ing_t_26_coord_order",
+  "test_how": "학습 기록에 표기 하나 넣고 투입 → LLM 0 · learned",
+  "scope": "범위 안",
+  "defect": "원본 96978e9에서 변경(B247) — git -C /home/claude/playjae0/ontology_system diff e37fedc 96978e9 -- parser/tagger.py parser/coord_rows.py — ask_all이 표기마다 동시 호출(fanout.run)로 바뀜 · 결과 순서·조건 불변 · tagger는 그림 요약만 동시화",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "ING-T-27",
+  "flow": "인입-표",
+  "stage": "좌표 태깅 — LLM 상한",
+  "input": "--coord-llm · 손잡이 coord_tag_cap(기본 100)",
+  "condition": "묻는 표기 목록을 cap으로 자른다(off=0 · None 무제한). 넘친 표기·실패는 행 meta.coord_unjudged → 인입에서 잠정 노드로 세우지 않고 보류(orphan_anchor)",
+  "site": null,
+  "options": [
+   "--coord-llm off|N"
+  ],
+  "human_can_set": "--coord-llm",
+  "output": "coord_unjudged 표시",
+  "next": [
+   "ING-T-28"
+  ],
+  "code": [
+   {
+    "file": "cli/parse.py",
+    "line": 116,
+    "func": "coord_cap_of",
+    "anchor": "if v == \"off\":"
+   },
+   {
+    "file": "parser/tagger.py",
+    "line": 542,
+    "func": "tag",
+    "anchor": "if cap is not None:"
+   },
+   {
+    "file": "parser/tagger.py",
+    "line": 593,
+    "func": "tag",
+    "anchor": "r[\"meta\"] = {**(r.get(\"meta\") or {}), \"coord_unjudged\": [ref]}"
+   }
+  ],
+  "structure_doc": {
+   "ref": "02_파싱과_추출.md 「파서 3단 + 2」⑤",
+   "match": "일치",
+   "note": "상한 --coord-llm(기본 100종)"
+  },
+  "spec": {
+   "ref": "미확인",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음 · 지정 일부 없음",
+   "where": "",
+   "note": "--coord-llm 지정 없음"
+  },
+  "test": "t_ing_t_27_coord_cap",
+  "test_how": "--coord-llm 1 · 목록 밖 표기 3종 → 1종만 묻고 2종 unjudged",
+  "scope": "범위 안",
+  "defect": "cli/ingest.py 사용법은 「기본 100」 — 실제는 손잡이 coord_tag_cap(기본값이 100) · 손잡이를 바꾸면 문면과 다름",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "ING-T-28",
+  "flow": "인입-표",
+  "stage": "구조 관문(표)",
+  "input": "parse 결과 report.structure/deck · envelope.reading",
+  "condition": "표는 구조·덱 블록이 없음 → --step이면 _reading_gate(판독 블록 없음 → 계속), 아니면 계속. 사실상 통과. go 거짓이면 SKIP '구조까지'",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음",
+  "output": "res, go=True",
+  "next": [
+   "ING-T-29",
+   "ING-T-30"
+  ],
+  "code": [
+   {
+    "file": "cli/ingest.py",
+    "line": 313,
+    "func": "_parse_doc",
+    "anchor": "res, go = _STS.gate(res, sel[\"doc_id\"], lambda: _parse_now()[0], ask=step, layers=lz, refresh=_refresh)"
+   },
+   {
+    "file": "cli/structure_screen.py",
+    "line": 336,
+    "func": "_gate_loop",
+    "anchor": "return _reading_gate(res, doc_id, reparse) if ask else (res, True)"
+   }
+  ],
+  "structure_doc": {
+   "ref": "미확인",
+   "match": "미확인",
+   "note": ""
+  },
+  "spec": {
+   "ref": "spec/6_파서와구축모드.md §6.4(124행)",
+   "match": "일치",
+   "note": "구조가 없는 문서(표)는 md를 쓰지 않는다"
+  },
+  "screen": {
+   "match": "같음 · 지정 일부 없음",
+   "where": "",
+   "note": "표에선 해당 없음"
+  },
+  "test": "t_ing_t_28_table_no_structure",
+  "test_how": "CP01 --step → 구조 확인 물음 0",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "ING-T-29",
+  "flow": "인입-표",
+  "stage": "--split-only(표)",
+  "input": "--split-only",
+  "condition": "split_only면 구조까지로 끝(status 구조까지 · md 없음 줄)",
+  "site": null,
+  "options": [
+   "--split-only"
+  ],
+  "human_can_set": "--split-only",
+  "output": "구조까지(종료코드 0)",
+  "next": [
+   "ING-T-53"
+  ],
+  "code": [
+   {
+    "file": "cli/ingest.py",
+    "line": 400,
+    "func": "ingest_file",
+    "anchor": "if split_only:"
+   }
+  ],
+  "structure_doc": {
+   "ref": "02_파싱과_추출.md 「추출」 멈춤 자리 둘",
+   "match": "일치",
+   "note": ""
+  },
+  "spec": {
+   "ref": "spec/6_파서와구축모드.md §6.4(124행)",
+   "match": "일치",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음 · 지정 일부 없음",
+   "where": "",
+   "note": ""
+  },
+  "test": "t_ing_t_29_split_only_table",
+  "test_how": "CP01 --split-only → 구조까지 · 그래프 0",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "ING-T-30",
+  "flow": "인입-표",
+  "stage": "단계 [2/7] 파싱 관문",
+  "input": "parse 결과 조각 수",
+  "condition": "머리는 늘. step이면 [계속/멈춤] · 멈추면 SKIP '파싱까지'",
+  "site": "ingest.go.step",
+  "options": [
+   "계속 c",
+   "멈춤 q"
+  ],
+  "human_can_set": "계속/멈춤",
+  "output": "SKIP 또는 다음",
+  "next": [
+   "ING-T-31"
+  ],
+  "code": [
+   {
+    "file": "cli/ingest.py",
+    "line": 216,
+    "func": "_step_stops",
+    "anchor": "if not SCR._step_gate(1, prose=prose, ask=ask, detail=f\"조각"
+   }
+  ],
+  "structure_doc": {
+   "ref": "06_손잡이_대장.md 3.1",
+   "match": "일치",
+   "note": ""
+  },
+  "spec": {
+   "ref": "spec/7_구현규격과검증.md 140행",
+   "match": "일치",
+   "note": "구축 전이라 q는 인입 검사 안 돎(문서 대장 0)"
+  },
+  "screen": {
+   "match": "같음",
+   "where": "platform/web/index.html:637",
+   "note": "stepSummary '파싱'"
+  },
+  "test": "t_ing_t_30_step1_stop",
+  "test_how": "--step: c, q → SKIP 파싱까지",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "ING-T-31",
+  "flow": "인입-표",
+  "stage": "단계 [3/7] 좌표 — 줄 없음",
+  "input": "skeleton_review.review(env)",
+  "condition": "머리(정확 일치 · 잠정/보류 칸 · 기억 · LLM 호출 · 공정 짝 어긋남)는 늘 + 골격 칸 머리 줄 + 표면 쌍 줄. step이면 ask_fn=PA.gate: 처분할 줄(문 · 쌍 어긋남) 0이면 단순 [계속/멈춤]",
+  "site": "ingest.go.step",
+  "options": [
+   "계속 c",
+   "멈춤 q"
+  ],
+  "human_can_set": "계속/멈춤",
+  "output": "SKIP '좌표까지' 또는 다음",
+  "next": [
+   "ING-T-38"
+  ],
+  "code": [
+   {
+    "file": "cli/ingest.py",
+    "line": 229,
+    "func": "_step_stops",
+    "anchor": "if not SCR._step_gate(2, prose=prose, ask=ask, body=_pbody, detail=f\"정확 일치"
+   },
+   {
+    "file": "cli/provisional_ask.py",
+    "line": 194,
+    "func": "gate",
+    "anchor": "if not rows:"
+   },
+   {
+    "file": "cli/provisional_ask.py",
+    "line": 195,
+    "func": "gate",
+    "anchor": "need=_screen.need(\"ingest.go.step\", \"좌표\""
+   }
+  ],
+  "structure_doc": {
+   "ref": "02_파싱과_추출.md 「행의 좌표」 좌표 쌍 표",
+   "match": "일치",
+   "note": "[3/7] 좌표 머리에 쌍 수"
+  },
+  "spec": {
+   "ref": "spec/7_구현규격과검증.md 140행",
+   "match": "일치",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "platform/web/index.html:519",
+   "note": "step 카드 계속/멈춤"
+  },
+  "test": "t_ing_t_31_coord_no_rows",
+  "test_how": "골격 일치만 있는 문서 --step → 단순 물음",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "ING-T-32",
+  "flow": "인입-표",
+  "stage": "단계 [3/7] 좌표 — 골격 칸 처분 고리",
+  "input": "처분 줄(문에 걸린 표기 · 공정 짝 어긋남)",
+  "condition": "줄이 있으면 gate_table.loop: GJ.judge(live=True — LLM 판단, 판단 기억) → auto 처분 → 줄마다 _one → 끝 요약. 반환 True 계속 · False 멈춤(SKIP '좌표까지')",
+  "site": "ingest.gate_table",
+  "options": [
+   "a 그대로 연결",
+   "k [번호] 새로",
+   "m [번호|이름] 같은 것으로",
+   "u 위로",
+   "d <사유> 버리기",
+   "s 건너뜀",
+   "? / ? 번호 펼침",
+   "다시",
+   "말(LLM 해석)",
+   "c 계속",
+   "q 멈춤"
+  ],
+  "human_can_set": "줄마다 처분",
+  "output": "골격 ALIASES · 잠정 노드 처분 기록(그 문서 나머지 행부터)",
+  "next": [
+   "ING-T-33",
+   "ING-T-34",
+   "ING-T-35",
+   "ING-T-36"
+  ],
+  "code": [
+   {
+    "file": "cli/provisional_ask.py",
+    "line": 199,
+    "func": "gate",
+    "anchor": "return gate_table.loop(rows, actor(), title=f\"골격 칸 처분 — 추출 전"
+   },
+   {
+    "file": "cli/gate_table.py",
+    "line": 478,
+    "func": "loop",
+    "anchor": "GJ.judge(rows, live=True)"
+   }
+  ],
+  "structure_doc": {
+   "ref": "02_파싱과_추출.md 「행의 좌표」 골격 칸 처분 화면",
+   "match": "일치",
+   "note": "a · k · m · u · d · ? · 말"
+  },
+  "spec": {
+   "ref": "spec/4_쓰기절차.md §4.7",
+   "match": "일치",
+   "note": "인입 --step 좌표 단계가 같은 손"
+  },
+  "screen": {
+   "match": "같음 · 지정 일부 없음",
+   "where": "platform/web/index.html:751",
+   "note": "judgeRow: a·k·d·건너뛰기·다시 버튼 + 나무 클릭(m/k 밑) + 말 상자 — 멈춤(q)·?·u·뒤/앞/아래 버튼 없음(말 상자로만) — 화면 조작(지정 수단) 없음. 화면이 하는 범위의 동작은 원본과 같다(path_compare)"
+  },
+  "test": "t_ing_t_32_gate_loop",
+  "test_how": "PFMEA01 --step → 골격 칸 표 · 줄마다 물음",
+  "scope": "범위 안",
+  "defect": "--step이 아니면 처분 줄이 있어도 묻지 않고 통과(ask_fn은 ask일 때만 부름) — 처분은 구축 provisional.settle이 기본으로",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "ING-T-33",
+  "flow": "인입-표",
+  "stage": "골격 칸 — 글쇠 처분",
+  "input": "한 줄 r · 친 글",
+  "condition": "_parse로 글쇠 판독 → 허용 글쇠(gate_say.allowed: pair → a,k,m,d / gate → m,k,d (+u는 겸 값 줄)) 밖이면 거부 줄 · 안이면 _apply. k만 = LLM 제안 밑 · k 번호 맨 아래 단(host False)은 거부+갈 길 둘 · d는 사유 필요",
+  "site": "ingest.gate_table",
+  "options": [
+   "a",
+   "k",
+   "m",
+   "u",
+   "d"
+  ],
+  "human_can_set": "처분 글쇠와 번호",
+  "output": "처분 기록 · 줄 done",
+  "next": [
+   "ING-T-36"
+  ],
+  "code": [
+   {
+    "file": "cli/gate_table.py",
+    "line": 468,
+    "func": "_one",
+    "anchor": "print(_reject(i, r, k)) if k not in allowed(r) else _apply(i, r, k, rest, who)"
+   },
+   {
+    "file": "cli/gate_table.py",
+    "line": 321,
+    "func": "_apply",
+    "anchor": "if k == \"k\" and not arg and u and u.get(\"host\"):"
+   },
+   {
+    "file": "cli/gate_table.py",
+    "line": 327,
+    "func": "_apply",
+    "anchor": "if k == \"k\" and x and x.get(\"host\") is False:"
+   }
+  ],
+  "structure_doc": {
+   "ref": "02_파싱과_추출.md 「행의 좌표」",
+   "match": "일치",
+   "note": ""
+  },
+  "spec": {
+   "ref": "미확인",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "없음",
+   "where": "platform/web/index.html:751",
+   "note": "u 버튼 없음 · m은 나무 클릭으로만 — 화면 조작(지정 수단) 없음. 화면이 하는 범위의 동작은 원본과 같다(path_compare)"
+  },
+  "test": "t_ing_t_33_keys",
+  "test_how": "pair 줄에 u → 거부 · gate 줄에 a → 거부",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "원본=v2 CLI 대조"
+ },
+ {
+  "id": "ING-T-34",
+  "flow": "인입-표",
+  "stage": "골격 칸 — 건너뜀 · 펼침 · 다시",
+  "input": "친 글 s/ㄴ · ? · 다시",
+  "condition": "s/ㄴ → 건너뜀(끝에서 번호로 다시) · '?'로 시작 → 글이면 찾기, 없거나 번호면 한 단 펼침 · '다시' → 그 줄 LLM 재판단(1회)",
+  "site": "ingest.gate_table",
+  "options": [
+   "s",
+   "? [번호|글]",
+   "다시"
+  ],
+  "human_can_set": "글쇠",
+  "output": "화면 · 재판단",
+  "next": [
+   "ING-T-36"
+  ],
+  "code": [
+   {
+    "file": "cli/gate_table.py",
+    "line": 454,
+    "func": "_one",
+    "anchor": "if text.lower() in (\"s\", \"ㄴ\"):"
+   },
+   {
+    "file": "cli/gate_table.py",
+    "line": 457,
+    "func": "_one",
+    "anchor": "if text.startswith(\"?\"):"
+   },
+   {
+    "file": "cli/gate_table.py",
+    "line": 461,
+    "func": "_one",
+    "anchor": "if text == AGAIN:"
+   }
+  ],
+  "structure_doc": {
+   "ref": "02_파싱과_추출.md 「행의 좌표」",
+   "match": "일치",
+   "note": "? 위 공정 + 한 단"
+  },
+  "spec": {
+   "ref": "미확인",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "없음",
+   "where": "platform/web/index.html:751",
+   "note": "건너뛰기·다시 버튼 있음 · ? 펼침 버튼 없음(나무가 대신) — 화면 조작(지정 수단) 없음. 화면이 하는 범위의 동작은 원본과 같다(path_compare)"
+  },
+  "test": "t_ing_t_34_skip_seek",
+  "test_how": "s → 다음 줄 · 끝 요약 '남음'",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "못 닿음 — 실호출 답이 있어야 서는 갈래(녹화 뒤)"
+ },
+ {
+  "id": "ING-T-35",
+  "flow": "인입-표",
+  "stage": "골격 칸 — 사람 말 해석",
+  "input": "자유 글",
+  "condition": "글쇠 아님 → _say: LLM이 해석(처분 · 위 공정 고침) → 되보임 → [맞으면 Enter / 아니면 다시 말하기] · Enter여야 쓴다",
+  "site": "ingest.gate_table",
+  "options": [
+   "Enter 확인",
+   "다시 말하기"
+  ],
+  "human_can_set": "자유 글",
+  "output": "해석대로 처분 또는 다시",
+  "next": [
+   "ING-T-36"
+  ],
+  "code": [
+   {
+    "file": "cli/gate_table.py",
+    "line": 470,
+    "func": "_one",
+    "anchor": "nxt = _say(i, r, text, who, ask)"
+   },
+   {
+    "file": "cli/gate_table.py",
+    "line": 370,
+    "func": "_say",
+    "anchor": "a = _screen.answer(\"   [맞으면 Enter / 아니면 다시 말하기] \", \"text\", eof=None, need=_screen.need(\"ingest.gate_table\", \"골격 칸 — 해석 되보임\"))"
+   }
+  ],
+  "structure_doc": {
+   "ref": "02_파싱과_추출.md 「행의 좌표」",
+   "match": "일치",
+   "note": "말로 써도 LLM이 읽어 같은 처분으로 보이고 Enter 뒤에만 쓴다"
+  },
+  "spec": {
+   "ref": "미확인",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "platform/web/index.html:751",
+   "note": "말 상자 + 되보임"
+  },
+  "test": "t_ing_t_35_say",
+  "test_how": "'극성 빼고 같은 공정' → 해석 줄 → Enter → 처분",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "ING-T-36",
+  "flow": "인입-표",
+  "stage": "골격 칸 — 끝 요약 · 다시 열기",
+  "input": "처분 집계",
+  "condition": "모든 줄 뒤 '처분 요약' + [계속 c / 멈춤 q / 번호] · 번호면 그 줄 다시 열기(합침·정정은 별칭이 남는다는 줄). 빈 Enter는 ask 없는 길에서 재질문(kind go)",
+  "site": "ingest.gate_table",
+  "options": [
+   "c",
+   "q",
+   "번호"
+  ],
+  "human_can_set": "계속/멈춤/번호",
+  "output": "True/False",
+  "next": [
+   "ING-T-38"
+  ],
+  "code": [
+   {
+    "file": "cli/gate_table.py",
+    "line": 495,
+    "func": "loop",
+    "anchor": "a = _read(f\"   [계속 c / 멈춤 q / 고칠 것이 있으면 번호(1~{len(rows)})] \", ask, summary_of(rows, tally))"
+   },
+   {
+    "file": "cli/gate_table.py",
+    "line": 190,
+    "func": "_read",
+    "anchor": "return _screen.answer(q, \"go\", eof=True, other=lambda a: a, hint=HELP,"
+   }
+  ],
+  "structure_doc": {
+   "ref": "02_파싱과_추출.md 「행의 좌표」",
+   "match": "일치",
+   "note": ""
+  },
+  "spec": {
+   "ref": "미확인",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "platform/web/index.html:766",
+   "note": "judgeSummary 다시 열기 + goActs"
+  },
+  "test": "t_ing_t_36_summary_reopen",
+  "test_how": "요약에서 2 → 2번 줄 다시",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "ING-T-37",
+  "flow": "인입-표",
+  "stage": "같은 짧은 이름 모두에 넣기",
+  "input": "표기를 골격 별칭으로 넣을 때(m)",
+  "condition": "같은 짧은 이름 노드가 더 있고 · 상위가 붙은(qualified) 표기가 아니고 · 대화형이면 [Y/n](Enter=예) · 비대화형은 그 노드에만 + 다음 줄",
+  "site": "ingest.provisional",
+  "options": [
+   "Y 모두",
+   "n 그 노드만"
+  ],
+  "human_can_set": "예/아니오",
+  "output": "ALIASES에 하나 또는 여럿",
+  "next": [
+   "ING-T-36"
+  ],
+  "code": [
+   {
+    "file": "cli/provisional_ask.py",
+    "line": 52,
+    "func": "share",
+    "anchor": "tty = _screen.interactive()"
+   },
+   {
+    "file": "cli/provisional_ask.py",
+    "line": 54,
+    "func": "share",
+    "anchor": "\"(골격 팩 §6 ③) [Y/n] > \", \"Yes\", eof=False, need=_screen.need(\"ingest.provisional\", \"같은 짧은 이름\""
+   }
+  ],
+  "structure_doc": {
+   "ref": "02_파싱과_추출.md 「행의 좌표」",
+   "match": "일치",
+   "note": "「모두에 넣을까 [Y/n]」 · 상위가 붙은 표기는 묻지 않는다"
+  },
+  "spec": {
+   "ref": "미확인",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "platform/backend/flows.py:84",
+   "note": "pfmea 흐름 힌트에 이 물음"
+  },
+  "test": "t_ing_t_37_share",
+  "test_how": "PFMEA01 스태킹::비전검사 m → 물음",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "못 닿음 — 실호출 답이 있어야 서는 갈래(녹화 뒤)"
+ },
+ {
+  "id": "ING-T-38",
+  "flow": "인입-표",
+  "stage": "단계 [4/7] 판정 예고 관문",
+  "input": "decision_plan · also_stage.preview",
+  "condition": "표만(산문은 여기서 False 반환). 값 수 · 표기 종수 · 사전 히트 → LLM ≤ n회 · 닫힌 분류 · 쌍별 예고 본문. step이면 물음 · 멈추면 SKIP '판정 예고까지 (그래프 쓰기 0)'",
+  "site": "ingest.go.judge_preview",
+  "options": [
+   "계속 c",
+   "멈춤 q"
+  ],
+  "human_can_set": "계속/멈춤",
+  "output": "SKIP 또는 구축",
+  "next": [
+   "ING-T-39"
+  ],
+  "code": [
+   {
+    "file": "cli/ingest.py",
+    "line": 249,
+    "func": "_step_stops",
+    "anchor": "if not SCR._step_gate(3, f\"값 {_pl['값_수']}건"
+   },
+   {
+    "file": "cli/ingest_screen.py",
+    "line": 131,
+    "func": "_SITE",
+    "anchor": "_SITE = {3: \"ingest.go.judge_preview\", 7: \"ingest.go.extract\", 8: \"ingest.go.judge_preview\"}"
+   }
+  ],
+  "structure_doc": {
+   "ref": "03_구축.md 「⑥ 저장」 끝 요약 · 판정 예고",
+   "match": "일치",
+   "note": ""
+  },
+  "spec": {
+   "ref": "spec/7_구현규격과검증.md 140행",
+   "match": "일치",
+   "note": "표 관문 셋은 구축 전"
+  },
+  "screen": {
+   "match": "같음",
+   "where": "platform/web/index.html:639",
+   "note": "stepSummary '판정 예고'"
+  },
+  "test": "t_ing_t_38_preview_stop",
+  "test_how": "--step c c c q → 그래프 0 · doc_registry 없음",
+  "scope": "범위 안",
+  "defect": "화면 [k/7] 번호는 seq 자리+1이라 판정 예고는 [4/7] — 02 문서의 '[3/7] 좌표'와는 맞음",
+  "reached": "못 닿음 — 같은 물음 자리(ingest.go.judge_preview)는 화면에 섰으나 이 지도 지점(ingest.py:249)은 추적에 안 잡힘 — 지점 재확인 필요"
+ },
+ {
+  "id": "ING-T-39",
+  "flow": "인입-표",
+  "stage": "구축 입구 거부",
+  "input": "envelope payload_kind · doc_type",
+  "condition": "payload_kind가 닫힌 2값 밖 → _reject(held) · 스키마 없음(layer 미지정) → _reject(held). 결과 status held → CLI FAIL '보류 — …'",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음",
+  "output": "held",
+  "next": [
+   "ING-T-45"
+  ],
+  "code": [
+   {
+    "file": "core/build/entry.py",
+    "line": 319,
+    "func": "run_document",
+    "anchor": "if kind not in loop.PAYLOAD_KINDS:"
+   },
+   {
+    "file": "core/build/entry.py",
+    "line": 323,
+    "func": "run_document",
+    "anchor": "if schema is None and layer is None:"
+   }
+  ],
+  "structure_doc": {
+   "ref": "미확인",
+   "match": "미확인",
+   "note": ""
+  },
+  "spec": {
+   "ref": "미확인",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "없음",
+   "where": "",
+   "note": ""
+  },
+  "test": "t_ing_t_39_reject",
+  "test_how": "봉투 payload_kind 바꿔 run_document → held",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "못 닿음 — 예외 경계(payload_kind 닫힌 값 밖 · 층 없는 스키마) — 정상 파서는 만들지 않는 값"
+ },
+ {
+  "id": "ING-T-40",
+  "flow": "인입-표",
+  "stage": "인입 검사 — 같은 내용 다른 doc_id",
+  "input": "doc_hash · doc_registry",
+  "condition": "같은 doc_hash가 다른 doc_id로 이미 있으면(그 doc_id에 duplicate_ok 예외가 없을 때) duplicate_doc_hold 큐 + held · allow_duplicate면 예외 등재 후 진행. 같은 doc_id는 재인입: withdraw 후 진행(hash 다르면 추출 체크포인트 무효)",
+  "site": null,
+  "options": [],
+  "human_can_set": "ingest-file에는 --allow-duplicate 없음(run.py build만)",
+  "output": "held → CLI FAIL '보류 — duplicate_doc_hold'",
+  "next": [
+   "ING-T-45",
+   "ING-T-41"
+  ],
+  "code": [
+   {
+    "file": "core/build/ingest.py",
+    "line": 84,
+    "func": "check_doc_hash",
+    "anchor": "if rec[\"doc_hash\"] == dh and other != doc_id:"
+   },
+   {
+    "file": "core/build/ingest.py",
+    "line": 281,
+    "func": "ingest",
+    "anchor": "if dup:"
+   },
+   {
+    "file": "core/build/entry.py",
+    "line": 341,
+    "func": "run_document",
+    "anchor": "if res.status == \"held\":"
+   },
+   {
+    "file": "cli/ingest.py",
+    "line": 430,
+    "func": "ingest_file",
+    "anchor": "if r.status == \"held\":"
+   }
+  ],
+  "structure_doc": {
+   "ref": "03_구축.md 「① 재인입 검사」",
+   "match": "어긋남",
+   "note": "표는 「같은 doc_id · 같은 hash → duplicate_doc_hold」 — 코드는 다른 doc_id · 같은 hash가 보류 · 같은 doc_id는 재인입"
+  },
+  "spec": {
+   "ref": "미확인",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "없음",
+   "where": "",
+   "note": "GUI 해제 수단 없음"
+  },
+  "test": "t_ing_t_40_dup",
+  "test_how": "CP01을 CP01b로 복사 투입 → duplicate_doc_hold · FAIL",
+  "scope": "범위 안",
+  "defect": "ingest-file에 --allow-duplicate가 없어 ㉡ 해제를 인입 명령으로 못 함",
+  "reached": "원본=v2 CLI 대조"
+ },
+ {
+  "id": "ING-T-41",
+  "flow": "인입-표",
+  "stage": "판정 예고 알림(구축 안)",
+  "input": "decision_plan",
+  "condition": "표는 build_table 전에 notice(판정예고) → judge_open(값 표 열기) · step 아니면 '판정 예고 — …' 한 줄(관문 3이 이미 찍었으면 생략) · 멈춘 실행 중간 저장이 있으면 재생 줄/원본 바뀜 버림 줄",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음",
+  "output": "판정 표 시작",
+  "next": [
+   "ING-T-42"
+  ],
+  "code": [
+   {
+    "file": "core/build/entry.py",
+    "line": 434,
+    "func": "_build_document",
+    "anchor": "notice(decision_plan(_entity_surfaces(env, schema),"
+   },
+   {
+    "file": "cli/ingest_screen.py",
+    "line": 566,
+    "func": "notice",
+    "anchor": "judge_open(False, info, None if step else f\"   판정 예고 {lz}— {body}\")"
+   },
+   {
+    "file": "cli/ingest_screen.py",
+    "line": 562,
+    "func": "notice",
+    "anchor": "if _rp.PARTIAL.get(\"버림\") is not None:"
+   }
+  ],
+  "structure_doc": {
+   "ref": "03_구축.md 156행 「표의 공정 그룹 경계」",
+   "match": "일치",
+   "note": "원본 해시가 다르면 버리고 한 줄"
+  },
+  "spec": {
+   "ref": "미확인",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "",
+   "note": "화면 경로에서 CLI와 같은 갈래로 닿음(지도 줄 추적 대조)"
+  },
+  "test": "t_ing_t_41_partial_replay",
+  "test_how": "그룹에서 멈춘 뒤 재투입 → '중간 저장 — 판정 n행을 재생 재료로'",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "ING-T-42",
+  "flow": "인입-표",
+  "stage": "좌표 골격 칸 — 잠정 골격 노드",
+  "input": "envelope · 골격",
+  "condition": "build_table 첫머리 provisional.settle: 골격에 없는 좌표 표기를 잠정 골격 노드로 먼저 세운다(판단 못 받은 coord_unjudged 표기는 보류)",
+  "site": null,
+  "options": [],
+  "human_can_set": "사후 ops review(승격·합침·그대로)",
+  "output": "잠정 노드",
+  "next": [
+   "ING-T-43"
+  ],
+  "code": [
+   {
+    "file": "core/build/table.py",
+    "line": 62,
+    "func": "build_table",
+    "anchor": "provisional.settle(b, env)"
+   }
+  ],
+  "structure_doc": {
+   "ref": "02_파싱과_추출.md 「파서 3단 + 2」⑤",
+   "match": "일치",
+   "note": "판단 못 받은 표기만 orphan_anchor"
+  },
+  "spec": {
+   "ref": "spec/부록_용어.md 잠정 골격 노드",
+   "match": "일치",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음 · 지정 일부 없음",
+   "where": "",
+   "note": ""
+  },
+  "test": "t_ing_t_42_provisional",
+  "test_how": "목록 밖 표기 → 잠정 노드 auto provisional",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "ING-T-43",
+  "flow": "인입-표",
+  "stage": "공정 그룹 경계",
+  "input": "records process_group 순서",
+  "condition": "process_group 값이 하나라도 바뀌면 on. 값이 바뀌는 자리(빈 값은 앞 그룹)마다 마지막 아닌 그룹은 대장 중간 저장 + group_done. 화면: 그룹 요약 + 좌표 표. 끝 그룹·step 아님·비대화형이면 묻지 않음. 아니면 [계속/멈춤] · 멈춤 → Stopped",
+  "site": "ingest.go.process_group",
+  "options": [
+   "계속 c",
+   "멈춤 q"
+  ],
+  "human_can_set": "계속/멈춤",
+  "output": "Stopped 또는 다음 그룹",
+  "next": [
+   "ING-T-44",
+   "ING-T-45"
+  ],
+  "code": [
+   {
+    "file": "core/build/table.py",
+    "line": 102,
+    "func": "_Groups.__init__",
+    "anchor": "self.on = any(a != b for a, b in zip(names, names[1:]))"
+   },
+   {
+    "file": "core/build/table.py",
+    "line": 123,
+    "func": "_Groups._done",
+    "anchor": "self.led.save_partial(self.hash)"
+   },
+   {
+    "file": "cli/ingest_screen.py",
+    "line": 780,
+    "func": "group_gate",
+    "anchor": "if info.get(\"끝\") or not step or not _screen.interactive():"
+   },
+   {
+    "file": "cli/ingest_screen.py",
+    "line": 785,
+    "func": "group_gate",
+    "anchor": "raise Stopped(f\"사람이 멈췄다 — 공정 그룹"
+   }
+  ],
+  "structure_doc": {
+   "ref": "03_구축.md 156행 「표의 공정 그룹 경계」",
+   "match": "일치",
+   "note": ""
+  },
+  "spec": {
+   "ref": "spec/7_구현규격과검증.md 140행",
+   "match": "일치",
+   "note": "표가 구축 안에서 멈추는 자리는 그룹 경계와 --step-every"
+  },
+  "screen": {
+   "match": "같음",
+   "where": "platform/web/index.html:656",
+   "note": "SUMMARY.group 카드 계속/멈춤"
+  },
+  "test": "t_ing_t_43_group_stop",
+  "test_how": "CP01 --step · 첫 그룹 끝에서 q → held · 중간 저장 파일 남음",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "ING-T-44",
+  "flow": "인입-표",
+  "stage": "판정 중간 멈춤 --step-every",
+  "input": "판정 호출 수 n · 처리 값 · 총",
+  "condition": "진행 콜백: n==1 또는 n % 보폭(--progress-every · 설정 · 기본 25) 또는 n==총이면 진행 줄. every>0이고 n % every == 0이고 n < 총이면 _judge_gate — 비대화형이면 안 묻고, 대화형이면 [계속/멈춤] · 멈춤 → Stopped. n은 **판정 호출 수**(값 수 아님)",
+  "site": "ingest.go.judge_mid",
+  "options": [
+   "계속 c",
+   "멈춤 q"
+  ],
+  "human_can_set": "N(보폭) · 계속/멈춤",
+  "output": "Stopped 또는 계속",
+  "next": [
+   "ING-T-45"
+  ],
+  "code": [
+   {
+    "file": "cli/ingest_screen.py",
+    "line": 760,
+    "func": "judge_progress",
+    "anchor": "if every and n % every == 0 and n < (total_now() or 0):"
+   },
+   {
+    "file": "cli/ingest_screen.py",
+    "line": 792,
+    "func": "_judge_gate",
+    "anchor": "if not _screen.interactive():"
+   },
+   {
+    "file": "cli/ingest_screen.py",
+    "line": 799,
+    "func": "_judge_gate",
+    "anchor": "raise Stopped(f\"사람이 멈췄다 — 판정 값 {n}/{total} (그래프 쓰기 0 · \""
+   }
+  ],
+  "structure_doc": {
+   "ref": "06_손잡이_대장.md 3.1 --step-every · 03_구축.md 160행",
+   "match": "어긋남",
+   "note": "문서: 「값 N개마다」 — 코드: 판정 호출 N회마다(사전 히트 값은 세지 않음) · n < 총 비교도 호출 vs 값"
+  },
+  "spec": {
+   "ref": "spec/7_구현규격과검증.md 139행",
+   "match": "일치",
+   "note": "결과 held · 그래프 쓰기 0"
+  },
+  "screen": {
+   "match": "없음",
+   "where": "platform/backend/flows.py:80",
+   "note": "cp01_mid 흐름에서 N=10 고정 — N 지정 불가 — 화면 조작(지정 수단) 없음. 화면이 하는 범위의 동작은 원본과 같다(path_compare)"
+  },
+  "test": "t_ing_t_44_step_every",
+  "test_how": "--step-every 2 · 사전 히트 많은 문서 → 묻는 시점이 호출 2회마다인지",
+  "scope": "범위 안",
+  "defect": "멈춤 문면 '판정 값 {n}/{total}'의 n은 호출 수 — 값처럼 적힘",
+  "reached": "못 닿음 — 실호출 답이 있어야 서는 갈래(녹화 뒤)"
+ },
+ {
+  "id": "ING-T-45",
+  "flow": "인입-표",
+  "stage": "사람 멈춤(Stopped) 결과",
+  "input": "Stopped 예외(그룹·판정 중간)",
+  "condition": "run_document except: committed 아님 → _undo(keep_registry=사람 멈춤이고 ExtractStop 아님 → 문서 대장 남김) · res held · step_stop/extract_stop 거짓 → CLI: status held → FAIL '보류 — 사람이 멈췄다…' + spend_line + fail_block(kind 인입 보류, queued=1)",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음",
+  "output": "FAIL(종료코드 1) · 그래프·사전·큐·청크 시작 전 · 문서 대장·parsed·중간 저장 남음",
+  "next": [
+   "ING-T-53"
+  ],
+  "code": [
+   {
+    "file": "core/build/entry.py",
+    "line": 387,
+    "func": "run_document",
+    "anchor": "_undo(t0, keep_registry=human and not isinstance(stop, ExtractStop))"
+   },
+   {
+    "file": "core/build/entry.py",
+    "line": 392,
+    "func": "run_document",
+    "anchor": "res.status, res.reason = \"held\", str(stop)"
+   },
+   {
+    "file": "cli/ingest.py",
+    "line": 433,
+    "func": "ingest_file",
+    "anchor": "row.update(status=FAIL, reason=f\"보류 — {r.reason}\")"
+   },
+   {
+    "file": "cli/ingest.py",
+    "line": 437,
+    "func": "ingest_file",
+    "anchor": "doc_type=sel.get(\"doc_type\"), queued=1))"
+   }
+  ],
+  "structure_doc": {
+   "ref": "03_구축.md 154행 저장 순서와 되돌림 경계",
+   "match": "일치",
+   "note": "사람 멈춤도 같은 손 · 문서 대장 남김"
+  },
+  "spec": {
+   "ref": "spec/7_구현규격과검증.md 139행",
+   "match": "어긋남",
+   "note": "명세: 멈춤은 실패가 아니라 「사람이 멈췄다」 · 상태 held — 코드는 FAIL 행 + 실패 블록 + 「큐 1건」(되돌림으로 큐에 없음)"
+  },
+  "screen": {
+   "match": "미확인",
+   "where": "",
+   "note": "GUI 결과 화면이 FAIL로 그리는지 미확인"
+  },
+  "test": "t_ing_t_45_human_stop_status",
+  "test_how": "그룹에서 q → 행 status · 종료코드 · 큐 파일 비교",
+  "scope": "범위 안",
+  "defect": "사람 멈춤이 FAIL/rc 1 · fail_block queued=1인데 큐는 되돌려져 0건",
+  "reached": "원본=v2 CLI 대조"
+ },
+ {
+  "id": "ING-T-46",
+  "flow": "인입-표",
+  "stage": "쓰기 전 판정 결과 관문",
+  "input": "판정 대장 · 쌍별 match/new/uncertain/문",
+  "condition": "pre_write: notice·builder·ledger 하나라도 None이면 생략. 아니면 판정결과 notice(값 표 닫고 합계 + 자리 바뀜). step이고 판정까지(--extract-only) 아니고 대화형이면 물음(ASKED 표시) · q → False → hold_ledger(확정 대장 시작 전 · 이번 판정은 중간 저장) + ExtractStop",
+  "site": "ingest.go.write_result",
+  "options": [
+   "계속 c(쓴다)",
+   "멈춤 q(쓰지 않음)"
+  ],
+  "human_can_set": "계속/멈춤",
+  "output": "ExtractStop 또는 저장",
+  "next": [
+   "ING-T-47",
+   "ING-T-48"
+  ],
+  "code": [
+   {
+    "file": "core/build/also_stage.py",
+    "line": 417,
+    "func": "pre_write",
+    "anchor": "if notice is None or bld is None or bld.ledger is None:"
+   },
+   {
+    "file": "cli/also_screen.py",
+    "line": 110,
+    "func": "notice",
+    "anchor": "if step and not info.get(\"판정까지\") and _screen.interactive():"
+   },
+   {
+    "file": "core/build/entry.py",
+    "line": 463,
+    "func": "_build_document",
+    "anchor": "if also_stage.pre_write(env, builder, notice, extract_only, _RUN) is False:"
+   },
+   {
+    "file": "core/build/entry.py",
+    "line": 466,
+    "func": "_build_document",
+    "anchor": "raise ExtractStop(EXTRACT_STOP)"
+   }
+  ],
+  "structure_doc": {
+   "ref": "미확인",
+   "match": "미확인",
+   "note": ""
+  },
+  "spec": {
+   "ref": "spec/7_구현규격과검증.md 140행",
+   "match": "일치",
+   "note": "q면 쓰지 않고 멈춘다 — 판정까지와 같은 끝"
+  },
+  "screen": {
+   "match": "같음",
+   "where": "platform/web/index.html:653",
+   "note": "SUMMARY.verdicts 카드 + 원본 셀 판정 색"
+  },
+  "test": "t_ing_t_46_write_result_q",
+  "test_how": "--step 끝까지 c, 판정 결과에서 q → status/문면",
+  "scope": "범위 안",
+  "defect": "q 결과가 status '판정까지' · reason '--extract-only — 판정까지' · rc 0 — 플래그를 안 줬는데 그렇게 적힘 · 문서 대장도 시작 전(사람 멈춤인데 대장 안 남김)",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "ING-T-47",
+  "flow": "인입-표",
+  "stage": "--extract-only(표)",
+  "input": "--extract-only",
+  "condition": "ledger.HOLD=문서 해시(대장은 중간 저장으로) · 판정 뒤 저장 직전 ExtractStop → 문서 대장까지 시작 전 · CLI _extract_only: 표는 추출 md 없음 → 'show report --rows' · 확정 줄(같은 명령에서 플래그 뺀 것)",
+  "site": null,
+  "options": [
+   "--extract-only"
+  ],
+  "human_can_set": "--extract-only",
+  "output": "판정까지(rc 0)",
+  "next": [
+   "ING-T-53"
+  ],
+  "code": [
+   {
+    "file": "core/build/entry.py",
+    "line": 336,
+    "func": "run_document",
+    "anchor": "_lg.HOLD = _dh(env) if extract_only else None"
+   },
+   {
+    "file": "core/build/entry.py",
+    "line": 467,
+    "func": "_build_document",
+    "anchor": "if extract_only:"
+   },
+   {
+    "file": "cli/ingest.py",
+    "line": 425,
+    "func": "ingest_file",
+    "anchor": "if getattr(r, \"extract_stop\", False):"
+   },
+   {
+    "file": "cli/ingest.py",
+    "line": 354,
+    "func": "_extract_only",
+    "anchor": "row.update(status=EXTRACT_ONLY, reason=\"--extract-only — 판정까지\""
+   }
+  ],
+  "structure_doc": {
+   "ref": "02_파싱과_추출.md 「추출」 멈춤 자리 둘",
+   "match": "일치",
+   "note": "표도"
+  },
+  "spec": {
+   "ref": "spec/6_파서와구축모드.md §6.4(125행)",
+   "match": "일치",
+   "note": "표도 같다 · 문서 대장 쓰기 0"
+  },
+  "screen": {
+   "match": "같음 · 지정 일부 없음",
+   "where": "",
+   "note": "--extract-only 흐름 없음"
+  },
+  "test": "t_ing_t_47_extract_only",
+  "test_how": "CP01 --extract-only → 그래프 0 · partial 대장 · 재투입 LLM 0",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "ING-T-48",
+  "flow": "인입-표",
+  "stage": "저장(커밋)",
+  "input": "builder · graph",
+  "condition": "_finish_build: coord_scan.enqueue(좌표 쌍 큐) → _check_integrity(어긋나면 결함 · 저장 0) → 걸침 층 저장 → 문서 층 build_end → 사전 flush → committed=True → notice('끝')",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음",
+  "output": "그래프·사전·큐 저장 · 끝 요약",
+  "next": [
+   "ING-T-49"
+  ],
+  "code": [
+   {
+    "file": "core/build/entry.py",
+    "line": 517,
+    "func": "_finish_build",
+    "anchor": "coord_scan.enqueue(_RUN.get(\"env\") or {}, builder)"
+   },
+   {
+    "file": "core/build/entry.py",
+    "line": 518,
+    "func": "_finish_build",
+    "anchor": "_check_integrity(builder, doc_id)"
+   },
+   {
+    "file": "core/build/entry.py",
+    "line": 524,
+    "func": "_finish_build",
+    "anchor": "_RUN[\"committed\"] = True"
+   }
+  ],
+  "structure_doc": {
+   "ref": "03_구축.md 154행 저장 순서와 되돌림 경계",
+   "match": "일치",
+   "note": "정합 → 그래프 → 사전"
+  },
+  "spec": {
+   "ref": "spec/4_쓰기절차.md §4.7(204행)",
+   "match": "일치",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "",
+   "note": "화면 경로에서 CLI와 같은 갈래로 닿음(지도 줄 추적 대조)"
+  },
+  "test": "t_ing_t_48_commit_order",
+  "test_how": "정합 결함 주입 → 아무것도 저장 안 됨",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "ING-T-49",
+  "flow": "인입-표",
+  "stage": "저장 뒤 단계 [5~7/7]",
+  "input": "끝 notice 정보",
+  "condition": "판정·사전·경로·좁힘 줄, 판정 재생 줄 → [5/7] 판정(앞 판정 결과에서 이미 물었으면 안 묻음) → [6/7] 부착·엣지 → [7/7] 큐·요약(값 충돌 줄). step일 때만 묻고, 멈추면 남은 머리만 안 묻음(되돌리지 않음 · saved)",
+  "site": "ingest.go.step",
+  "options": [
+   "계속 c",
+   "멈춤 q"
+  ],
+  "human_can_set": "계속/멈춤(효과는 남은 물음 생략뿐)",
+  "output": "인입 끝 줄 · 결과표 · 맞춤표 · 원인 묶음",
+  "next": [
+   "ING-T-50"
+  ],
+  "code": [
+   {
+    "file": "cli/ingest_screen.py",
+    "line": 596,
+    "func": "notice",
+    "anchor": "_pre = also_screen.asked_pop()"
+   },
+   {
+    "file": "cli/ingest_screen.py",
+    "line": 597,
+    "func": "notice",
+    "anchor": "go = _step_gate(4, prose=prose, ask=step and not _pre, saved=True"
+   },
+   {
+    "file": "cli/ingest_screen.py",
+    "line": 212,
+    "func": "_step_gate",
+    "anchor": "if saved:                              # 저장 표지 뒤"
+   }
+  ],
+  "structure_doc": {
+   "ref": "03_구축.md 154행",
+   "match": "일치",
+   "note": "저장 뒤 멈춤은 끝난 문서"
+  },
+  "spec": {
+   "ref": "spec/4_쓰기절차.md §4.7(204행)",
+   "match": "일치",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "platform/web/index.html:527",
+   "note": "step 카드 saved 문면"
+  },
+  "test": "t_ing_t_49_saved_stop",
+  "test_how": "--step 끝 [6/7]에서 q → 그래프 남음",
+  "scope": "범위 안",
+  "defect": "저장 뒤 q는 효과가 없는데 같은 [계속/멈춤] 물음 — 사람이 되돌림으로 오해할 수 있음",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "ING-T-50",
+  "flow": "인입-표",
+  "stage": "사람 후보 끝 줄",
+  "input": "info['사람']",
+  "condition": "표에서는 human_gate 물음(ingest.human_gate)이 서지 않음(산문 step8 전용) · 끝에 사람 후보가 있으면 end_line 한 줄만",
+  "site": "ingest.human_gate(표에선 안 닿음)",
+  "options": [],
+  "human_can_set": "없음",
+  "output": "한 줄",
+  "next": [
+   "ING-T-51"
+  ],
+  "code": [
+   {
+    "file": "cli/ingest_screen.py",
+    "line": 613,
+    "func": "notice",
+    "anchor": "if info.get(\"사람\"):                      # 사람 후보 한 줄 (B140 ③)"
+   },
+   {
+    "file": "cli/human_gate.py",
+    "line": 190,
+    "func": "end_line",
+    "anchor": "def end_line(s):"
+   }
+  ],
+  "structure_doc": {
+   "ref": "미확인",
+   "match": "미확인",
+   "note": ""
+  },
+  "spec": {
+   "ref": "미확인",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "없음",
+   "where": "",
+   "note": ""
+  },
+  "test": "t_ing_t_50_human_end",
+  "test_how": "표 투입 → ingest.human_gate need 0",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "못 닿음 — 표 문서에서 끝에 사람 후보가 남는 경우 — mock 표본 인입은 사람 후보 0, 실호출 판정 답이 있어야 섬"
+ },
+ {
+  "id": "ING-T-51",
+  "flow": "인입-표",
+  "stage": "성공 · 마무리",
+  "input": "run_document 결과",
+  "condition": "held·step_stop·extract_stop 아니면 _success(성공 줄) · finalize_after면 _finalize_screen: finalize(재시도 — 지문 바뀐 때만 · 연결 보강) · 사람 후보 재연결 수 · 마무리 LLM 표",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음",
+  "output": "status 성공(rc 0)",
+  "next": [
+   "ING-T-53"
+  ],
+  "code": [
+   {
+    "file": "cli/ingest.py",
+    "line": 440,
+    "func": "ingest_file",
+    "anchor": "_success(sel, row, r, m, _extracted, out)"
+   },
+   {
+    "file": "cli/ingest.py",
+    "line": 492,
+    "func": "_finalize_screen",
+    "anchor": "fin = finalize(notice=SCR.reinforce_screen(stage))"
+   }
+  ],
+  "structure_doc": {
+   "ref": "03_구축.md 160행",
+   "match": "일치",
+   "note": "retry_orphans는 지문이 바뀐 때만"
+  },
+  "spec": {
+   "ref": "미확인",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "platform/web/index.html:945",
+   "note": "resultPane"
+  },
+  "test": "t_ing_t_51_success",
+  "test_how": "CP01 mock 인입 → 성공 · 재시도 줄",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "ING-T-52",
+  "flow": "인입-표",
+  "stage": "예외 처리",
+  "input": "파싱~구축 중 예외",
+  "condition": "MissingDependency → FAIL '[상태] …' + 설치 다음 줄 · 그 밖 Exception → log.defect(파일:줄) · FAIL · spend_line · _kept_lines(남은 체크포인트). run_document 경계: 저장 전이면 시작 전 판으로 되돌리고 다시 던짐 · 저장 뒤면 되돌리지 않고 다시 던짐(로그 '저장 뒤 멈춤')",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음",
+  "output": "FAIL 행(다음 문서는 계속)",
+  "next": [
+   "ING-T-53"
+  ],
+  "code": [
+   {
+    "file": "cli/ingest.py",
+    "line": 444,
+    "func": "ingest_file",
+    "anchor": "except MissingDependency as e:"
+   },
+   {
+    "file": "cli/ingest.py",
+    "line": 450,
+    "func": "ingest_file",
+    "anchor": "except Exception as e:                       # 문서 단위 독립"
+   },
+   {
+    "file": "core/build/entry.py",
+    "line": 383,
+    "func": "run_document",
+    "anchor": "if _RUN.get(\"committed\"):"
+   }
+  ],
+  "structure_doc": {
+   "ref": "03_구축.md 154행",
+   "match": "일치",
+   "note": "어떤 예외로 끝나도 문서 시작 전 판"
+  },
+  "spec": {
+   "ref": "spec/4_쓰기절차.md §4.7(204행)",
+   "match": "일치",
+   "note": ""
+  },
+  "screen": {
+   "match": "미확인",
+   "where": "",
+   "note": ""
+  },
+  "test": "t_ing_t_52_exception",
+  "test_how": "판정 중 예외 주입 → 그래프·큐 시작 전 · FAIL",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "못 닿음 — 예외 경계(강제 시나리오 없음)"
+ },
+ {
+  "id": "ING-T-53",
+  "flow": "인입-표",
+  "stage": "종료 코드",
+  "input": "결과 행 status",
+  "condition": "모든 행 status가 (성공 · 선택만 · 구조까지 · 판정까지) 중 하나면 0, 아니면 1(SKIP·FAIL 포함)",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음",
+  "output": "0/1",
+  "next": [],
+  "code": [
+   {
+    "file": "cli/ingest.py",
+    "line": 702,
+    "func": "main",
+    "anchor": "return 0 if all(r[\"status\"] in (OK, \"선택만\", SPLIT_ONLY, EXTRACT_ONLY) for r in rows) else 1"
+   }
+  ],
+  "structure_doc": {
+   "ref": "미확인",
+   "match": "미확인",
+   "note": ""
+  },
+  "spec": {
+   "ref": "spec/7_구현규격과검증.md 139행",
+   "match": "어긋남",
+   "note": "사람 멈춤은 실패가 아니다 — 코드는 SKIP/held를 1로"
+  },
+  "screen": {
+   "match": "같음",
+   "where": "",
+   "note": "rc를 GUI가 어떻게 보이는지 미확인 · 화면 경로에서 CLI와 같은 갈래로 닿음(지도 줄 추적 대조)"
+  },
+  "test": "t_ing_t_53_rc",
+  "test_how": "각 멈춤 자리별 rc 표",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "ING-T-54",
+  "flow": "인입-표",
+  "stage": "판정 후보 좁힘(임베딩/겹침)",
+  "input": "--narrow · 설정 narrow · embed_model · mock",
+  "condition": "narrow_choice: 플래그/설정이 auto 아니면 그것 · auto면 mock → 겹침 · embed_model 있으면 임베딩 · 없으면 겹침. 후보 임베딩은 실행 중 메모리 _VEC에 한 번",
+  "site": null,
+  "options": [
+   "--narrow embed|overlap|auto"
+  ],
+  "human_can_set": "--narrow",
+  "output": "후보 상위 n → LLM 판정",
+  "next": [
+   "ING-T-43"
+  ],
+  "code": [
+   {
+    "file": "core/llm/narrow.py",
+    "line": 40,
+    "func": "narrow_choice",
+    "anchor": "if want != \"auto\":"
+   },
+   {
+    "file": "core/matcher.py",
+    "line": 223,
+    "func": "narrow",
+    "anchor": "mode, _why = narrow.narrow_choice()"
+   },
+   {
+    "file": "core/matcher.py",
+    "line": 188,
+    "func": "_vec",
+    "anchor": "if text not in _VEC:"
+   }
+  ],
+  "structure_doc": {
+   "ref": "03_구축.md 154행 판정 근거",
+   "match": "일치",
+   "note": "matcher._VEC 실행 중 메모리 — v2와 일치(단 96978e9 코드와는 어긋남)"
+  },
+  "spec": {
+   "ref": "미확인",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음 · 지정 일부 없음",
+   "where": "",
+   "note": "--narrow 지정 없음"
+  },
+  "test": "t_ing_t_54_narrow",
+  "test_how": "--narrow overlap → 판정 줄 '겹침 n'",
+  "scope": "범위 안",
+  "defect": "원본 96978e9에서 변경(B247) — git -C /home/claude/playjae0/ontology_system diff e37fedc 96978e9 -- core/matcher.py core/llm/embeddings.py core/llm/gateway.py — 원본 HEAD는 후보 벡터를 저장소(vectors)에서 읽고 embed_many·LLM 호출을 동시화(LLM_CONCURRENCY) · 좁힘 조건은 불변 · 저장되는 벡터 파일이 생김",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "ING-T-55",
+  "flow": "인입-표",
+  "stage": "표 경로에서 안 닿는 SITES",
+  "input": "SITES 닫힌 목록",
+  "condition": "표 인입에서 서지 않는 자리: ingest.go.extract · ingest.go.lens_preview · ingest.go.lens_cap · ingest.go.outline_nodes · ingest.structure.sheet/spread · ingest.deck · ingest.reading · ingest.interpret · ingest.human_gate(물음) · ingest.provisional '잠정 · 짝'(decide 기본 ask — gate_table은 answer를 넘김)",
+  "site": null,
+  "options": [],
+  "human_can_set": "없음",
+  "output": "없음",
+  "next": [],
+  "code": [
+   {
+    "file": "cli/ingest_screen.py",
+    "line": 541,
+    "func": "notice",
+    "anchor": "return _step_gate(7, f\"렌즈 예고 — {head}\", prose=True, ask=step, site=\"ingest.go.lens_preview\")"
+   },
+   {
+    "file": "cli/provisional_ask.py",
+    "line": 68,
+    "func": "decide",
+    "anchor": "ask = ask or (lambda q: _screen.answer(q, \"text\", eof=\"\", need=_screen.need(\"ingest.provisional\", \"잠정 · 짝\")))"
+   }
+  ],
+  "structure_doc": {
+   "ref": "미확인",
+   "match": "미확인",
+   "note": ""
+  },
+  "spec": {
+   "ref": "미확인",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "",
+   "note": ""
+  },
+  "test": "t_ing_t_55_unreached_sites",
+  "test_how": "CP01 --step --io json 전 과정의 need site 집합 = 기대 집합",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ }
+]

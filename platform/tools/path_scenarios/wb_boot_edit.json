@@ -1,0 +1,104 @@
+{
+ "what": "정보층 패널 — 카테고리 한 층 더하기 · 두 층 선언(home 빈칸 멈춤) · home 채움 · 빼기 · 미리 보기 / 적용(bootstrap) · mock",
+ "flow": "wb_boot",
+ "stages": [
+  {
+   "name": "시작(미리 보기)",
+   "screen": {
+    "start": true
+   },
+   "cli": [
+    "bootstrap",
+    "--dry-run"
+   ]
+  },
+  {
+   "name": "quality에 Material 더하기 → 미리 보기",
+   "layers": [
+    {
+     "op": "add",
+     "layer": "quality",
+     "name": "Material",
+     "text": "자재 — 공정에 들어가는 재료의 이름"
+    }
+   ],
+   "screen": {
+    "more": "boot_dry"
+   },
+   "cli": [
+    "bootstrap",
+    "--dry-run"
+   ]
+  },
+  {
+   "name": "process에도 Material → 적용(home 빈칸 멈춤)",
+   "layers": [
+    {
+     "op": "add",
+     "layer": "process",
+     "name": "Material",
+     "text": "자재 — 설비에 걸리는 재료"
+    }
+   ],
+   "screen": {
+    "more": "boot"
+   },
+   "cli": [
+    "bootstrap"
+   ],
+   "may_fail": true
+  },
+  {
+   "name": "home을 quality로 채움 → 적용",
+   "layers": [
+    {
+     "op": "home",
+     "name": "Material",
+     "layer": "quality"
+    }
+   ],
+   "screen": {
+    "more": "boot"
+   },
+   "cli": [
+    "bootstrap"
+   ],
+   "may_fail": true
+  },
+  {
+   "name": "process에서 Material 빼기 → 적용",
+   "layers": [
+    {
+     "op": "remove",
+     "layer": "process",
+     "name": "Material"
+    }
+   ],
+   "screen": {
+    "more": "boot"
+   },
+   "cli": [
+    "bootstrap"
+   ],
+   "may_fail": true
+  },
+  {
+   "name": "quality에서 Failure 빼기 → 미리 보기",
+   "layers": [
+    {
+     "op": "remove",
+     "layer": "quality",
+     "name": "Failure"
+    }
+   ],
+   "screen": {
+    "more": "boot_dry"
+   },
+   "cli": [
+    "bootstrap",
+    "--dry-run"
+   ],
+   "may_fail": true
+  }
+ ]
+}

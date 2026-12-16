@@ -1,0 +1,46 @@
+{
+ "what": "좌표 층 골격 파일(process/skeleton.json)을 치움 → SeedError · 다른 층은 계속 · 옛 초안 파일 한 줄 (BOOT-SEED-02 · BOOT-CAT-01)",
+ "steps": [
+  {
+   "run": [
+    "bootstrap"
+   ],
+   "say": []
+  },
+  {
+   "write": "layers/common.draft.json",
+   "text": "{}"
+  },
+  {
+   "unlink": "layers/process/skeleton.json"
+  },
+  {
+   "run": [
+    "bootstrap"
+   ],
+   "say": []
+  },
+  {
+   "run": [
+    "ingest-file",
+    "tests/fixtures/raw/CP01.xlsx",
+    "--allow-mock",
+    "--step"
+   ],
+   "say": [
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c",
+    "c"
+   ]
+  }
+ ]
+}

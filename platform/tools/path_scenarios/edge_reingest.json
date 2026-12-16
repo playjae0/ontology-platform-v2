@@ -1,0 +1,64 @@
+{
+ "what": "같은 엑셀 표를 두 번 인입 — 두 번째는 원본의 다시 인입 갈래(같은 doc_id · 같은 내용)를 그대로 따르는가",
+ "flow": "wb_reg",
+ "stages": [
+  {
+   "name": "생성",
+   "screen": {
+    "start": true
+   },
+   "cli": [
+    "register",
+    "generate",
+    "ipqc",
+    "process",
+    "tests/fixtures/raw/IPQC01.xlsx",
+    "--allow-mock"
+   ]
+  },
+  {
+   "name": "확정",
+   "screen": {
+    "more": "confirm"
+   },
+   "cli": [
+    "register",
+    "confirm",
+    "ipqc",
+    "--allow-mock"
+   ]
+  },
+  {
+   "name": "인입 1",
+   "screen": {
+    "more": "ingest"
+   },
+   "cli": [
+    "ingest-file",
+    "tests/fixtures/raw/IPQC01.xlsx",
+    "--doc-type",
+    "ipqc",
+    "--allow-mock",
+    "--step"
+   ],
+   "answers": [],
+   "may_fail": true
+  },
+  {
+   "name": "인입 2(같은 문서)",
+   "screen": {
+    "more": "ingest"
+   },
+   "cli": [
+    "ingest-file",
+    "tests/fixtures/raw/IPQC01.xlsx",
+    "--doc-type",
+    "ipqc",
+    "--allow-mock",
+    "--step"
+   ],
+   "answers": [],
+   "may_fail": true
+  }
+ ]
+}

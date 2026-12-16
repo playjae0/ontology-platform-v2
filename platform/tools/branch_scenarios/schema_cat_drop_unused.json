@@ -1,0 +1,40 @@
+{
+ "what": "Equipment를 넣었다가 선언에서 빼기 → 노드 0이면 자동 제거(drop)",
+ "steps": [
+  {
+   "run": [
+    "bootstrap"
+   ],
+   "say": []
+  },
+  {
+   "edit": "layers/process/config.json",
+   "path": [
+    "categories"
+   ],
+   "put": [
+    "Equipment",
+    "공정에 쓰이는 설비 개체(호기). 기종(Unit)과 다르다."
+   ]
+  },
+  {
+   "run": [
+    "bootstrap"
+   ],
+   "say": []
+  },
+  {
+   "edit": "layers/process/config.json",
+   "path": [
+    "categories"
+   ],
+   "remove": "Equipment"
+  },
+  {
+   "run": [
+    "bootstrap"
+   ],
+   "say": []
+  }
+ ]
+}

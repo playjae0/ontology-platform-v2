@@ -5,6 +5,7 @@
 - 합격 기준: Drive `03_시안_작업대_1판.html`의 조작이 CP01 mock으로 동작하는가
 - 시스템 사본 규칙: 루트 `SYSTEM_BASE.md`
 - 진행 현황: [`STATUS.md`](STATUS.md) · 판정 기준: [`docs/00_판정기준.md`](docs/00_판정기준.md)
+- 설치 조건 · 인터넷 없는 설치 · 사전 점검 · API 설정 · 녹화: [`docs/20_반입_실행_안내.md`](docs/20_반입_실행_안내.md)
 
 ## 작업대 실행 — 판단 자리를 화면에서 끝까지
 
@@ -19,7 +20,8 @@ git clone https://github.com/playjae0/ontology-platform-v2.git
 cd ontology-platform-v2              # main 그대로. 이미 받아 두었으면: git checkout main; git pull
 py -3.11 -m venv .venv            # py가 없으면: python -m venv .venv
 .venv\Scripts\Activate.ps1        # 막히면: Set-ExecutionPolicy -Scope Process Bypass
-python -m pip install openpyxl
+python -m pip install -r platform/requirements-lock.txt   # 최소 설치는 openpyxl 하나
+python platform/tools/precheck.py --quick                  # 사전 점검(결과: platform/precheck_*.txt)
 python platform/backend/system_server.py --open
 ```
 
@@ -150,6 +152,17 @@ API(화면이 쓰는 것): `GET /api/flows` · `POST /api/flow {"flow"}` · `GET
 `python platform/tools/path_compare.py` — **화면 경로와 CLI 경로가 단계마다 같은지**(같은 시나리오를 작업대 서버 API로 한 번, `run.py --io json`으로
 한 번 돌려 단계마다 열 판정 · 등록 대장 · 스키마 · 인입 기록 · 판정표 · 층 그래프 정규형을 대조). 시나리오는 `platform/tools/path_scenarios/`
 (IPQC01 생성 → 지시 → 확정 → 인입 · CP01 인입 · 덱 · 쪽 해석). CI: `.github/workflows/platform_checks.yml`.
+
+### 내 파일로 돌리기 · 실호출 스위치
+
+- 문서함의 「내 파일」 흐름: 엑셀 · PPT · Word · PDF를 올리고 → 형식 이름(내장 형식 또는 「새 이름…」) · 층을 고르고 → 시작 방법(등록부터 / 바로 인입)을 정한다.
+  등록이면 generate → 지시(`review --instruct`) → 확정 → `ingest-file`을 화면에서 끝까지 판단한다. 검사: `node platform/tools/ui_any_check.cjs`.
+- **mock 한계(원본 D-10)**: mock은 fixture에 있는 형식만 초안을 낸다. 새 형식은 generate에서 「부재」로 멈추고, 산문 엑셀 · PPT만 `--use-basic` 기본 어댑터로 간다.
+- 실호출 스위치: `python platform/backend/system_server.py --live <llm.json>` — 기본 꺼짐. 켜 두면 화면 위 「LLM」 줄에서 mock ↔ 실호출을 바꾼다
+  (원본 CLI의 실호출 경로 그대로 · `USE_MOCK=0` · `ONTO_CONFIG=<llm.json>`). 화면 위에 지금이 mock · 탐침 · 실호출 중 무엇인지 늘 보인다.
+  이 환경에서는 가짜 주소로만 확인했다(`python platform/tools/live_switch_check.py`). 사내 PC 순서는 `docs/20` §6.5.
+- 원본 변경 관리: `docs/SYNC.md` · `python platform/tools/sync_ledger.py [--compare] [--check]` · 허브 전달 목록 `docs/sync/hub_list.md`.
+- 원본 흐름 지도: `docs/flow_map/`(296줄 · 닿음 265) · `python platform/tools/flow_map.py check`.
 
 ### 실호출 탐침 — 화면을 원본 실호출 경로로 띄우기(전송 0)
 

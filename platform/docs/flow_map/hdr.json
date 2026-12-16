@@ -1,0 +1,674 @@
+[
+ {
+  "id": "REG-HDR-01",
+  "flow": "등록",
+  "stage": "헤더 범위 1차 결정 — 생성 LLM",
+  "input": "표본 앞 N행·열 프로파일·힌트·문답 결정",
+  "condition": "표 계열 표본으로 generate(초회·재생성 모두)",
+  "site": null,
+  "options": [],
+  "human_can_set": "--hint / --interview 결정 / review --instruct 글로 간접 지정",
+  "output": "어댑터 expects.header_row(정수 또는 [시작,끝]) · data_start_row",
+  "next": [
+   "REG-HDR-02"
+  ],
+  "code": [
+   {
+    "file": "cli/register/draft.py",
+    "line": 23,
+    "func": "draft",
+    "anchor": "def draft(doc_type, revision=0, *, instruction=None, history=None):"
+   }
+  ],
+  "structure_doc": {
+   "ref": "01 ① 표 step 6",
+   "match": "일치",
+   "note": ""
+  },
+  "spec": {
+   "ref": "문서 6 §6.4",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음 · 지정 일부 없음",
+   "where": "platform/backend/flows.py(고정 명령)",
+   "note": "화면은 --hint·--interview 없이 generate를 고정 인자로 부름 — 화면 조작(지정 수단) 없음. 화면이 하는 범위의 동작은 원본과 같다(path_compare)"
+  },
+  "test": "t_reg_hdr_01_llm_decides",
+  "test_how": "mock: fixture 어댑터의 header_row가 그대로 쓰이는지 · 실호출: 탐침 요청에 표본 앞 N행이 실리는지",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "REG-HDR-02",
+  "flow": "등록",
+  "stage": "사람 지시(told) 모으기",
+  "input": "state.instructions[].told · 실호출 told.json · mock은 사람 글에서 mock_told",
+  "condition": "관문 입구마다(generate·review·status·confirm) 항상",
+  "site": null,
+  "options": [],
+  "human_can_set": "review --instruct 「헤더는 3~5행 · 데이터는 8행부터」 / 헤더 범위 물음 답",
+  "output": "told 목록(같은 (키,값)은 앞의 것 하나 — 생성 답이 먼저, 사람 선택이 뒤 · ok=인용 조각이 사람 글 안에 있나)",
+  "next": [
+   "REG-HDR-03",
+   "REG-HDR-04"
+  ],
+  "code": [
+   {
+    "file": "cli/register/variant.py",
+    "line": 265,
+    "func": "told_of",
+    "anchor": "def told_of(name, st, adapter=None):"
+   },
+   {
+    "file": "cli/register/variant.py",
+    "line": 276,
+    "func": "told_of",
+    "anchor": "return [{**t, \"ok\": bool(t.get(\"quote\"))"
+   }
+  ],
+  "structure_doc": {
+   "ref": "01_등록_흐름.md 「사람이 정하는 셋」",
+   "match": "일치",
+   "note": "같은 (키,값)이면 앞의 근거 하나 — 코드도 앞(생성 답 told)이 남음"
+  },
+  "spec": {
+   "ref": "문서 6 §6.5",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "index.html:790 (읽은 told 되보임)",
+   "note": ""
+  },
+  "test": "t_reg_hdr_02_told_merge",
+  "test_how": "같은 header_row를 LLM told·사람 선택 told 둘로 주고 남는 인용과 ok 판정 확인",
+  "scope": "범위 안",
+  "defect": "생성 답 told가 사람 선택 told보다 앞이라, 같은 값이면 생성 답의 인용이 남음. 그 인용이 사람 글에 없으면 ok=False → 적용 0 (헤더 물음 반복의 한 원인 · variant.py:276)",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "REG-HDR-03",
+  "flow": "등록",
+  "stage": "헤더 범위 지시의 사실 대조",
+  "input": "told header_row 값 · 표본",
+  "condition": "told 키가 header_row",
+  "site": null,
+  "options": [
+   "적용",
+   "적용 0(근거 없음)",
+   "적용 0(사실 ✗: 그 범위로 헤더 이름이 서지 않는다)"
+  ],
+  "human_can_set": "지시 글의 헤더 범위",
+  "output": "어댑터 끝에 ADAPTER['expects']['header_row'] 덧씀 · 되보임 줄",
+  "next": [
+   "REG-HDR-05",
+   "REG-HDR-06"
+  ],
+  "code": [
+   {
+    "file": "cli/register/variant.py",
+    "line": 281,
+    "func": "_fact",
+    "anchor": "if k == \"header_row\":"
+   },
+   {
+    "file": "cli/register/variant.py",
+    "line": 291,
+    "func": "enforce",
+    "anchor": "def enforce(name, st, samples=()):"
+   }
+  ],
+  "structure_doc": {
+   "ref": "01_등록_흐름.md 「사람이 정하는 셋」 헤더 범위",
+   "match": "일치",
+   "note": ""
+  },
+  "spec": {
+   "ref": "문서 6 §6.5",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "platform/web/index.html pickRow · instructText",
+   "note": "격자에서 헤더 첫 행 → 끝 행 → 데이터 첫 행을 차례로 눌러 「헤더는 3~5행 / 데이터는 8행부터」를 짓는다(이번 회차) — ui_header_check로 대장 반영까지 확인"
+  },
+  "test": "t_reg_hdr_03_range_instruct",
+  "test_how": "IPQC01_3to5 표본에 「헤더는 3~5행 · 데이터는 8행부터」 → header_row [3,5] · data_start_row 8 적용, 두 길 같음 + 화면 격자로 같은 지시를 만들 수 있는가",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "REG-HDR-04",
+  "flow": "등록",
+  "stage": "데이터 첫 행 지시의 사실 대조",
+  "input": "told data_start_row 값 · 행 사실",
+  "condition": "told 키가 data_start_row",
+  "site": null,
+  "options": [
+   "적용",
+   "적용 0(빈 행이거나 헤더 범위 안)"
+  ],
+  "human_can_set": "「데이터는 N행부터」",
+  "output": "expects.data_start_row 덧씀",
+  "next": [
+   "REG-HDR-06"
+  ],
+  "code": [
+   {
+    "file": "cli/register/variant.py",
+    "line": 284,
+    "func": "_fact",
+    "anchor": "if k == \"data_start_row\":"
+   }
+  ],
+  "structure_doc": {
+   "ref": "01_등록_흐름.md 「사람이 정하는 셋」 헤더 범위",
+   "match": "일치",
+   "note": ""
+  },
+  "spec": {
+   "ref": "문서 6 §6.4",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "index.html:441 pickRow(헤더 아래 행 클릭)",
+   "note": ""
+  },
+  "test": "t_reg_hdr_04_data_start",
+  "test_how": "데이터 8행 지정(6·7행이 단위·빈 행) → 8 적용 · 빈 행 지정 → 적용 0",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "REG-HDR-05",
+  "flow": "등록",
+  "stage": "헤더만 말했을 때 데이터 첫 행",
+  "input": "통과한 header_row, data_start_row 지시 없음",
+  "condition": "told에 header_row만 있고 data_start_row 없음",
+  "site": null,
+  "options": [],
+  "human_can_set": "—",
+  "output": "data_start_row = max(기존 값, 범위 끝+1)",
+  "next": [
+   "REG-HDR-06"
+  ],
+  "code": [
+   {
+    "file": "cli/register/variant.py",
+    "line": 325,
+    "func": "enforce",
+    "anchor": "if sp and \"data_start_row\" not in want:"
+   },
+   {
+    "file": "parser/preflight.py",
+    "line": 48,
+    "func": "fill_data_start",
+    "anchor": "if sp and is_range(exp[\"header_row\"]) and \"data_start_row\" not in exp:"
+   }
+  ],
+  "structure_doc": {
+   "ref": "01_등록_흐름.md 「사람이 정하는 셋」 헤더 범위",
+   "match": "일치",
+   "note": "「헤더만 정하면 데이터 첫 행은 범위 끝 + 1」 — 코드는 기존 값이 더 크면 기존 값 유지(문서에 없음)"
+  },
+  "spec": {
+   "ref": "문서 6 §6.4",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "",
+   "note": ""
+  },
+  "test": "t_reg_hdr_05_fill_data",
+  "test_how": "헤더 3~5만 지시, 기존 data_start 8 → 8 유지 / 기존 없음 → 6",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "REG-HDR-06",
+  "flow": "등록",
+  "stage": "헤더 이름 읽기 — 병합 펼침",
+  "input": "시트 셀·병합 범위·header_row",
+  "condition": "header_row가 범위 꼴([a,b])",
+  "site": null,
+  "options": [],
+  "human_can_set": "—",
+  "output": "열마다 범위 안 병합을 펼쳐 위→아래 이름을 ' › '로 이음 · 빈 칸 건너뜀 · 바로 위와 같으면 하나",
+  "next": [
+   "REG-HDR-07"
+  ],
+  "code": [
+   {
+    "file": "parser/preflight.py",
+    "line": 53,
+    "func": "merged_names",
+    "anchor": "def merged_names(sh, hr):"
+   },
+   {
+    "file": "parser/preflight.py",
+    "line": 136,
+    "func": "header_labels",
+    "anchor": "def header_labels(raw, header_row, expects=None):"
+   }
+  ],
+  "structure_doc": {
+   "ref": "01_등록_흐름.md 「사람이 정하는 셋」 헤더 범위",
+   "match": "없음",
+   "note": "구조도는 병합 헤더 이름 잇기를 말하지 않음"
+  },
+  "spec": {
+   "ref": "문서 6 §6.4",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "index.html:379 격자 헤더 표시",
+   "note": "격자가 병합 헤더를 같은 이름으로 보이는지 미확인 · 화면 경로에서 CLI와 같은 갈래로 닿음(지도 줄 추적 대조)"
+  },
+  "test": "t_reg_hdr_06_merged_names",
+  "test_how": "5~6행 병합 헤더 표본 → 대장 이름 '공정 › 번호' 꼴, 두 길 같음",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "REG-HDR-07",
+  "flow": "등록",
+  "stage": "빈 헤더 열(데이터는 있음)",
+  "input": "header_labels·대장",
+  "condition": "헤더 범위 안 모든 행이 빈 열에 데이터가 있음",
+  "site": null,
+  "options": [],
+  "human_can_set": "지시로 그 열을 필드에 붙이면 G26 「열 N행이 비었다」",
+  "output": "그 열은 header_labels·대장에서 빠짐 → 남는 열(orphans) 물음에도 안 잡힘",
+  "next": [
+   "REG-ORPH"
+  ],
+  "code": [
+   {
+    "file": "parser/preflight.py",
+    "line": 152,
+    "func": "header_labels",
+    "anchor": "if v:"
+   },
+   {
+    "file": "cli/register/variant.py",
+    "line": 227,
+    "func": "orphans",
+    "anchor": "def orphans(name, st, mod=None):"
+   }
+  ],
+  "structure_doc": {
+   "ref": "01 「안 읽는 열은 열문자로 확정한다」",
+   "match": "어긋남",
+   "note": "문서: 대장에 없는 열이 남으면 물음. 코드: 헤더가 빈 열은 처음부터 대장에 없어 물음도 경고도 없음(실행 확인 대상)"
+  },
+  "spec": {
+   "ref": "문서 6",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "",
+   "note": "화면도 경고 없음 — 같으나 둘 다 빠짐을 보이지 않음"
+  },
+  "test": "t_reg_hdr_07_blank_header_col",
+  "test_how": "헤더 빈 열에 값이 있는 표본 → 대장·orphans·인입 결과에서 그 열 값이 사라지는지 기록(경고 유무)",
+  "scope": "범위 밖",
+  "defect": "데이터가 있는 빈 헤더 열이 경고 없이 빠짐(확인되면 원본 안건)",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "REG-HDR-08",
+  "flow": "등록",
+  "stage": "시스템 값 찍기 보류",
+  "input": "resolve_columns 결과 · header_row_suspect",
+  "condition": "표본 못 읽음 또는 columns 해석 실패 또는 header_row가 매핑 열에서 빈 칸",
+  "site": null,
+  "options": [],
+  "human_can_set": "—",
+  "output": "header_labels·columns를 채우지 않고 판 번호만 · G26이 말함",
+  "next": [
+   "REG-HDR-09"
+  ],
+  "code": [
+   {
+    "file": "cli/register/gate.py",
+    "line": 542,
+    "func": "stamp_system_fields",
+    "anchor": "if raw is None or bad or preflight.header_row_suspect(raw, exp) is not None:"
+   }
+  ],
+  "structure_doc": {
+   "ref": "01 관문 표 a′",
+   "match": "일치",
+   "note": ""
+  },
+  "spec": {
+   "ref": "문서 6 §6.5",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "",
+   "note": "화면은 같은 CLI 출력"
+  },
+  "test": "t_reg_hdr_08_stamp_hold",
+  "test_how": "header_row를 빈 행으로 둔 어댑터 → header_labels 그대로 · G26 FAIL",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "REG-HDR-09",
+  "flow": "등록",
+  "stage": "기계 관문 G26 — 원인 셋",
+  "input": "resolve_columns bad · header_row_suspect",
+  "condition": "columns 값이 헤더에 없음(not_found) / 여럿(ambiguous) / 그 열 헤더 칸이 빔(empty) / 해석은 됐으나 매핑 열 헤더가 빔",
+  "site": null,
+  "options": [],
+  "human_can_set": "—",
+  "output": "[FAIL] G26 줄 + 「코드가 본 후보」 글 + 관련 열 ↳ JSON",
+  "next": [
+   "REG-HDR-10",
+   "REG-HDR-11",
+   "REG-MG"
+  ],
+  "code": [
+   {
+    "file": "kit/run_adapter.py",
+    "line": 248,
+    "func": "",
+    "anchor": "show(G26, False, det"
+   },
+   {
+    "file": "kit/run_adapter.py",
+    "line": 251,
+    "func": "",
+    "anchor": "show(G26, not suspect"
+   }
+  ],
+  "structure_doc": {
+   "ref": "01 mermaid G26 갈래",
+   "match": "일치",
+   "note": ""
+  },
+  "spec": {
+   "ref": "문서 6",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "index.html:713 (G26 줄을 헤더 물음에 보임)",
+   "note": ""
+  },
+  "test": "t_reg_hdr_09_g26_causes",
+  "test_how": "세 원인 표본 각각 → G26 상세 문면 종류 확인",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "REG-HDR-10",
+  "flow": "등록",
+  "stage": "헤더 후보 — 하나로 정해짐",
+  "input": "row_facts·header_row_suspect",
+  "condition": "데이터 첫 행 위 비지 않은 행 e, 시작 a(위로 빈 행·제목 의심 전까지). e와 데이터 사이에 빈 행이 있거나 끝 후보가 하나",
+  "site": null,
+  "options": [],
+  "human_can_set": "—",
+  "output": "글 「코드가 본 후보: header_row [a,e] · data_start_row d」 (G26 상세에 붙음 · 자동 재생성 지시로 감)",
+  "next": [
+   "REG-MG"
+  ],
+  "code": [
+   {
+    "file": "parser/preflight.py",
+    "line": 89,
+    "func": "header_candidate",
+    "anchor": "def header_candidate(raw, exp):"
+   },
+   {
+    "file": "parser/preflight.py",
+    "line": 115,
+    "func": "header_candidate",
+    "anchor": "return ({\"header_row\": [a, e], \"data_start_row\": d},"
+   }
+  ],
+  "structure_doc": {
+   "ref": "01_등록_흐름.md 「사람이 정하는 셋」 헤더 범위",
+   "match": "일치",
+   "note": "「후보가 하나면 그것을 쓰고」 — 코드는 쓰지 않고 G26 글에 실어 재생성 지시로 보냄(사람 told로 직접 적용 아님)"
+  },
+  "spec": {
+   "ref": "문서 6",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "",
+   "note": ""
+  },
+  "test": "t_reg_hdr_10_single_candidate",
+  "test_how": "헤더와 데이터 사이 빈 행 표본 → 후보 하나 · 물음 없음 · 자동 재생성",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "REG-HDR-11",
+  "flow": "등록",
+  "stage": "헤더 후보 — 고를 목록",
+  "input": "row_facts·병합",
+  "condition": "e == 데이터-1(사이 빈 행 없음)이고 시작~데이터 위 행 중 매핑 열 전부 이름이 서고 병합을 가르지 않는 행이 둘 이상",
+  "site": "register.header_range",
+  "options": [
+   "헤더 끝 행 후보(ends)",
+   "데이터 첫 행 후보(data: 선언값·첫 비지 않은 행)"
+  ],
+  "human_can_set": "끝 행·데이터 첫 행만. 시작 행은 코드가 정함(위로 빈 행·제목 의심 전까지) — 고를 수 없음",
+  "output": "고를 목록 {ends, data, start, rows(행 미리보기 30자)}",
+  "next": [
+   "REG-HDR-12"
+  ],
+  "code": [
+   {
+    "file": "parser/preflight.py",
+    "line": 104,
+    "func": "header_candidate",
+    "anchor": "if len(ends) > 1:"
+   }
+  ],
+  "structure_doc": {
+   "ref": "01_등록_흐름.md 「사람이 정하는 셋」 헤더 범위",
+   "match": "일치",
+   "note": ""
+  },
+  "spec": {
+   "ref": "문서 6",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "index.html:702 'register.header_range'",
+   "note": "후보 버튼은 같음. 시작 행을 못 고르는 것도 같음(원본 한계)"
+  },
+  "test": "t_reg_hdr_11_candidate_list",
+  "test_how": "IPQC01_2head(헤더 2행·사이 빈 행 없음) → 끝 후보 2개 이상 · 물음 섬",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "REG-HDR-12",
+  "flow": "등록",
+  "stage": "헤더 범위 물음 — 관문 G26 뒤",
+  "input": "고를 목록",
+  "condition": "관문 FAIL 코드에 G26이 있고 header_candidate가 고를 목록(ends 있음)",
+  "site": "register.header_range",
+  "options": [
+   "끝 행 후보 중",
+   "데이터 첫 행 후보 중"
+  ],
+  "human_can_set": "대화형: 두 번 고름 / 비대화형·후보 밖 답: --instruct 줄만 출력하고 물음 없이 다음 처분",
+  "output": "state.instructions에 by 「사람(헤더 범위 선택)」 told 2개 → 관문 처음부터(continue)",
+  "next": [
+   "REG-HDR-02",
+   "REG-HDR-13"
+  ],
+  "code": [
+   {
+    "file": "cli/register/gate.py",
+    "line": 725,
+    "func": "machine_gate",
+    "anchor": "if \"G26\" in _codes and variant_mod.ask_header"
+   },
+   {
+    "file": "cli/register/variant.py",
+    "line": 378,
+    "func": "ask_header",
+    "anchor": "if \"ends\" not in c:"
+   },
+   {
+    "file": "cli/register/variant.py",
+    "line": 388,
+    "func": "ask_header",
+    "anchor": "if not (e and d and e.isdigit()"
+   }
+  ],
+  "structure_doc": {
+   "ref": "01_등록_흐름.md 「사람이 정하는 셋」 헤더 범위",
+   "match": "일치",
+   "note": ""
+  },
+  "spec": {
+   "ref": "문서 6",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "index.html:702",
+   "note": "두 단계 물음 같음(path_compare probe_reg_header 같음)"
+  },
+  "test": "t_reg_hdr_12_ask_flow",
+  "test_how": "probe_reg_header(답 4·5) → 물음 2 · 적용 · 같은 결과",
+  "scope": "범위 안",
+  "defect": "",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "REG-HDR-13",
+  "flow": "등록",
+  "stage": "헤더 물음 뒤 반복 감지",
+  "input": "재진입한 관문 FAIL 코드",
+  "condition": "ask_header가 True면 continue — 같은 FAIL 반복 감지(tries·prev_codes)와 「더 돌릴까」를 건너뜀",
+  "site": null,
+  "options": [],
+  "human_can_set": "—",
+  "output": "같은 G26이면 같은 물음이 다시 섬(끝없음 가능)",
+  "next": [
+   "REG-HDR-12"
+  ],
+  "code": [
+   {
+    "file": "cli/register/gate.py",
+    "line": 725,
+    "func": "machine_gate",
+    "anchor": "if \"G26\" in _codes and variant_mod.ask_header"
+   },
+   {
+    "file": "cli/register/gate.py",
+    "line": 733,
+    "func": "machine_gate",
+    "anchor": "if tries >= 1 and _codes == prev_codes:"
+   }
+  ],
+  "structure_doc": {
+   "ref": "01 mermaid HQ → ST",
+   "match": "어긋남",
+   "note": "문서는 「same FAIL repeats → stop」을 말하나 헤더 물음 갈래는 그 검사를 건너뜀"
+  },
+  "spec": {
+   "ref": "문서 6",
+   "match": "미확인",
+   "note": ""
+  },
+  "screen": {
+   "match": "같음",
+   "where": "platform/backend/system_server.py",
+   "note": "반복 감지는 원본 CLI 안(gate)에 있어 화면 경로도 같은 문면으로 끝난다 — messy_h35_group 화면=CLI 확인"
+  },
+  "test": "t_reg_hdr_13_repeat_guard",
+  "test_how": "인용 접두어를 넣는 가짜 답으로 같은 물음 3회 → CLI·화면 모두 멈추는가",
+  "scope": "범위 밖",
+  "defect": "헤더 물음 뒤 continue가 반복 멈춤을 건너뜀(gate.py:725) — 원본 안건. v2는 화면에서 같은 물음 3번째 안내로 막을 수 있음(범위 안 보완)",
+  "reached": "화면=CLI 대조"
+ },
+ {
+  "id": "REG-HDR-14",
+  "flow": "등록",
+  "stage": "mock 지시 해석(헤더)",
+  "input": "사람 지시 글",
+  "condition": "USE_MOCK=1",
+  "site": null,
+  "options": [],
+  "human_can_set": "「헤더는 3~5행」「데이터는 8행부터」 · 조각 구분자 · ; 줄바꿈 → (교정:)",
+  "output": "told header_row [3,5] / data_start_row 8",
+  "next": [
+   "REG-HDR-02"
+  ],
+  "code": [
+   {
+    "file": "cli/register/variant.py",
+    "line": 244,
+    "func": "mock_told",
+    "anchor": "def mock_told(text,"
+   },
+   {
+    "file": "cli/register/variant.py",
+    "line": 249,
+    "func": "mock_told",
+    "anchor": "n, d = re.findall"
+   }
+  ],
+  "structure_doc": {
+   "ref": "01_등록_흐름.md 「사람이 정하는 셋」 헤더 범위",
+   "match": "일치",
+   "note": "mock 전용 장치(창작 규칙)"
+  },
+  "spec": {
+   "ref": "—",
+   "match": "없음",
+   "note": "mock 장치"
+  },
+  "screen": {
+   "match": "같음",
+   "where": "index.html:479 pieces()",
+   "note": "화면이 같은 구분자로 문장을 나눠 ✔/✗ 표시"
+  },
+  "test": "t_reg_hdr_14_mock_told",
+  "test_how": "「헤더는 3~5행, 데이터는 8행부터」(쉼표)는 한 조각 → data_start만 읽힘(mock 한계) · 「·」면 둘 다",
+  "scope": "범위 안",
+  "defect": "mock 한정: 쉼표로 이으면 헤더 조각을 잃음",
+  "reached": "화면=CLI 대조"
+ }
+]
