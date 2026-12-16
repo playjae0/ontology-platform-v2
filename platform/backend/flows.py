@@ -196,6 +196,7 @@ FLOWS += [
      "steps": _ask(_gen("ipqc", "process", "{GEN}/IPQC01_2head.xlsx")),
      "hint": "가짜 생성 답이 헤더를 2행(양식번호 줄)으로 잡아 관문 G26이 서고, 3 · 4행 중 어디까지 헤더인지 코드가 가르지 못해 사람에게 묻는다. "
              "4행 · 5행을 고르면 관문이 통과한다.",
+     "stage": "reg", "reg_type": "ipqc", "layer": "process", "then": ["instruct", "confirm", "ingest", "status"],
      "sites": ["register.header_range"]},
     {"id": "reg_rehearsal", "func": "등록", "label": "DOC01 검수 — 추출 리허설 켤까", "doc": RAW + "DOC01.docx",
      "steps": _auto(_gen("bdoc", "process", RAW + "DOC01.docx")) + _ask(_review("bdoc")), "sites": ["register.rehearsal"]},
@@ -287,6 +288,10 @@ def public():
 WB_DOCS = [
     {"flow": "wb_reg", "kind": "table", "name": "IPQC01 공정검사성적서", "file": "IPQC01.xlsx", "task": "새 형식 등록 → 확정 → 인입 → 결과", "real": True},
     {"flow": "wb_ing", "kind": "table", "name": "CP01 관리계획서", "file": "CP01.xlsx", "task": "인입 → 결과 (형식 cp는 등록되어 있음)", "real": True},
+    {"flow": "reg_h35", "kind": "table", "name": "IPQC01_h35d8 공정검사성적서(헤더 여러 행)", "file": "IPQC01_h35d8.xlsx",
+     "task": "헤더 범위 · 데이터 첫 행을 격자 행 번호로 고치기 → 다시 읽기", "real": False},
+    {"flow": "reg_header", "kind": "table", "name": "IPQC01_2head 공정검사성적서(헤더 끝 물음)", "file": "IPQC01_2head.xlsx",
+     "task": "시스템이 묻는 헤더 끝 · 데이터 첫 행을 격자에서 고르기", "real": False},
     {"flow": "wb_coord", "kind": "table", "name": "노칭_CP01 관리계획서", "file": "노칭_CP01.xlsx", "task": "문서 좌표 → 인입 → 결과", "real": True},
     {"flow": "rfq", "kind": "prose", "name": "RFQ01 설비 견적 요청서", "file": "RFQ01.xlsx", "task": "등록 → 구조 → 추출 → 결과", "real": True},
     {"flow": "ing_spread", "kind": "prose", "name": "MIX01_twin 설비 사양서", "file": "MIX01_twin.xlsx",

@@ -11,7 +11,7 @@ const WB={
  slideMarks:[],    // 슬라이드 위 표시 — (slide) => {shapes:{id:{cls,badge,title}}, side:html, cur:bool}
  idle:{},          // 물음 없을 때(돌기 전 · 끝난 뒤) 판단 칸 — 종류 → () => html|null
  auxOf:{},         // 아래 칸 — 종류 → () => html|null
- onRow:null,onCol:null,onCell:null,onShape:null,   // 원문 위 클릭 — 종류 모듈이 정한다
+ // 원문 위 클릭은 grid.js의 WB.click[종류] — 종류 모듈이 정한다
  views:{},         // 종류별로 읽는 시스템 산출물 — 종류 → ['cells','parsed',...]
 };
 WB.key=n=>`${n.step}:${n.id}`;
