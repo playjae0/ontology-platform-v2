@@ -680,6 +680,8 @@ class World:
             return views.ledger_view(self.home(), self.flow.get("reg_type")) if self.flow.get("reg_type") else {"none": True}
         if what == "schema":
             return views.schema_view(self.home(), self.work, self.flow.get("reg_type")) if self.flow.get("reg_type") else {"none": True}
+        if what == "ppt":   # PPT 격자는 시트가 아니라 슬라이드다
+            return views.ppt_view(self.home(), self.doc_id()) if self.doc_id() else {"none": True}
         if not self.doc_id() or not self.grid().get("sheets"):
             return {"none": True}
         if what == "parsed":
@@ -733,7 +735,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, self.world.state(since, wait=min(float(qs.get("wait", "0") or 0), 25.0)))
         if path == "/api/grid":
             return self._send(200, self.world.grid())
-        if path in ("/api/ledger", "/api/schema", "/api/parsed", "/api/cells", "/api/prose"):
+        if path in ("/api/ledger", "/api/schema", "/api/parsed", "/api/cells", "/api/prose", "/api/ppt"):
             return self._send(200, self.world.views(path.rsplit("/", 1)[1]))
         if path == "/api/llm":
             return self._send(200, self.world.llm())

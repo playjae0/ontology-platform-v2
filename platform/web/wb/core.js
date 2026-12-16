@@ -228,5 +228,5 @@ WB.boot=async()=>{const [d,f]=await Promise.all([WB.api('/api/docs'),WB.api('/ap
  $('detailb').onclick=()=>{WB.UI.detail=!WB.UI.detail;WB.render()};
  $('hold').onclick=()=>WB.api('/api/gates',{hold:!WB.ST?.gate?.hold});
  document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('menu').hidden=true}});
- document.addEventListener('click',e=>{const m=$('menu');if(!m.hidden&&!m.contains(e.target)&&!e.target.closest('[data-col],[data-row]'))m.hidden=true});
+ document.addEventListener('click',e=>{const m=$('menu');if(!m.hidden&&!m.contains(e.target)&&!e.target.closest('[data-col],[data-row],[data-shape]'))m.hidden=true});
  WB.poll()};

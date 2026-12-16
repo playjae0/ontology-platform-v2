@@ -387,3 +387,51 @@ def prose_view(home, doc_id, grid):
             "nodes": nodes, "edges": edges, "written": bool(nodes) and any(n.get("status") != "seed" or n["chunks"] for n in nodes.values()),
             "result": led.get("result") or {}}
 
+
+_SLIDE = re.compile(r"^(?:슬라이드 (\d+)|S(\d+)-[A-Z]+\d+)$")
+
+
+def _box_spots(boxes, surface):
+    """상자 목록에서 글자에 표기가 든 상자 id."""
+    s = str(surface or "").strip()
+    return [b["id"] for b in boxes if s and s in str(b.get("text") or "")] if s else []
+
+
+def ppt_view(home, doc_id):
+    """PPT → 화면 재료 — 덱 구조(슬라이드마다 제목 · 이어짐 · 다루는 것 · 공정 · 사람 고침) · 쪽 해석(쪽마다 머리 · 상세 · 그림 · 대상 ·
+    관계 · 수치 · 요약 — 근거 상자 id) · 상자(쪽마다 상자 자리) · 청크(슬라이드 · 상자 단위) · 청크별 추출 · 판정 · 노드.
+    파싱 계약(`work/parsed`)이 아직 없으면 해석 보존분(`work/interpret` — `--split-only` 흐름의 봉투)을 읽는다."""
+    home = Path(home)
+    env = None
+    for p in (home / "work" / "parsed" / f"{doc_id}.json", home / "work" / "interpret" / f"{doc_id}.json"):
+        e = _read(p)
+        if e and (e.get("deck") or e.get("interpret") or e.get("boxes")):
+            env = e
+            break
+    if not env:
+        return {"none": True, "doc_id": doc_id}
+    ext, cand, verdicts, nodes, edges, led = _ingest_side(home, doc_id)
+    boxes = {}
+    for pg in (env.get("boxes") or {}).get("pages") or []:
+        boxes[str(pg.get("slide") or pg.get("page"))] = [{k: b.get(k) for k in ("id", "kind", "rel", "text")} for b in pg.get("boxes") or []]
+    it = env.get("interpret") or {}
+    chunks = []
+    raw = env.get("chunks") or []
+    for i, (c, cid) in enumerate(zip(raw, _chunk_ids(home, doc_id, raw)), start=1):
+        loc = str(c.get("source_locator") or "")
+        m = _SLIDE.match(loc)
+        slide = int(m[1] or m[2]) if m else None
+        bx = boxes.get(str(slide)) or []
+        own = [loc] if m and m[2] else []
+        x = cand.get(cid) or {}
+        ents = [{**e, "boxes": _box_spots(bx, e.get("surface"))} for e in x.get("entities") or []]
+        rels = [{**r, "boxes": _box_spots(bx, r.get("src")) + _box_spots(bx, r.get("dst"))} for r in x.get("relations") or []]
+        vs = [{**v, "boxes": _box_spots(bx, v.get("surface"))} for v in verdicts.get(loc) or []]
+        chunks.append({"n": i, "id": cid, "loc": loc, "slide": slide, "own": own, "section": c.get("section"),
+                       "path": (c.get("meta") or {}).get("section_path"), "chars": len(c.get("text") or ""),
+                       "extracted": cid in cand, "entities": ents, "relations": rels, "attach": x.get("attach") or [], "verdicts": vs,
+                       "nodes": [nid for nid, n in nodes.items() if loc in n["chunks"]]})
+    return {"doc_id": doc_id, "doc_type": env.get("doc_type"), "deck": env.get("deck") or {}, "pages": it.get("pages") or [],
+            "file": it.get("file") or {}, "counts": it.get("counts") or {}, "boxes": boxes, "chunks": chunks,
+            "extracted": bool(cand), "nodes": nodes, "edges": edges,
+            "written": bool(nodes) and any(n["chunks"] for n in nodes.values()), "result": led.get("result") or {}}
