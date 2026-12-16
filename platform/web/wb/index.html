@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>노코드 작업대</title>
+<link rel="stylesheet" href="/wb/wb.css">
+</head>
+<body>
+<header>
+  <h1 id="home" tabindex="0" role="button" title="문서함으로">노코드 작업대</h1>
+  <span id="docname"></span>
+  <nav class="steps" id="steps" aria-label="단계"></nav>
+  <button id="hold" type="button" hidden>멈춤</button>
+  <button id="detailb" type="button" title="시스템이 낸 줄 · 명령 줄(개발용)">상세 보기</button>
+</header>
+<div id="bar"></div>
+<main id="work" hidden>
+  <section id="left"></section>
+  <section id="right">
+    <div class="pane" id="panel"></div>
+    <div class="pane" id="aux"></div>
+  </section>
+</main>
+<main id="shelf" hidden></main>
+<aside id="detail" hidden></aside>
+<div id="menu" class="rolemenu" hidden></div>
+<script src="/wb/core.js"></script>
+<script src="/wb/grid.js"></script>
+<script src="/wb/sites.js"></script>
+<script src="/wb/table.js"></script>
+<script src="/wb/prose.js"></script>
+<script src="/wb/ppt.js"></script>
+<script src="/wb/layer.js"></script>
+<script>WB.boot()</script>
+</body>
+</html>

@@ -41,6 +41,13 @@ import layers_edit  # noqa: E402 — 정보층 패널(작업 세계의 층 confi
 ROOT = Path(__file__).resolve().parents[2]          # 레포 루트 = 시스템 사본
 WEB = ROOT / "platform" / "web"
 RS = b"\x1e"
+
+#: 노코드 작업대의 **단계 관문** — 계속할지 멈출지만 묻는 자리(판정 기준 §4.1). 작업대가 관문 자동을 켜면(`/api/gates`) 서버가 그 자리의
+#: 기본 답(계속 c)을 보낸다 — 화면은 단계와 예고 수치를 보이고 「멈춤」 하나만 둔다. 끄면(기본) 예전처럼 화면이 답한다.
+GATE_SITES = {"ingest.go.step", "ingest.go.judge_preview", "ingest.go.process_group", "ingest.go.judge_mid",
+              "ingest.go.lens_preview", "ingest.go.outline_nodes", "ingest.go.extract"}
+#: 같은 때 기본 답(Enter — [Y/n]은 예)으로 넘기는 등록 자리 — 기본 계속 · 기본 유지 · 기본 켬(판정 기준 §4.2 자동 처리)
+GATE_DEFAULT = {"register.gate_more", "register.interview_prior", "register.rehearsal"}
 TAP = ROOT / "platform" / "backend" / "llm_tap.py"
 #: 게이트웨이 설정 키 — 하위 실행에서 뺀다(시스템 `core/llm/gateway.CONFIG_KEYS`와 같은 목록 · import 하지 않으려고 적어 둔다)
 CONFIG_KEYS = ("LLM_GATEWAY_URL", "LLM_API_KEY", "CHAT_MODEL", "EMBED_MODEL", "EMBED_BACKEND", "EMBED_GATEWAY_URL",
@@ -174,6 +181,7 @@ class World:
         self.want_live = False
         self.uploads = Path(tempfile.mkdtemp(prefix="workbench_up_"))   # 올린 파일 — 세계를 새로 떠도 남는다(세계마다 gen/에 사본)
         self.custom = None                                 # 내 파일 흐름(wb_any)의 고른 것 {file, reg_type, layer, start}
+        self.gate = {"auto": False, "hold": False}         # 단계 관문 자동(노코드 작업대) · 멈춤 — 세계를 새로 떠도 남는다
         self.probe = self._probe_of(self.flow)
         self.lock, self.cond = threading.Lock(), threading.Condition(threading.Lock())
         self.proc, self.ver, self.gen = None, 0, 0
@@ -541,6 +549,9 @@ class World:
                     self.needs.append(msg)
                     if not ask:                        # 준비 단계 — 그 묻는 줄의 기본(Enter · 계속은 c)
                         auto = {"say": "c" if msg.get("kind") == "go" else ""}
+                    elif self._gate_auto(msg):          # 노코드 작업대 — 단계 관문은 기본 답(멈춤이 눌려 있으면 그 자리에 선다)
+                        msg["gate"] = True
+                        auto = {"say": "c" if msg.get("kind") == "go" else ""}
                 elif msg.get("t") == "end":
                     rc = msg.get("rc")
                 else:
@@ -549,7 +560,7 @@ class World:
                         # 시스템이 그 답을 거부했다 — 같은 need를 다시 묻고 있다(화면에 다시 연다)
                         self.rejected[msg["need"]] = {"answer": self.answers.pop(msg["need"]), "why": msg.get("why")}
         if auto is not None:
-            self._send(msg, auto, "자동")
+            self._send(msg, auto, "관문 자동" if msg.get("gate") else "자동")
         self._bump()
         return rc
 
@@ -561,9 +572,30 @@ class World:
         except (BrokenPipeError, OSError) as e:
             return False, f"보내지 못했다 — {e}"
         with self.lock:
-            self.answers[(need["step"], need["id"])] = {**ans, **({"auto": True} if by == "자동" else {})}
+            self.answers[(need["step"], need["id"])] = {**ans, **({"auto": True} if by == "자동" else {}),
+                                                        **({"gate": True} if by == "관문 자동" else {})}
             self.rejected.pop((need["step"], need["id"]), None)
         self.log(step=need["step"], need=need["id"], site=need.get("site"), by=by, answer=ans)
+        return True, None
+
+    def _gate_auto(self, msg):
+        if not self.gate["auto"] or self.gate["hold"]:
+            return False
+        return msg.get("site") in GATE_SITES or msg.get("site") in GATE_DEFAULT
+
+    def set_gate(self, body):
+        """노코드 작업대의 관문 — `{auto}` 켜고 끄기 · `{hold}` 멈춤 누름/풂. 풀 때 지금 열린 관문이 있으면 그 기본 답을 보낸다."""
+        if "auto" in body:
+            self.gate["auto"] = bool(body["auto"])
+        if "hold" in body:
+            self.gate["hold"] = bool(body["hold"])
+        self.log(gate=dict(self.gate), by=self.by)
+        n = self.open_need()
+        if n is not None and self._gate_auto(n):
+            with self.lock:
+                n["gate"] = True
+            self._send(n, {"say": "c" if n.get("kind") == "go" else ""}, "관문 자동")
+        self._bump()
         return True, None
 
     def open_need(self):
@@ -600,7 +632,7 @@ class World:
             ver = self.ver
         with self.lock:
             return {"ver": ver, "mode": self.mode(), "live_ready": bool(self.live_cfg), "custom": self.custom, "uploads": self.uploaded(), "notes": self.notes, "flow": self.flow["id"], "doc": self.doc(), "by": self.by, "cmd": self.cmd, "running": self.running(),
-                    "rc": self.rc, "at": self.at, "steps": self.steps, "setup": self.setup, "setup_out": self.setup_out, "needs": self.needs,
+                    "rc": self.rc, "at": self.at, "steps": self.steps, "gate": self.gate, "gen": self.gen, "setup": self.setup, "setup_out": self.setup_out, "needs": self.needs,
                     "answers": {f"{k[0]}:{k[1]}": v for k, v in self.answers.items()},
                     "rejected": {f"{k[0]}:{k[1]}": v for k, v in self.rejected.items()},
                     "events": self.events, "screen": self.screen[-600:], "home": str(self.home())}
@@ -684,8 +716,16 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         path, _, q = self.path.partition("?")
         qs = dict(p.split("=", 1) for p in q.split("&") if "=" in p)
-        if path in ("/", "/index.html"):
+        if path in ("/", "/wb", "/wb/"):                 # 노코드 작업대(실무자 화면)
+            return self._send(200, (WEB / "wb" / "index.html").read_bytes(), "text/html; charset=utf-8")
+        if path in ("/dev", "/index.html"):              # 개발용 작업대(흐름 · 명령 줄이 보이는 예전 화면)
             return self._send(200, (WEB / "index.html").read_bytes(), "text/html; charset=utf-8")
+        if path.startswith("/wb/") and re.fullmatch(r"/wb/[A-Za-z0-9_\-]+\.(js|css)", path):
+            f = WEB / "wb" / path[4:]
+            if f.is_file():
+                return self._send(200, f.read_bytes(), "text/javascript; charset=utf-8" if f.suffix == ".js" else "text/css; charset=utf-8")
+        if path == "/api/docs":
+            return self._send(200, {"docs": flows.WB_DOCS, "now": self.world.flow["id"]})
         if path == "/api/state":
             since = int(qs.get("since", "0") or 0)
             return self._send(200, self.world.state(since, wait=min(float(qs.get("wait", "0") or 0), 25.0)))
@@ -721,6 +761,8 @@ class Handler(BaseHTTPRequestHandler):
             ok, why = self.world.upload(body)
         elif self.path == "/api/custom":
             ok, why = self.world.set_custom(body)
+        elif self.path == "/api/gates":
+            ok, why = self.world.set_gate(body)
         elif self.path == "/api/mode":
             ok, why = self.world.set_mode(body.get("live"))
         elif self.path == "/api/reset":

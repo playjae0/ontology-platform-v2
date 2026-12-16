@@ -133,6 +133,14 @@ FLOWS = [
      "steps": _auto(_gen("bppt", "process", "{GEN}/B233S.pptx"), _confirm("bppt"))
      + _ask(_ing("{GEN}/B233S.pptx", "--split-only", "--step", "--interpret", dt="bppt")),
      "sites": ["ingest.go.step", "ingest.deck", "ingest.interpret"]},
+    # 노코드 작업대 PPT — 원본은 쪽 해석(--interpret)을 시험 운행(--split-only)으로만 돈다(cli/ingest.py). 그래서 한 문서를
+    # ① 덱 구조 · 쪽 해석(--split-only --interpret, 그래프 쓰기 0) → ② 같은 문서 인입(then 「ingest」 — 덱 구조 · 추출 · 쓰기) 두 줄로 잇는다.
+    {"id": "ppt_wb", "func": "작업대", "stage": "ing", "reg_type": "bppt", "layer": "process",
+     "label": "시험 덱(pptx) — 덱 구조 · 쪽 해석 → 인입(추출 · 쓰기), 한 문서로", "doc": "{GEN}/B233S.pptx", "pre": [DECK],
+     "steps": _auto(_gen("bppt", "process", "{GEN}/B233S.pptx"), _confirm("bppt"))
+     + _ask(_ing("{GEN}/B233S.pptx", "--split-only", "--step", "--interpret", dt="bppt")),
+     "then": ["ingest"],
+     "sites": ["ingest.go.step", "ingest.deck", "ingest.interpret", "ingest.go.extract", "ingest.human_gate", "ingest.go.write_result"]},
     {"id": "ing_spread", "func": "인입", "label": "MIX01_twin --step — 시트 힌트가 뒤 시트로 번질지(실호출 경로 · 가짜 답)",
      "doc": "{GEN}/MIX01_twin.xlsx", "pre": [{"copy": PC + "docs/MIX01_twin.xlsx", "to": "MIX01_twin.xlsx"}],
      "steps": _auto(_gen("brfq", "process", RAW + "RFQ01.xlsx"), _confirm("brfq")) + _ask(_ing("{GEN}/MIX01_twin.xlsx", "--step", dt="brfq")),
@@ -271,3 +279,18 @@ def public():
     return [{"id": f["id"], "func": f["func"], "label": f["label"], "doc": f["doc"], "hint": f.get("hint"), "sites": f.get("sites", []),
              "stage": f.get("stage"), "any": f.get("any", False), "reg_type": f.get("reg_type"), "layer": f.get("layer"), "then": f.get("then", []),
              "steps": [{"cmd": " ".join(s["cmd"]), "ask": s["ask"]} for s in f["steps"]], "pre": f.get("pre", [])} for f in FLOWS]
+
+
+#: 노코드 작업대(`web/wb/`)의 문서함 — 실무자가 고르는 것은 「문서」다(흐름 id는 화면 뒤). 종류마다 화면 흐름이 다르다
+#: (`platform/docs/00_판정기준.md` §2 — 엑셀 표 · 엑셀 산문 · PPT · 정보층). 표본은 위 흐름이 이미 쓰는 레포 표본 그대로다.
+#: `real`이 거짓이면 그 문서의 묻는 자리는 실호출 경로 · 가짜 답(탐침)에서만 서서 화면에 그 사실을 적는다.
+WB_DOCS = [
+    {"flow": "wb_reg", "kind": "table", "name": "IPQC01 공정검사성적서", "file": "IPQC01.xlsx", "task": "새 형식 등록 → 확정 → 인입 → 결과", "real": True},
+    {"flow": "wb_ing", "kind": "table", "name": "CP01 관리계획서", "file": "CP01.xlsx", "task": "인입 → 결과 (형식 cp는 등록되어 있음)", "real": True},
+    {"flow": "wb_coord", "kind": "table", "name": "노칭_CP01 관리계획서", "file": "노칭_CP01.xlsx", "task": "문서 좌표 → 인입 → 결과", "real": True},
+    {"flow": "rfq", "kind": "prose", "name": "RFQ01 설비 견적 요청서", "file": "RFQ01.xlsx", "task": "등록 → 구조 → 추출 → 결과", "real": True},
+    {"flow": "ing_spread", "kind": "prose", "name": "MIX01_twin 설비 사양서", "file": "MIX01_twin.xlsx",
+     "task": "시트 역할 → 구조 고치기 → 추출 → 결과", "real": False},
+    {"flow": "ppt_wb", "kind": "ppt", "name": "B233S 시험 덱", "file": "B233S.pptx", "task": "덱 구조 → 쪽 해석 → 인입(추출 · 쓰기) → 결과", "real": True},
+    {"flow": "wb_boot", "kind": "layer", "name": "정보층", "file": None, "task": "층 · 카테고리 · home 선언 → 미리 보기 → 적용", "real": True},
+]
