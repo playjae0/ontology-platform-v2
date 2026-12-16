@@ -40,6 +40,8 @@ import layers_edit  # noqa: E402 — 정보층 패널(작업 세계의 층 confi
 import boot_draft  # noqa: E402 — 정보층 초안(외부 초안 → 원본 판정 → 보정 제안 → 적용)
 import plat_llm  # noqa: E402 — 작업대가 스스로 부르는 LLM(보정 제안 · 코파일럿)
 import copilot  # noqa: E402 — 코파일럿 옆 패널(근거 인용 답)
+import samples  # noqa: E402 — 견본 묶음(첫 화면에서 하나씩 넣어 보기)
+import graphview  # noqa: E402 — 결과 보기(묶음 그래프 · 되감기 · 연결 근거 · 노드/관계 표 — 읽기만)
 
 ROOT = Path(__file__).resolve().parents[2]          # 레포 루트 = 시스템 사본
 WEB = ROOT / "platform" / "web"
@@ -277,6 +279,7 @@ class World:
         self._reset_run()
 
     def _reset_run(self):
+        self.lib, self.lib_cur = [], None                  # 견본 묶음 — 넣은 견본(차례 · 명령 줄 범위 · 새로 생긴 노드) · 지금 보는 견본
         self.needs, self.events, self.screen, self.answers, self.rejected = [], [], [], {}, {}
         self.rc, self.cmd = None, None
         self.gen += 1
@@ -300,7 +303,60 @@ class World:
         return out
 
     def doc(self):
+        if self.flow.get("stage") == "lib":                # 견본 묶음 — 지금 보는 견본의 문서
+            sp = samples.BY_ID.get(self.lib_cur or "")
+            return self._argv([sp["doc"]])[0] if sp else None
         return self._argv([self.flow["doc"]])[0] if self.flow.get("doc") else None
+
+    # ---------------------------------------------------------------- 견본 묶음(wb_lib)
+    def lib_add(self, sid):
+        """견본 하나를 **이 세계에** 넣는다 — 그 견본의 원본 CLI 줄(형식이 아직 없으면 등록 줄부터)을 명령 줄 끝에 붙여 돈다.
+        묻는 자리는 기본 답(CLI Enter · 계속은 c — 준비 줄 규칙). 넣기 전 그래프 노드 · 엣지 열쇠를 적어 「이 파일이 더한 것」을 가른다."""
+        sp = samples.BY_ID.get(str(sid or ""))
+        if sp is None:
+            return False, "없는 견본"
+        if self.running():
+            return False, "시스템이 아직 돌고 있다 — 앞 견본이 끝난 뒤 고른다"
+        cmds = list(sp["cmds"])
+        if sp.get("reg"):
+            dt, reg = sp["reg"]
+            have = {t["doc_type"] for t in self.types()["types"] if t.get("status") in ("registered", "builtin")}
+            if dt not in have:
+                cmds = list(reg) + cmds
+        before = graphview.keys(self.home())
+        with self.lock:
+            if self.cmd is None:
+                self.cmd = []
+            start = len(self.steps)
+            for c in cmds:
+                st = {"cmd": self._argv(c), "ask": False, "keep": False, "rc": None, "more": True, "kind": "lib_add", "sample": sp["id"]}
+                self.steps.append(st)
+                self.cmd.append(st["cmd"])
+            self.rc = None
+            self.lib.append({"id": sp["id"], "from": start, "to": len(self.steps), "before": before, "n": len(self.lib) + 1})
+            self.lib_cur = sp["id"]
+            self._grid = None
+        self.log(lib_add=sp["id"], cmds=[self._argv(c) for c in cmds], by=self.by)
+        threading.Thread(target=self._run, args=(self.gen, start), daemon=True).start()
+        self._bump()
+        return True, None
+
+    def lib_pick(self, sid):
+        """넣은 견본 가운데 하나를 보기로 — 명령 0(원문 · 되감기 · 근거가 그 견본으로 바뀐다)."""
+        if not any(x["id"] == sid for x in self.lib):
+            return False, "아직 넣지 않은 견본"
+        with self.lock:
+            self.lib_cur, self._grid = sid, None
+        self._bump()
+        return True, None
+
+    def lib_view(self, sid=None):
+        """결과 보기 재료 — 이 세계 그래프 전부(묶음 · 연결 수 · 견본별 새 것) + 고른 견본의 되감기 단계 · 근거(읽기만)."""
+        sid = sid or self.lib_cur
+        with self.lock:
+            lib = [dict(x) for x in self.lib]
+            steps = [dict(s) for s in self.steps]
+        return graphview.lib_view(self.home(), lib, steps, sid, self.grid() if sid == self.lib_cur else None)
 
     # ---------------------------------------------------------------- 내 파일 흐름(wb_any) · 실호출 스위치
     def _any_flow(self):
@@ -499,6 +555,8 @@ class World:
         then = list(self.flow.get("then", ["instruct"]) or [])
         if kind in ("relink_plan", "relink", "doc_report") and (self.flow.get("stage") == "ing" or any(k in then for k in self.RELINK_AFTER)):
             then = [*then, kind]
+        if kind == "lib_add" and kind in then:
+            return self.lib_add(text)
         if kind not in self.MORE or kind not in then \
                 or not (self.flow.get("reg_type") or kind in self.NO_TYPE):
             return False, "이 흐름에는 이어 칠 명령이 없다"
@@ -782,6 +840,7 @@ class World:
                     "rejected": {f"{k[0]}:{k[1]}": v for k, v in self.rejected.items()},
                     "events": self.events, "screen": self.screen[-600:], "home": str(self.home()),
                     "carried": ({k: v for k, v in self.carried.items() if k != "lines"} if getattr(self, "carried", None) else None),
+                    "lib": [{k: v for k, v in x.items() if k != "before"} for x in self.lib], "lib_cur": self.lib_cur,
                     "keep_ok": self.keep_from()}
 
     def llm(self):
@@ -819,7 +878,8 @@ class World:
         return Path(self.env["ONTO_HOME"] if self.probe is not None else self.env["ONTO_MOCK_HOME"])
 
     def doc_id(self):
-        return Path(self.doc()).stem if self.flow.get("doc") else None
+        d = self.doc()
+        return Path(d).stem if d else None
 
     def views(self, what):
         """화면 재료 — 시스템 산출물 읽기(`views.py`) · 등록 열 대장 · 구조 겹침(파싱 계약) · 셀 판정(판정 대장 + 그래프)."""
@@ -842,7 +902,7 @@ class World:
         return {"none": True}
 
     def grid(self):
-        if self._grid is None and not self.flow.get("doc"):   # 문서 없는 흐름(골격 확정) — 원본 보기 대신 안내
+        if self._grid is None and not self.doc():            # 문서 없는 흐름(골격 확정 · 견본을 아직 안 넣은 견본 묶음) — 원본 보기 대신 안내
             self._grid = {"none": True, "note": self.flow.get("hint") or "이 흐름은 문서를 읽지 않는다 — 판단 재료는 오른쪽 카드"}
         if self._grid is None:
             rc, out = system(["show", "grid", self.doc(), "--images", str(self.work / "grid_img"), "--json"], self.env)
@@ -907,6 +967,13 @@ class Handler(BaseHTTPRequestHandler):
                                     "reg_type": w.flow.get("reg_type")})
         if path == "/api/types":
             return self._send(200, self.world.types())
+        if path == "/api/samples":                       # 견본 묶음 — 레포 견본 목록(첫 화면 · 올리기 0)
+            return self._send(200, {"samples": samples.public()})
+        if path == "/api/libview":                       # 결과 보기 — 묶음 그래프 · 되감기 · 근거 · 표(읽기만)
+            try:
+                return self._send(200, self.world.lib_view(qs.get("s") or None))
+            except Exception as e:                       # noqa: BLE001 — 화면이 멈추지 않게 까닭을
+                return self._send(200, {"none": True, "why": f"{type(e).__name__}: {e}"})
         if path == "/api/flows":
             return self._send(200, {"flows": flows.public(), "now": self.world.flow["id"]})
         return self._send(404, {"error": "없는 자리"})
@@ -944,6 +1011,8 @@ class Handler(BaseHTTPRequestHandler):
             ok, why = self.world.set_gate(body)
         elif self.path == "/api/mode":
             ok, why = self.world.set_mode(body.get("live"))
+        elif self.path == "/api/lib_pick":
+            ok, why = self.world.lib_pick(body.get("id"))
         elif self.path == "/api/reset":
             self.world.fresh()
             ok, why = True, None

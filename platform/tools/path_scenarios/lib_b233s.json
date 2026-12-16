@@ -1,0 +1,48 @@
+{
+ "what": "견본 하나 넣기 — B233S 시험 덱 (인입) · 첫 화면 견본 목록에서 고름 · mock",
+ "flow": "wb_lib",
+ "stages": [
+  {
+   "name": "B233S 시험 덱 넣기",
+   "screen": {
+    "more": "lib_add",
+    "text": "b233s"
+   },
+   "cli": [
+    {
+     "argv": [
+      "register",
+      "generate",
+      "bppt",
+      "process",
+      "{GEN}/B233S.pptx",
+      "--allow-mock"
+     ],
+     "auto": true
+    },
+    {
+     "argv": [
+      "register",
+      "confirm",
+      "bppt",
+      "--by",
+      "작업대",
+      "--allow-mock"
+     ],
+     "auto": true
+    },
+    {
+     "argv": [
+      "ingest-file",
+      "{GEN}/B233S.pptx",
+      "--doc-type",
+      "bppt",
+      "--allow-mock",
+      "--step"
+     ],
+     "auto": true
+    }
+   ]
+  }
+ ]
+}
