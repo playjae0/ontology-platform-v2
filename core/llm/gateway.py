@@ -11,10 +11,6 @@
 `chat()`/`_post()` · 전송 헬퍼. 옆 파일들(`narrow` · `check` · `points` ·
 `struct_map_pass`)이 이것을 쓴다 — 반대 방향은 없다.
 
-**왜 이 파일이 있어야 하나.** 명세가 요구한 이 파일이 국면 1의 정본에서 누락된 채
-아무도 신고하지 않아 **LLM 연결이 통째로 없는 시스템이 완료판정을 통과했다.** 그
-판정은 "mock 위에서 메커니즘이 도는 것"이었고 실 연결(§7.6-B)은 그 범위 밖이었다.
-
 **호출부는 설정을 직접 읽지 않는다.** 수렴점이 없으면 지점마다 다른 규칙으로 붙는다 —
 어떤 지점은 환경변수를, 어떤 지점은 config를, 어떤 지점은 상수를 읽게 된다.
 
@@ -30,10 +26,6 @@
 | `CANDIDATE_NARROW` | 후보 좁히기 — `auto`(기본)·`embed`·`overlap` | auto = 임베딩 있으면 임베딩, 없으면 겹침 |
 | `LLM_TIMEOUT` | 초 (기본 60) | 60 |
 | `LLM_RETRY` | 재시도 횟수 (기본 2) | 2 |
-
-**기본 명칭은 명세가 정한다**(§7.6-B-1) — 사내 게이트웨이가 다른 이름을 쓰면 그때
-대체하되 **이름을 비워 두지 않는다**: 이름이 없으면 구현자가 임의로 만들고, 같은
-배포 환경에서 한쪽만 `USE_MOCK=0` 실호출에 연결된다.
 
 **실명칭은 [사내 확인]이다** — 사내 게이트웨이 실물이 아직 없다. 그래서 이 파일이
 세우는 것은 **이음매**이고, 프로토콜은 OpenAI 호환 `/chat/completions`를 기본으로
@@ -53,10 +45,12 @@ import json
 import os
 import re
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
 
+from core.llm import fanout, route
 from core.state import log
 
 _LOG = log.get(__name__)
@@ -87,7 +81,7 @@ POINTS = {
 # (문서 7 §7.6-B-2) — 한 지점 안에 호출이 여럿일 수 있고, 칸 대장이 칸마다 태그를
 # 준다(1.3 문답 · 1.4 생성). 화면·로그는 태그를 받아도 **어느 지점인가**를 답해야
 # 하므로 여기서 되돌린다: 태그를 POINTS에 넣으면 명세가 닫아 둔 9종이 흔들린다.
-CALL_TAGS = {"interview": "generate",
+CALL_TAGS = {"interview": "generate", "column_map": "generate",
              "structure": "outline",           # B119 ① — 시트마다의 문서 구조는 ⑪ 안의 호출이다(개요와 한 지시문)
              "deck": "outline",                # B125 ③ — 덱 구조(PPT 덱 한 벌)도 ⑪ 안의 호출이다(지시문은 `2.4_deck.md` — B135 ④)
              "reading": "image_summary", "interpret": "image_summary", "alias_review": "judge", "gate_judge": "judge", "gate_say": "judge"}   # B156 ② · B200 ② 동의어 검토(지시문 `0.3_alias_review.md`)       # B156 ② — 쪽 판독(PPT · PDF 쪽마다)은 ④ 그림 · 쪽 판독 안의 호출이다(지시문 `2.4_reading.md`)
@@ -339,7 +333,7 @@ def _temperature(raw):
 SIZE_KEYS = ("EMBED_BATCH", "EMBED_SAVE_EVERY", "IMAGE_MAX_EDGE", "IMAGE_QUALITY")  # 접속 · 모델에 매인 수(B185 ①) — 소문자 키 · 비우면 None
 CONFIG_KEYS = ("LLM_GATEWAY_URL", "LLM_API_KEY", "CHAT_MODEL", "EMBED_MODEL", "EMBED_BACKEND",
                "EMBED_GATEWAY_URL", "CANDIDATE_NARROW", "CHAT_TEMPERATURE", "PROGRESS_EVERY",
-               "LLM_TIMEOUT", "LLM_RETRY", "LLM_CONTEXT_TOKENS") + SIZE_KEYS
+               "LLM_TIMEOUT", "LLM_RETRY", "LLM_CONTEXT_TOKENS", "LLM_CONCURRENCY") + SIZE_KEYS + route.KEYS   # 지점별 모델 · 강도(B252 — `route.py`)
 
 
 def config():
@@ -373,7 +367,8 @@ def config():
             "progress_every": max(1, int(get("PROGRESS_EVERY", 25) or 25)),
             "timeout": float(get("LLM_TIMEOUT", 60)),
             "retry": int(get("LLM_RETRY", 2)),
-            **{k.lower(): (int(get(k, None)) if get(k, None) not in (None, "") else None) for k in SIZE_KEYS}}
+            "concurrency": str(get("LLM_CONCURRENCY", "")),     # 동시 수(B247 ① — 읽고 거르는 자리는 `fanout.concurrency`)
+            **{k.lower(): (int(get(k, None)) if get(k, None) not in (None, "") else None) for k in SIZE_KEYS}, **route.read(get)}
 
 def require(point, *, need=("url", "model")):
     """실호출 직전의 관문 — 설정이 없으면 명시적 실패(어느 지점이 막혔는지 장부에도 · §7.4)."""
@@ -561,7 +556,7 @@ def usage_by(doc_id=None):
 
 #: **갈래 이름**(B139 ⑤ — 끝 표의 줄) — 태그 · 지점의 짧은 이름 · 한 지점 안에서 갈리는 호출(⑪ — 산문 구조 · 목차 노드화 · 덱)은
 #: 태그가 가른다
-BRANCHES = {"extract": "추출", "judge": "판정", "embed": "임베딩", "image_summary": "그림 요약", "generate": "생성", "interview": "문답",
+BRANCHES = {"extract": "추출", "judge": "판정", "embed": "임베딩", "image_summary": "그림 요약", "generate": "생성", "interview": "문답", "column_map": "대응 제안",
             "link": "질의 링킹", "struct_map": "구조 지도", "answer": "답변", "coord_tag": "좌표 태깅", "sheet_role": "시트 역할",
             "outline": "목차 노드화", "structure": "산문 구조", "deck": "덱", "reading": "쪽 판독", "interpret": "쪽 해석", "reinforce": "보강", "chat": "사전 점검"}
 #: 갈래 × 문서별 누계 — `{(갈래, 지점, doc_id): {calls, prompt, completion}}`(`_account`가 `USAGE_BY`와 같은 자리에서 센다)
@@ -575,23 +570,33 @@ def usage_table(doc_id=None, docs=None):
     for (br, pt, did), v in USAGE_BRANCH.items():
         if (doc_id is not None and did != doc_id) or (docs is not None and did not in docs):
             continue
-        o = rows.setdefault((br, pt), {"갈래": br, "지점": pt, "calls": 0, "prompt": 0, "completion": 0})
-        o.update({k: o[k] + v[k] for k in ("calls", "prompt", "completion")})
+        o = rows.setdefault((br, pt), {"갈래": br, "지점": pt, "calls": 0, "prompt": 0, "completion": 0, "secs": 0.0})
+        o.update({k: o[k] + v[k] for k in ("calls", "prompt", "completion", "secs")})
     tot = sum(o["prompt"] + o["completion"] for o in rows.values())
     for o in rows.values():
         o["몫"] = round(100.0 * (o["prompt"] + o["completion"]) / tot, 1) if tot else None
     return sorted(rows.values(), key=lambda o: (-(o["prompt"] + o["completion"]), -o["calls"], o["갈래"]))
 
 
-def _account(point, raw, quiet=False):
+#: 누계 잠금(B247 ① — 동시 호출 · 호출별 사용량은 `fanout.metered`) · 스레드마다 마지막 전송의 벽시계(`_post` — B249 ②)
+_LOCK, _T = threading.Lock(), threading.local()
+
+
+def _account(point, raw, quiet=False, secs=None, tail=""):
+    with _LOCK:
+        _account_locked(point, raw, quiet, getattr(_T, "last", 0.0) if secs is None else secs, tail)
+
+
+def _account_locked(point, raw, quiet, secs, tail=""):
     """응답 1건의 사용량을 누계에 더하고 로그로 남긴다.
 
     **게이트웨이가 `usage`를 안 주면 조용히 넘어간다** — OpenAI 호환이라도 필드가
     선택인 구현이 있다. 다만 `calls`는 언제나 센다: 「몇 번 불렀나」는 usage 없이도
     알 수 있고, ⑥의 「몇천 회 호출」 문제에서 그 수가 판단 재료다. 갈래(`USAGE_BRANCH` — B139 ⑤)도 여기서 센다 ·
-    `quiet`면 호출마다의 로그 줄을 내지 않는다(임베딩 — 건수가 많다 · 끝 표가 합을 낸다).
+    `quiet`면 호출마다의 로그 줄을 내지 않는다(임베딩 — 건수가 많다 · 끝 표가 합을 낸다) · `secs`는 호출 하나의 벽시계(B249 ②).
     """
     USAGE["calls"] += 1
+    fanout.count("calls", 1)
     u = (raw or {}).get("usage") if isinstance(raw, dict) else None
     fin = None
     try:
@@ -603,19 +608,22 @@ def _account(point, raw, quiet=False):
             v = u.get(k)
             if isinstance(v, (int, float)):
                 USAGE[k] += int(v)
+                fanout.count(k, int(v))
     if fin == "length":
         USAGE["truncated"] += 1
     pl = point_label(point)
     b = USAGE_BY.setdefault((pl, DOC["doc_id"]), {"calls": 0, "prompt": 0, "completion": 0,
-                                                  "max": 0})
+                                                  "max": 0, "secs": 0.0})
     b["calls"] += 1
+    b["secs"] += secs
     if isinstance(u, dict):
         b["prompt"] += int(u.get("prompt_tokens") or 0)
         b["completion"] += int(u.get("completion_tokens") or 0)
         b["max"] = max(b["max"], int(u.get("total_tokens") or 0))
     br = USAGE_BRANCH.setdefault((BRANCHES.get(point, pl), pl, DOC["doc_id"]),
-                                 {"calls": 0, "prompt": 0, "completion": 0})
+                                 {"calls": 0, "prompt": 0, "completion": 0, "secs": 0.0})
     br["calls"] += 1
+    br["secs"] += secs
     if isinstance(u, dict):
         br["prompt"] += int(u.get("prompt_tokens") or 0)
         br["completion"] += int(u.get("completion_tokens") or 0)
@@ -623,7 +631,7 @@ def _account(point, raw, quiet=False):
         return
     where = (f"문서 {DOC['doc_id']}" + (f" · 렌즈 {DOC['lens']}" if DOC["lens"] else "")
              if DOC["doc_id"] else "문서 없음")
-    log.llm_usage(_LOG, pl, u if isinstance(u, dict) else None, fin, where=where)
+    log.llm_usage(_LOG, pl, u if isinstance(u, dict) else None, fin, where=where, secs=secs, tail=tail)
 
 
 ERR_BODY_MAX = 1200          # 오류 본문 보존 상한 — 로그가 본문으로 덮이지 않게
@@ -648,6 +656,7 @@ def _post(url, payload, key, timeout):
         headers={"Content-Type": "application/json",
                  **({"Authorization": f"Bearer {key}"} if key else {})},
         method="POST")
+    t0 = time.perf_counter()
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
             return json.loads(r.read().decode("utf-8"))
@@ -664,6 +673,8 @@ def _post(url, payload, key, timeout):
                            "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())})
         _LOG.error("게이트웨이 HTTP %s — %s", e.code, body)
         raise GatewayError(e.code, body, url) from e
+    finally:
+        _T.last = time.perf_counter() - t0          # 이 스레드의 마지막 전송 — `_account`가 시간을 따로 받지 않으면 이것(임베딩)
 
 
 def strict_issues(s, path="()"):
@@ -699,7 +710,7 @@ class SchemaError(RuntimeError):
 def _payload(cfg, messages, *, model=None, json_schema=None, temperature=UNSET, point="chat"):
     """**게이트웨이 요청을 조립하는 유일한 자리**(B80 ① · `chat` · `llm-check`가 같은 함수 — 두 자리면 「점검 통과 · 인입 400」) ·
     `temperature`는 인자 > 설정 > 없음 · **구조화 출력은 엄격 규칙을 보내기 전에 잰다**(`strict_issues` — 어기면 `SchemaError` · B200 ⓪)."""
-    out = {"model": model or cfg["model"], "messages": messages}
+    out = {"model": model or route.model(cfg, point), "messages": messages, **route.extra(cfg, point)}   # 지점별 모델 · 강도(B252)
     t = cfg.get("temperature", UNSET) if temperature is UNSET else temperature
     if not (t is UNSET or t is None):
         out["temperature"] = t
@@ -733,18 +744,18 @@ def chat(messages, *, model=None, json_schema=None, point="chat", temperature=UN
     cfg = require(point)
     payload = _payload(cfg, messages, model=model, json_schema=json_schema,
                        temperature=temperature, point=point)
-    last = None
+    last, t0 = None, time.perf_counter()
     for attempt in range(cfg["retry"] + 1):
         try:
             raw = _post(f"{cfg['url']}/chat/completions", payload,
                         cfg["key"], cfg["timeout"])
-            _account(point, raw)          # 파싱 전에 센다 — 잘린 응답도 사용량이다
+            _account(point, raw, secs=time.perf_counter() - t0, tail=route.tail(cfg, payload))    # 파싱 전에 센다 — 잘린 응답도 사용량 · 시간은 재시도 포함
             text = raw["choices"][0]["message"]["content"]
             return json.loads(text) if json_schema else {"text": text}
-        except GatewayError:
+        except GatewayError as e:
             # **4xx는 재시도로 낫지 않는다** — 같은 요청을 세 번 보내 같은 400을
-            # 받고 그 사이 화면은 「재시도 중」만 말한다. 즉시 올린다.
-            raise
+            # 받고 그 사이 화면은 「재시도 중」만 말한다. 즉시 올린다(강도를 실었으면 비우는 한 줄 — B252).
+            raise route.hint(e, cfg, point, payload)
         except (urllib.error.URLError, KeyError, IndexError,
                 json.JSONDecodeError, TimeoutError) as e:
             last = e

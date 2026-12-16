@@ -458,6 +458,112 @@ show("그림 형식(실호출 길 · 전송만 가로챔) — PNG · JPEG · GIF
      and _io.get("GARBAGE") == [] and "형식 ? — 보내지 않음" in _ir.stdout,
      f"{_io} {_ir.stderr.strip().splitlines()[-1:]}")
 
+# B247 ⓐ 병렬 실행 자리 — 결과 차례 = 입력 차례(무작위 지연) · 동시 최대 = workers · 항목 예외는 그 자리 · 1이면 스레드 0 · 남긴 기록은
+# 항목 차례 · 누계 1,000회 동시 정확 · 잘못된 LLM_CONCURRENCY 문면
+import random as _rd247, threading as _th247, time as _t247          # noqa: E401,E402
+from core.llm import fanout as _FO                                   # noqa: E402
+_lv, _lk, _log247, _ids = [0, 0], _th247.Lock(), [], set()
+
+
+def _f247(x):
+    with _lk:
+        _lv[:] = [_lv[0] + 1, max(_lv[1], _lv[0] + 1)]
+    _t247.sleep(_rd247.uniform(0, 0.05))
+    with _lk:
+        _lv[0] -= 1
+    _FO.later(_log247.append, x)
+    return x * x if x != 7 else 1 // 0
+
+
+_r247 = _FO.run(_f247, range(20), workers=4)
+_FO.run(lambda x: _ids.add(_th247.get_ident()), range(5), workers=1)
+_u0 = [dict(d) for d in (llm.USAGE, llm.USAGE_BY, llm.USAGE_BRANCH)]
+_FO.run(lambda i: llm._account("chat", {"usage": {"prompt_tokens": 1, "total_tokens": 3}}, quiet=True), range(1000), workers=8)
+_d247 = {k: llm.USAGE[k] - _u0[0][k] for k in ("calls", "prompt_tokens", "total_tokens")}
+for _dd, _oo in zip((llm.USAGE, llm.USAGE_BY, llm.USAGE_BRANCH), _u0):
+    _dd.clear()
+    _dd.update(_oo)
+_um247, llm.use_mock, llm.config = (llm.use_mock, llm.config), (lambda: False), (lambda: {"concurrency": "영"})
+_bad247 = str(_FO.run(lambda _x: _FO.concurrency(), [0], workers=1)[0])        # 잘못된 값의 예외는 그 자리의 결과로 온다
+llm.use_mock, llm.config = _um247
+show("B247 ⓐ 병렬 실행 자리 — 차례 그대로 · 동시 최대 4 · 예외는 그 자리 · 1이면 스레드 0 · 남긴 기록 항목 차례 · 누계 1,000 동시 정확 · 잘못된 동시 수 문면",
+     [r for i, r in enumerate(_r247) if i != 7] == [i * i for i in range(20) if i != 7] and isinstance(_r247[7], ZeroDivisionError)
+     and _lv[1] == 4 and _ids == {_th247.get_ident()} and _log247 == list(range(20))
+     and _d247 == {"calls": 1000, "prompt_tokens": 1000, "total_tokens": 3000} and "LLM_CONCURRENCY는 1 이상의 정수다" in _bad247,
+     f"동시 최대 {_lv[1]} · {_d247} · {_bad247[:40]}")
+
+import json                                                         # noqa: E402
+# B252 지점별 모델 · 추론 강도 — 실호출 길(전송만 가짜 · 하위 프로세스) · 설정이 없으면 요청 바이트 그대로
+_SCH252 = {"type": "object", "properties": {"ok": {"type": "boolean"}}, "required": ["ok"], "additionalProperties": False}
+_B252 = r"""import logging
+    from core.llm import fanout
+    LOG = []
+    class H(logging.Handler):
+        def emit(self, r): LOG.append(r.getMessage())
+    gateway._LOG.addHandler(H())
+    gateway._LOG.setLevel(logging.INFO)
+    def post(url, payload, key, timeout):
+        CAP.append({"url": url, "payload": payload})
+        if str(payload.get("model")).startswith("bad"): raise gateway.GatewayError(400, "unsupported", url)
+        return {"choices": [{"message": {"content": '{"ok": true}'}}], "usage": {"prompt_tokens": 1, "total_tokens": 2}}
+    gateway._post = post
+    def one(a):
+        try: gateway.chat([{"role": "user", "content": "x"}], json_schema=a[1], point=a[0])
+        except Exception as e: return str(e)
+    PTS = [(p, s) for p in ("judge", "extract", "reading", "interpret") for s in (%r, None)]
+    errs = fanout.run(one, PTS)
+    out["value"] = {"pay": [json.dumps(c["payload"], ensure_ascii=False) for c in CAP], "log": LOG, "err": errs}"""
+_body252 = _B252 % (_SCH252,)
+
+
+def _run252(env):
+    got, _r = _RP.run(_body252, {"LLM_RETRY": "0", **env})
+    return got["value"] or {"pay": [], "log": [], "err": [got["error"]]}
+
+
+_old252 = lambda t: sorted(json.dumps({"model": "m1", "messages": [{"role": "user", "content": "x"}], **t,  # noqa: E731
+                                        **({"response_format": {"type": "json_schema", "json_schema": {"name": "out", "schema": s, "strict": True}}}
+                                           if s else {})}, ensure_ascii=False) for _p in range(4) for s in (_SCH252, None))
+_a252 = [_run252({"LLM_CONCURRENCY": c, **t}) for c in ("1", "4") for t in ({}, {"CHAT_TEMPERATURE": "0.3"})]
+show("B252 ⓐ 설정이 없으면 요청 바이트가 지금과 같다 — 지점 넷(태그 포함) · 엄격 스키마 있고 없고 · temperature 있고 없고 · 동시 1 · 4",
+     [sorted(x["pay"]) for x in _a252] == [_old252({}), _old252({"temperature": 0.3})] * 2 and all(e is None for x in _a252 for e in x["err"]),
+     str(_a252[0]["pay"][:1]))
+_E252 = {"CHAT_MODEL_BY_POINT": '{"interpret": "m-tag", "image_summary": "m-pt", "judge": "m-j"}', "REASONING_EFFORT": "low",
+         "REASONING_EFFORT_BY_POINT": '{"image_summary": "high"}'}
+_b252 = {c: _run252({**_E252, "LLM_CONCURRENCY": c}) for c in ("1", "4")}
+_kv252 = lambda r: sorted((json.loads(p)["model"], json.loads(p).get("reasoning_effort", "")) for p in r["pay"])  # noqa: E731
+_n252 = _run252({"REASONING_EFFORT_BY_POINT": '{"judge": "minimal"}'})
+show("B252 ⓑ 차례 태그 > 지점 > 기본 · 강도는 _BY_POINT > REASONING_EFFORT · 강도 없는 지점은 키 0 · 동시 1 · 4 같음",
+     _kv252(_b252["1"]) == _kv252(_b252["4"]) == sorted([("m-j", "low")] * 2 + [("m1", "low")] * 2 + [("m-pt", "high")] * 2 + [("m-tag", "high")] * 2)
+     and sorted((json.loads(p)["model"], "reasoning_effort" in json.loads(p)) for p in _n252["pay"]) == sorted([("m1", True)] * 2 + [("m1", False)] * 6),
+     f"{_kv252(_b252['1'])} · {_kv252(_n252)}")
+_bad252 = [_run252({"CHAT_MODEL_BY_POINT": v})["err"][0] for v in ('{"judg": "m"}', '{"judge": ""}', '["m"]')]
+_400 = _run252({"CHAT_MODEL_BY_POINT": '{"judge": "bad-m"}', "REASONING_EFFORT": "max"})["err"]
+show("B252 ⓑ 목록 밖 열쇠 · 빈 값 · 객체 아님은 명시적 실패 문면 · 400이면 그 지점 · 그 값과 비우는 한 줄(강도 실은 때만)",
+     "'judg'는 지점 이름 · 호출 태그가 아니다 — 쓸 수 있는 것: extract" in _bad252[0] and "빈 글자" in _bad252[1] and "객체가 아니다" in _bad252[2]
+     and "추론 강도 'max'(judge) — REASONING_EFFORT · REASONING_EFFORT_BY_POINT를 비우면 싣지 않는다" in _400[0] and "HTTP 400" in _400[0],
+     f"{_bad252} · {_400[:1]}")
+_u252 = [x for x in _b252["1"]["log"] if x.startswith("LLM 사용량")]
+show("B252 ⓓ 사용량 줄 — 기본이면 지금 바이트(소요 n.n초로 끝) · 다르면 · 모델 X · 강도 Y만",
+     any(x.endswith(" · 강도 high") and " · 모델 m-tag" in x for x in _u252) and any(x.endswith(" · 모델 m-j") for x in _u252)
+     and all(x.endswith("초") for x in _run252({})["log"] if x.startswith("LLM 사용량")),
+     str(_u252[:2]))
+_chk252, _ = _RP.run(r"""import contextlib, io, time
+    def post(url, payload, key, timeout):
+        time.sleep({"m-slow": 0.5}.get(payload.get("model"), 0.0))
+        return {"choices": [{"message": {"content": '{"ok": true}' if payload.get("response_format") else "pong"}}]}
+    gateway._post = post
+    from cli import llmcheck
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf): llmcheck.main(["--all"])
+    out["value"] = buf.getvalue()""", {"CHAT_MODEL_BY_POINT": '{"judge": "m-slow"}', "REASONING_EFFORT_BY_POINT": '{"judge": "minimal"}'})
+_s252 = _chk252["value"] or str(_chk252["error"])
+_t252 = re.search(r"m-slow · 강도 minimal · 왕복 (\d+\.\d)초", _s252)
+show("B252 ⓒ llm-check --all — 머리에 지점별 설정 · 지점 줄에 모델 · 강도 · 왕복(가짜 지연 0.5초와 맞음) · 가장 느린 셋 첫째 · 기본 왕복",
+     "judge → m-slow · 강도 minimal" in _s252 and bool(_t252) and 0.5 <= float(_t252.group(1)) < 1.0
+     and re.search(r"가장 느린 지점 셋\n\s+②judge", _s252) is not None and re.search(r"응답 받음 · 기본 왕복 \d+\.\d초", _s252) is not None,
+     _s252[-300:])
+
 print("\n" + "=" * 62)
 print(f"전체 결과: {'PASS — 게이트웨이 골조 성립' if not _fail else f'FAIL {_fail}건'}")
 sys.exit(1 if _fail else 0)

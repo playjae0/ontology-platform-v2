@@ -155,7 +155,7 @@ def stamp_unmappable(doc_type, st, raw, exp):
     if items and list(out.values()) != sc.get("unmappable"):          # 변형은 그 재료에 · 아니면 스키마 작업 사본에(원본 초안은 손대지 않는다)
         p = p if v or REVIEW in p.parents else _dir(doc_type) / "schema.json"
         st["schema"] = st["schema"] if v else str(draft_mod._rel(p))
-        variant_mod._keep(doc_type, "unmappable", list(out.values())) if v else draft_mod._write_schema(p, json.dumps({**sc, "unmappable": list(out.values())}, ensure_ascii=False))
+        variant_mod._keep(doc_type, "unmappable", list(out.values())) if v else draft_mod._write_schema(p, json.dumps({**sc, "unmappable": list(out.values())}, ensure_ascii=False, default=store.plain))
     return ["   옛 꼴 — 안 읽음 " + " · ".join(f"{b['value']!r}(" + (f"열 {len(b['candidates'])}개: {', '.join(b['candidates'])}" if b["reason"] == "ambiguous"
             else "헤더에 없음" if b["reason"] == "not_found" else "헤더 빈 칸") + ")" for b in bad) + "은 열문자로 풀리지 않아 이름 글자로 대조한다"] if bad else []
 
@@ -250,7 +250,7 @@ def read_ledger(doc_type):
 def _save_ledger(doc_type, rows):
     write_file(ledger_path(doc_type),
                json.dumps({"doc_type": doc_type, "at": store._now(), "columns": rows},
-                   ensure_ascii=False, indent=2) + "\n")
+                   ensure_ascii=False, indent=2, default=store.plain) + "\n")
     return rows
 
 
@@ -295,7 +295,8 @@ def sync_ledger(doc_type, st, samples=None):
             prof.setdefault(col, item)
     try:
         mod = _load(draft_mod._at(st["adapter"]), f"led_{doc_type}")
-        schema = json.loads((draft_mod._at(st["schema"])).read_text(encoding="utf-8"))
+        from cli.register import variant as variant_mod
+        schema = variant_mod.own(doc_type, json.loads((draft_mod._at(st["schema"])).read_text(encoding="utf-8")))
     except Exception:
         return read_ledger(doc_type)        # 못 읽으면 관문 ①단이 말한다
     a = getattr(mod, "ADAPTER", {}) or {}
