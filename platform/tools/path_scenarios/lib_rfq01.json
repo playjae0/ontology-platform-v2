@@ -1,0 +1,57 @@
+{
+ "what": "견본 하나 넣기 — RFQ01 설비 견적 요청서 (등록) · 첫 화면 견본 목록에서 고름 · mock",
+ "flow": "wb_lib",
+ "stages": [
+  {
+   "name": "RFQ01 설비 견적 요청서 넣기",
+   "screen": {
+    "more": "lib_add",
+    "text": "rfq01"
+   },
+   "cli": [
+    {
+     "argv": [
+      "register",
+      "generate",
+      "brfq",
+      "process",
+      "tests/fixtures/raw/RFQ01.xlsx",
+      "--allow-mock"
+     ],
+     "auto": true
+    },
+    {
+     "argv": [
+      "register",
+      "review",
+      "brfq",
+      "--allow-mock"
+     ],
+     "auto": true
+    },
+    {
+     "argv": [
+      "register",
+      "confirm",
+      "brfq",
+      "--by",
+      "작업대",
+      "--allow-mock"
+     ],
+     "auto": true
+    },
+    {
+     "argv": [
+      "ingest-file",
+      "tests/fixtures/raw/RFQ01.xlsx",
+      "--doc-type",
+      "brfq",
+      "--allow-mock",
+      "--step"
+     ],
+     "auto": true
+    }
+   ]
+  }
+ ]
+}

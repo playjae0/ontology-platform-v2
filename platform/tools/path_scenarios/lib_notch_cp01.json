@@ -1,0 +1,24 @@
+{
+ "what": "견본 하나 넣기 — 노칭_CP01 관리계획서 (인입) · 첫 화면 견본 목록에서 고름 · mock",
+ "flow": "wb_lib",
+ "stages": [
+  {
+   "name": "노칭_CP01 관리계획서 넣기",
+   "screen": {
+    "more": "lib_add",
+    "text": "notch_cp01"
+   },
+   "cli": [
+    {
+     "argv": [
+      "ingest-file",
+      "{GEN}/노칭_CP01.xlsx",
+      "--allow-mock",
+      "--step"
+     ],
+     "auto": true
+    }
+   ]
+  }
+ ]
+}

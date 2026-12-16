@@ -1,0 +1,48 @@
+{
+ "what": "견본 하나 넣기 — IPQC02 공정검사성적서(같은 양식 다른 값) (인입) · 첫 화면 견본 목록에서 고름 · mock",
+ "flow": "wb_lib",
+ "stages": [
+  {
+   "name": "IPQC02 공정검사성적서(같은 양식 다른 값) 넣기",
+   "screen": {
+    "more": "lib_add",
+    "text": "ipqc02"
+   },
+   "cli": [
+    {
+     "argv": [
+      "register",
+      "generate",
+      "ipqc",
+      "process",
+      "tests/fixtures/raw/IPQC01.xlsx",
+      "--allow-mock"
+     ],
+     "auto": true
+    },
+    {
+     "argv": [
+      "register",
+      "confirm",
+      "ipqc",
+      "--by",
+      "작업대",
+      "--allow-mock"
+     ],
+     "auto": true
+    },
+    {
+     "argv": [
+      "ingest-file",
+      "tests/fixtures/raw/IPQC02.xlsx",
+      "--doc-type",
+      "ipqc",
+      "--allow-mock",
+      "--step"
+     ],
+     "auto": true
+    }
+   ]
+  }
+ ]
+}

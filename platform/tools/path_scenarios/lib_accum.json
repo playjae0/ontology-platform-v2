@@ -1,0 +1,146 @@
+{
+ "what": "견본 누적 — CP01 → TWD01 → PFMEA01 → IPQC01 → IPQC02(형식 이미 있음: 등록 건너뜀) 한 세계 · 한 그래프 · mock",
+ "flow": "wb_lib",
+ "stages": [
+  {
+   "name": "CP01 관리계획서 넣기",
+   "screen": {
+    "more": "lib_add",
+    "text": "cp01"
+   },
+   "cli": [
+    {
+     "argv": [
+      "ingest-file",
+      "tests/fixtures/raw/CP01.xlsx",
+      "--allow-mock",
+      "--step"
+     ],
+     "auto": true
+    }
+   ]
+  },
+  {
+   "name": "TWD01 탭용접 미용착 불량 개선 보고 넣기",
+   "screen": {
+    "more": "lib_add",
+    "text": "twd01"
+   },
+   "cli": [
+    {
+     "argv": [
+      "register",
+      "generate",
+      "btwd",
+      "process",
+      "{GEN}/TWD01.pptx",
+      "--allow-mock"
+     ],
+     "auto": true
+    },
+    {
+     "argv": [
+      "register",
+      "confirm",
+      "btwd",
+      "--by",
+      "작업대",
+      "--allow-mock"
+     ],
+     "auto": true
+    },
+    {
+     "argv": [
+      "ingest-file",
+      "{GEN}/TWD01.pptx",
+      "--doc-type",
+      "btwd",
+      "--allow-mock",
+      "--step"
+     ],
+     "auto": true
+    }
+   ]
+  },
+  {
+   "name": "PFMEA01 공정 FMEA 넣기",
+   "screen": {
+    "more": "lib_add",
+    "text": "pfmea01"
+   },
+   "cli": [
+    {
+     "argv": [
+      "ingest-file",
+      "tests/fixtures/raw/PFMEA01.xlsx",
+      "--allow-mock",
+      "--step"
+     ],
+     "auto": true
+    }
+   ]
+  },
+  {
+   "name": "IPQC01 공정검사성적서 넣기",
+   "screen": {
+    "more": "lib_add",
+    "text": "ipqc01"
+   },
+   "cli": [
+    {
+     "argv": [
+      "register",
+      "generate",
+      "ipqc",
+      "process",
+      "tests/fixtures/raw/IPQC01.xlsx",
+      "--allow-mock"
+     ],
+     "auto": true
+    },
+    {
+     "argv": [
+      "register",
+      "confirm",
+      "ipqc",
+      "--by",
+      "작업대",
+      "--allow-mock"
+     ],
+     "auto": true
+    },
+    {
+     "argv": [
+      "ingest-file",
+      "tests/fixtures/raw/IPQC01.xlsx",
+      "--doc-type",
+      "ipqc",
+      "--allow-mock",
+      "--step"
+     ],
+     "auto": true
+    }
+   ]
+  },
+  {
+   "name": "IPQC02 공정검사성적서(같은 양식 다른 값) 넣기",
+   "screen": {
+    "more": "lib_add",
+    "text": "ipqc02"
+   },
+   "cli": [
+    {
+     "argv": [
+      "ingest-file",
+      "tests/fixtures/raw/IPQC02.xlsx",
+      "--doc-type",
+      "ipqc",
+      "--allow-mock",
+      "--step"
+     ],
+     "auto": true
+    }
+   ]
+  }
+ ]
+}

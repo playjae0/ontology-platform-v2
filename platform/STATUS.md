@@ -220,6 +220,7 @@ v2에서 고치지 않는다(루트 core · parser 수정 금지). 원본 `playj
 
 ```
 python platform/backend/system_server.py --open          # mock 화면(기본 흐름 wb_reg), http://127.0.0.1:8765
+#   첫 화면 「견본 하나씩 넣어 보기」 — 레포 안 견본 12개(platform/backend/samples.py)를 골라 한 세계 · 한 그래프에 차례로 넣는다(흐름 wb_lib)
 python platform/backend/system_server.py --probe         # 원본 실호출 경로 · 가짜 응답기(전송 0)
 python platform/tools/precheck.py                        # 사전 점검(설치 직후 · 결과 txt 하나)
 python platform/tools/system_guard.py                    # 사본 지킴(git 없으면 해시 대조)

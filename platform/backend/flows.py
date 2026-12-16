@@ -11,6 +11,8 @@
 """
 from __future__ import annotations
 
+import samples
+
 RAW = "tests/fixtures/raw/"
 
 
@@ -298,6 +300,14 @@ FLOWS += [
              "열 ↔ 필드를 고친다(register review --instruct) → ④ 등록 확정 → ⑤ 같은 파일 인입(--step). mock에서 새 이름의 LLM 생성은 "
              "초안이 없어 멈춘다(원본 D-10) — 실호출을 켜거나 기본 어댑터를 고른다.",
      "sites": ["register.view(격자 · 지시 글)", "ingest.go.step", "ingest.go.judge_preview", "ingest.go.write_result"]},
+]
+
+#: **견본 묶음**(wb_lib) — 레포 견본(`samples.py`)을 첫 화면에서 하나씩 골라 **같은 세계**에 넣는다(올리기 0). 고를 때마다 서버가 그 견본의
+#: 원본 CLI 줄(형식이 없으면 등록 줄부터)을 이 세계에 붙여 돈다(`World.lib_add`) — 결과는 같은 그래프에 쌓인다. 「처음부터 다시」 = 새 세계.
+FLOWS += [
+    {"id": "wb_lib", "func": "작업대", "stage": "lib", "label": "견본 하나씩 넣어 보기 — 같은 그래프에 쌓기", "doc": None,
+     "pre": samples.PRE, "steps": [], "then": ["lib_add"],
+     "hint": "견본을 고르면 그 문서를 원본 CLI 순서 그대로(형식이 없으면 등록 → 확정 → 인입) 이 세계에 넣습니다. 묻는 자리는 기본 답(CLI의 Enter)으로 넘깁니다."},
 ]
 
 BY_ID = {f["id"]: f for f in FLOWS}

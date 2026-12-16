@@ -1,0 +1,48 @@
+{
+ "what": "견본 하나 넣기 — TWD01 탭용접 미용착 불량 개선 보고 (등록) · 첫 화면 견본 목록에서 고름 · mock",
+ "flow": "wb_lib",
+ "stages": [
+  {
+   "name": "TWD01 탭용접 미용착 불량 개선 보고 넣기",
+   "screen": {
+    "more": "lib_add",
+    "text": "twd01"
+   },
+   "cli": [
+    {
+     "argv": [
+      "register",
+      "generate",
+      "btwd",
+      "process",
+      "{GEN}/TWD01.pptx",
+      "--allow-mock"
+     ],
+     "auto": true
+    },
+    {
+     "argv": [
+      "register",
+      "confirm",
+      "btwd",
+      "--by",
+      "작업대",
+      "--allow-mock"
+     ],
+     "auto": true
+    },
+    {
+     "argv": [
+      "ingest-file",
+      "{GEN}/TWD01.pptx",
+      "--doc-type",
+      "btwd",
+      "--allow-mock",
+      "--step"
+     ],
+     "auto": true
+    }
+   ]
+  }
+ ]
+}

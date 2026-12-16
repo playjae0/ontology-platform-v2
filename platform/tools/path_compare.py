@@ -327,12 +327,13 @@ def screen_path(sc, name=""):
             if bad:                                         # 정보층 패널 조작(화면) — CLI 경로는 같은 함수로 파일을 고친다
                 out.append({"rc": f"화면 거부 — {bad.get('why')}", "needs": [], "snap": {}, "llm": None})
                 break
+            n0 = len(s["steps"])                           # 이 단계가 붙이는 줄의 첫 번호 — 「더」 한 번이 여러 줄을 붙여도(견본 넣기) 다 잰다
             r = api.post("/api/start", {}) if sv.get("start") else api.post("/api/more", {"kind": sv["more"], "text": sv.get("text", "")})
             if not r.get("ok"):
                 out.append({"rc": f"화면 거부 — {r.get('why')}", "needs": [], "snap": {}, "llm": None})
                 break
             s = api.get("/api/state")
-            step0 = len(s["steps"]) - 1 if not sv.get("start") else 0
+            step0 = n0 if not sv.get("start") else 0
             needs, t0, ver = [], time.time(), s["ver"]
             while True:
                 s = api.get(f"/api/state?since={ver}&wait=5")

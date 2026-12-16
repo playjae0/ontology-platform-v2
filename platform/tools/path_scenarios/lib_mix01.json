@@ -1,0 +1,47 @@
+{
+ "what": "견본 하나 넣기 — MIX01 설비 사양서(여러 시트) (인입) · 첫 화면 견본 목록에서 고름 · mock",
+ "flow": "wb_lib",
+ "stages": [
+  {
+   "name": "MIX01 설비 사양서(여러 시트) 넣기",
+   "screen": {
+    "more": "lib_add",
+    "text": "mix01"
+   },
+   "cli": [
+    {
+     "argv": [
+      "register",
+      "generate",
+      "brfq",
+      "process",
+      "tests/fixtures/raw/RFQ01.xlsx",
+      "--allow-mock"
+     ],
+     "auto": true
+    },
+    {
+     "argv": [
+      "register",
+      "confirm",
+      "brfq",
+      "--by",
+      "작업대",
+      "--allow-mock"
+     ],
+     "auto": true
+    },
+    {
+     "argv": [
+      "ingest-file",
+      "tests/fixtures/raw/MIX01.xlsx",
+      "--doc-type",
+      "brfq",
+      "--allow-mock"
+     ],
+     "auto": true
+    }
+   ]
+  }
+ ]
+}
