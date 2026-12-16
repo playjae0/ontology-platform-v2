@@ -142,13 +142,14 @@ WB.idleBox=()=>{const S=WB.ST, f=WB.flow();
 WB.THEN={confirm:'등록 확정',ingest:'인입 시작(추출 · 쓰기)'};
 WB.lastCmd=()=>{const s=WB.ST?.steps||[];return (s[s.length-1]?.cmd||[]).join(' ')};
 WB.thenActs=(only)=>{const f=WB.flow(), S=WB.ST, last=WB.lastCmd();if(S.running)return '';
- const can=(f.then||[]).filter(k=>WB.THEN[k]&&(!only||only.includes(k))).filter(k=>k==='confirm'?/^register (generate|review)/.test(last)&&S.rc===0:k==='ingest'?(S.rc===0&&(/^register confirm/.test(last)||/--split-only/.test(last))):true);
+ const can=(f.then||[]).filter(k=>WB.THEN[k]&&(!only||only.includes(k))).filter(k=>k==='confirm'?/^register (generate|review)/.test(last)&&S.rc===0:k==='ingest'?(S.rc===0&&(/^register confirm/.test(last)||/--split-only/.test(last)||/^bootstrap$/.test(last))):true);
  return can.length?`<div class="acts">${can.map((k,i)=>WB.btn(WB.THEN[k],`data-then="${k}"`,i===0?'go':'')).join('')}</div>`:''};
 WB.bindThen=root=>root.querySelectorAll('[data-then]').forEach(b=>b.onclick=()=>WB.more(b.dataset.then,''));
 WB.logHtml=()=>{const L=WB.gateLog();return L.length?`<ul class="log">${L.map(n=>`<li><span class="t">${esc(WB.stageList().find(x=>x[0]===WB.stageOfNeed(n))?.[1]||'')}</span><span>${esc(WB.gateText(n))}</span></li>`).join('')}</ul>`:''};
 
 // ---------------------------------------------------------------- 원문(왼쪽)
-WB.renderLeft=()=>{const G=WB.GRID, L=$('left');
+WB.leftOf={};
+WB.renderLeft=()=>{const G=WB.GRID, L=$('left');if(WB.leftOf[WB.kind()])return WB.leftOf[WB.kind()](L);
  if(!G){L.innerHTML='<div class="pane">원문을 읽는 중…</div>';return}
  if(G.none||G.error){L.innerHTML=`<div class="pane"><b>원문 없음</b><p class="small">${esc(G.note||G.error||'')}</p></div>`;return}
  if(G.slides)return WB.renderSlides(L);
@@ -200,7 +201,7 @@ WB.upload=async f=>{const data=await new Promise(res=>{const r=new FileReader();
 // ---------------------------------------------------------------- 문서 열기 · 시작
 WB.open=async flow=>{WB.UI={...WB.UI,screen:'work',sheet:0,sel:null,lit:null,err:''};WB.V={};WB.vFor={};
  await WB.api('/api/flow',{flow});await WB.api('/api/gates',{auto:true,hold:false});
- const d=WB.DOCS.find(x=>x.flow===flow);if(d?.kind!=='layer')await WB.api('/api/start',{});
+ await WB.api('/api/start',{});
  location.hash=flow};
 WB.start=async()=>{await WB.api('/api/gates',{auto:true,hold:false});const r=await WB.api('/api/start',{});if(!r.ok){WB.UI.err=r.why;WB.render()}};
 
