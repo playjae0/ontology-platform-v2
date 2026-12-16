@@ -52,11 +52,25 @@ WB.goCell=(sheetName,A)=>{const G=WB.GRID;if(!G?.sheets)return;const i=G.sheets.
 WB.goRow=(sheetName,r)=>WB.goCell(sheetName,'A'+r);
 
 // ---------------------------------------------------------------- 슬라이드
+// 표 · 차트 상자 — 리더가 낸 글(표 「a | b」 줄 · 차트 「분류: 계열 값 · …」 줄)을 원문 꼴로 다시 그린다(글은 그대로 · 화면만)
+WB.shapeBody=p=>{const t=String(p.text||'');
+ if(p.kind==='table'){const rows=t.split('\n').filter(Boolean).map(r=>r.split(' | '));
+  return `<table class="stb">${rows.map((r,i)=>`<tr>${r.map(c=>i?`<td>${esc(c)}</td>`:`<th>${esc(c)}</th>`).join('')}</tr>`).join('')}</table>`}
+ if(p.kind==='chart'){const ls=t.split('\n'), m=/^\[차트: (.*)\] 종류 (\S+)/.exec(ls[0]||'');if(!m)return esc(t.slice(0,160));
+  const cats=[], ser={};for(const ln of ls.slice(1)){const i=ln.indexOf(': ');if(i<0)continue;cats.push(ln.slice(0,i));
+   for(const part of ln.slice(i+2).split(' · ')){const k=part.lastIndexOf(' ');const nm=part.slice(0,k), v=parseFloat(part.slice(k+1));(ser[nm]=ser[nm]||[]).push(isNaN(v)?0:v)}}
+  const names=Object.keys(ser), mx=Math.max(...names.flatMap(n=>ser[n]),1), W=300, H=120, x0=24, y0=104, cw=(W-x0-6)/Math.max(cats.length,1), Y=v=>y0-v/mx*88;
+  const col=['var(--acc)','#e8a400','#7a8ca0'];let g='';
+  if(/LINE/.test(m[2]))names.forEach((n,j)=>{const pt=ser[n].map((v,i)=>`${x0+cw*(i+.5)},${Y(v)}`);g+=`<polyline points="${pt.join(' ')}" fill="none" stroke="${col[j%3]}" stroke-width="2"/>`+pt.map(q=>`<circle cx="${q.split(',')[0]}" cy="${q.split(',')[1]}" r="2.5" fill="${col[j%3]}"/>`).join('')});
+  else{const bw=cw*.7/Math.max(names.length,1);names.forEach((n,j)=>ser[n].forEach((v,i)=>{g+=`<rect x="${x0+cw*i+cw*.15+bw*j}" y="${Y(v)}" width="${bw-1}" height="${y0-Y(v)}" fill="${col[j%3]}"/>`}))}
+  const lab=cats.map((c,i)=>`<text x="${x0+cw*(i+.5)}" y="${y0+11}" text-anchor="middle">${esc(c)}</text>`).join('');
+  return `<div class="sch"><b>${esc(m[1])}</b><svg viewBox="0 0 ${W} ${H+4}" preserveAspectRatio="none"><line x1="${x0}" y1="${y0}" x2="${W}" y2="${y0}" stroke="currentColor" stroke-opacity=".3"/><text x="2" y="${Y(mx)+3}">${mx}</text>${g}${lab}</svg>${names.length>1?`<small>${names.map((n,j)=>`<i style="background:${col[j%3]}"></i>${esc(n)}`).join(' ')}</small>`:''}</div>`}
+ return esc(t.slice(0,160))};
 WB.renderSlides=L=>{const G=WB.GRID, [W,H]=G.slide_size||[12192000,6858000];
  const out=G.slides.map(s=>{const M={shapes:{},side:'',cur:false,cls:''};
   for(const f of WB.slideMarks){const x=f(s)||{};Object.assign(M.shapes,x.shapes||{});if(x.side)M.side+=x.side;if(x.cur)M.cur=true;if(x.cls)M.cls+=' '+x.cls}
   const shp=(s.shapes||[]).map(p=>{const m=M.shapes[p.id]||{};const st=`left:${p.left/W*100}%;top:${p.top/H*100}%;width:${Math.max(p.width/W*100,2)}%;height:${Math.max(p.height/H*100,3)}%`;
-   return `<div class="shp ${esc(p.kind||'')} ${m.cls||''} ${WB.H().shape?'click':''} ${WB.UI.lit===p.id?'lit':''}" data-shape="${esc(p.id)}" data-slide="${s.index}" style="${st}" title="${esc(m.title||p.text||p.kind||'')}">${p.kind==='picture'?(G.images?.[p.id]?`<img class="pimg" src="/api/img/${esc(G.images[p.id])}" alt="${esc(p.id)} 원본 그림" loading="lazy">`:'[그림]'):esc(String(p.text||'').slice(0,160))}${m.badge?`<span class="badge">${esc(m.badge)}</span>`:''}<span class="sid">${esc(p.id)}</span></div>`}).join('');
+   return `<div class="shp ${esc(p.kind||'')} ${m.cls||''} ${WB.H().shape?'click':''} ${WB.UI.lit===p.id?'lit':''}" data-shape="${esc(p.id)}" data-slide="${s.index}" style="${st}" title="${esc(m.title||p.text||p.kind||'')}">${p.kind==='picture'?(G.images?.[p.id]?`<img class="pimg" src="/api/img/${esc(G.images[p.id])}" alt="${esc(p.id)} 원본 그림" loading="lazy">`:'[그림]'):WB.shapeBody(p)}${m.badge?`<span class="badge">${esc(m.badge)}</span>`:''}<span class="sid">${esc(p.id)}</span></div>`}).join('');
   return `<div class="slide ${M.cur?'cur':''} ${M.cls}" id="sl${s.index}"><div class="k">${s.index}쪽${s.hidden?' · 숨김':''} — ${esc(s.title||'(제목 없음)')}</div>
    <div class="canvas" style="aspect-ratio:${W}/${H}">${shp}</div><div class="sside">${M.side||`<span class="t">${esc(s.layout||'')}</span>`}</div></div>`}).join('');
  L.innerHTML=`${WB.fileBar(`<span class="small">${G.slides.length}쪽${G.deck_title?' · '+esc(G.deck_title):''}</span>`)}<div class="slides">${out}</div>`;

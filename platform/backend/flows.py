@@ -149,6 +149,15 @@ FLOWS = [
      "then": ["confirm", "interpret", "ingest"],
      "sites": ["register.basic", "ingest.go.step", "ingest.deck", "ingest.interpret", "ingest.go.extract", "ingest.human_gate",
                "ingest.go.write_result"]},
+    # 노코드 작업대 실무형 덱 — 탭용접 미용착 불량 개선 보고(창작 10장 · 표 3 · 그림 4 · 차트 2). 쪽 해석 · 덱 구조 · 추출은 이 덱에 맞춘 가짜 답.
+    {"id": "wb_work", "func": "작업대", "stage": "reg", "reg_type": "btwd", "layer": "process",
+     "label": "실무형 덱(pptx) — 탭용접 미용착 불량 개선 보고 10장: 등록 → 덱 구조 · 쪽 해석 → 인입(추출 · 쓰기)", "doc": "{GEN}/TWD01.pptx",
+     "pre": [{"copy": PC + "docs/TWD01.pptx", "to": "TWD01.pptx"}, {"hint": PC + "hints/TWD01@deck.json"},
+             {"hint": PC + "hints/TWD01@interpret.json"}, {"hint": PC + "hints/TWD01.json"}],
+     "steps": _ask(_gen("btwd", "process", "{GEN}/TWD01.pptx")),
+     "then": ["confirm", "interpret", "ingest"],
+     "sites": ["register.basic", "ingest.go.step", "ingest.deck", "ingest.interpret", "ingest.go.extract", "ingest.human_gate",
+               "ingest.go.write_result"]},
     # 노코드 작업대 엑셀 산문 — ① 등록(시트 역할 → 형태 판정 · 고정 어댑터 권유 → 원문 위 청크) → ② 등록 확정 → ③ 인입.
     {"id": "wb_prose", "func": "작업대", "stage": "reg", "reg_type": "brfq", "layer": "process",
      "label": "RFQ01 설비 견적 요청서 — 등록(시트 역할 · 형태 판정 · 고정 어댑터) → 확정 → 인입 → 결과, 한 문서로", "doc": RAW + "RFQ01.xlsx",
@@ -318,5 +327,7 @@ WB_DOCS = [
      "task": "시트 역할 → 구조 고치기 → 추출 → 결과", "real": False},
     {"flow": "ppt_wb", "kind": "ppt", "name": "B233S 시험 덱", "file": "B233S.pptx", "task": "등록 → 덱 구조 → 쪽 해석 → 인입(추출 · 쓰기) → 결과", "real": True},
     {"flow": "wb_plain", "kind": "ppt", "name": "PLAIN01 운영 회의 덱(공정 표기 없음)", "file": "PLAIN01.pptx", "task": "등록 → 덱 구조(공정 칸 접힘) → 쪽 해석 → 인입", "real": False},
+    {"flow": "wb_work", "kind": "ppt", "name": "TWD01 탭용접 미용착 불량 개선 보고(실무형 10장)", "file": "TWD01.pptx",
+     "task": "등록 → 덱 구조 → 쪽 해석 → 인입(추출 · 쓰기) → 결과", "real": False},
     {"flow": "wb_boot", "kind": "layer", "name": "정보층", "file": None, "task": "층 · 카테고리 · home 선언 → 미리 보기 → 적용", "real": True},
 ]

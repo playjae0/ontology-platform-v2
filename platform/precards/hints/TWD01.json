@@ -1,0 +1,175 @@
+{
+ "슬라이드 3": {
+  "entities": [
+   {
+    "surface": "탭용접",
+    "category": "Process"
+   }
+  ],
+  "relations": []
+ },
+ "슬라이드 4": {
+  "entities": [
+   {
+    "surface": "노칭",
+    "category": "Process"
+   },
+   {
+    "surface": "스태킹",
+    "category": "Process"
+   },
+   {
+    "surface": "탭용접",
+    "category": "Process"
+   },
+   {
+    "surface": "패키징",
+    "category": "Process"
+   },
+   {
+    "surface": "main용접",
+    "category": "Process"
+   },
+   {
+    "surface": "vision check",
+    "category": "Process"
+   }
+  ],
+  "relations": [
+   {
+    "src": "노칭",
+    "rel": "precedes",
+    "dst": "스태킹"
+   },
+   {
+    "src": "스태킹",
+    "rel": "precedes",
+    "dst": "탭용접"
+   },
+   {
+    "src": "탭용접",
+    "rel": "precedes",
+    "dst": "패키징"
+   },
+   {
+    "src": "main용접",
+    "rel": "part_of",
+    "dst": "탭용접"
+   }
+  ]
+ },
+ "S5-TB1": {
+  "entities": [
+   {
+    "surface": "vision check",
+    "category": "Process"
+   },
+   {
+    "surface": "pre vision",
+    "category": "Process"
+   }
+  ],
+  "relations": [
+   {
+    "src": "vision check",
+    "rel": "part_of",
+    "dst": "탭용접"
+   }
+  ]
+ },
+ "슬라이드 6": {
+  "entities": [
+   {
+    "surface": "노칭 타발",
+    "category": "Process"
+   },
+   {
+    "surface": "노칭 금형",
+    "category": "Unit"
+   },
+   {
+    "surface": "main용접",
+    "category": "Process"
+   }
+  ],
+  "relations": [
+   {
+    "src": "노칭 타발",
+    "rel": "part_of",
+    "dst": "노칭"
+   }
+  ]
+ },
+ "S6-TB1": {
+  "entities": [
+   {
+    "surface": "버 높이",
+    "category": "Property"
+   }
+  ],
+  "relations": [
+   {
+    "src": "노칭 타발",
+    "rel": "has_property",
+    "dst": "버 높이"
+   }
+  ]
+ },
+ "S7-TB1": {
+  "entities": [
+   {
+    "surface": "노칭 타발",
+    "category": "Process"
+   },
+   {
+    "surface": "노칭 비전검사",
+    "category": "Process"
+   },
+   {
+    "surface": "main용접",
+    "category": "Process"
+   },
+   {
+    "surface": "vision check",
+    "category": "Process"
+   },
+   {
+    "surface": "가압력",
+    "category": "Property"
+   }
+  ],
+  "relations": [
+   {
+    "src": "main용접",
+    "rel": "has_property",
+    "dst": "가압력"
+   }
+  ]
+ },
+ "슬라이드 8": {
+  "entities": [
+   {
+    "surface": "노칭 타발 금형",
+    "category": "Unit"
+   },
+   {
+    "surface": "비전검사",
+    "category": "Process"
+   }
+  ],
+  "relations": []
+ },
+ "슬라이드 10": {
+  "entities": [
+   {
+    "surface": "적층",
+    "category": "Process"
+   },
+   {
+    "surface": "사이드 실링",
+    "category": "Process"
+   }
+  ],
+  "relations": []
+ }
+}

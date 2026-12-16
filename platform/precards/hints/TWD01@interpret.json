@@ -1,0 +1,1180 @@
+{
+ "pages": {
+  "1": {
+   "head": {
+    "title": "탭 용접 미용착 불량 개선 결과 보고",
+    "role": "표지",
+    "continues": false,
+    "inherited": []
+   },
+   "detail": [
+    {
+     "text": "셀 조립1팀의 11월 공정 회의 보고 표지다",
+     "boxes": [
+      "S1-T1",
+      "S1-ST1"
+     ],
+     "basis": "보임"
+    }
+   ],
+   "figures": [],
+   "objects": [],
+   "relations": [],
+   "numbers": [],
+   "refs": [],
+   "summary": [
+    {
+     "text": "탭 용접 미용착 불량을 어떻게 줄였는지 보고하는 덱의 표지다.",
+     "boxes": [
+      "S1-T1"
+     ]
+    }
+   ],
+   "closer": [],
+   "flags": []
+  },
+  "2": {
+   "head": {
+    "title": "목차",
+    "role": "목차",
+    "continues": false,
+    "inherited": []
+   },
+   "detail": [
+    {
+     "text": "배경 · 공정 흐름과 불량 유형 · 원인 · 조치 · 효과와 후속 다섯 꼭지다",
+     "boxes": [
+      "S2-B1"
+     ],
+     "basis": "보임"
+    }
+   ],
+   "figures": [],
+   "objects": [],
+   "relations": [],
+   "numbers": [],
+   "refs": [],
+   "summary": [
+    {
+     "text": "다섯 꼭지로 보고한다.",
+     "boxes": [
+      "S2-B1"
+     ]
+    }
+   ],
+   "closer": [],
+   "flags": []
+  },
+  "3": {
+   "head": {
+    "title": "배경 — 탭 용접 미용착 불량률 상승",
+    "role": "배경",
+    "continues": false,
+    "inherited": []
+   },
+   "detail": [
+    {
+     "text": "10월 2주차부터 미용착 불량률이 0.8%에서 2.1%로 올랐다",
+     "boxes": [
+      "S3-B1"
+     ],
+     "basis": "보임"
+    },
+    {
+     "text": "같은 기간 노칭 금형 교체 주기가 늘었다",
+     "boxes": [
+      "S3-B1"
+     ],
+     "basis": "보임"
+    },
+    {
+     "text": "주차별 꺾은선이 W41부터 가파르게 오른다",
+     "boxes": [
+      "S3-CH1"
+     ],
+     "basis": "보임"
+    }
+   ],
+   "figures": [
+    {
+     "boxes": [
+      "S3-CH1"
+     ],
+     "what": "W38~W45 주차별 미용착 불량률 꺾은선",
+     "seen": [
+      {
+       "text": "W41부터 오르고 W44에 2.1%로 가장 높다",
+       "basis": "보임"
+      }
+     ],
+     "unreadable": null
+    }
+   ],
+   "objects": [
+    {
+     "name": "탭용접",
+     "surface": "탭 용접",
+     "what": "불량이 난 작업",
+     "split_from": null,
+     "belongs": [],
+     "aliases": [],
+     "boxes": []
+    },
+    {
+     "name": "미용착",
+     "surface": "미용착",
+     "what": "불량 유형",
+     "split_from": null,
+     "belongs": [
+      {
+       "to": "탭용접",
+       "clue": "구획"
+      }
+     ],
+     "aliases": [],
+     "boxes": [
+      "S3-B1"
+     ]
+    },
+    {
+     "name": "노칭 금형",
+     "surface": "노칭 금형",
+     "what": null,
+     "split_from": null,
+     "belongs": [
+      {
+       "to": "노칭",
+       "clue": "구획"
+      }
+     ],
+     "aliases": [],
+     "boxes": [
+      "S3-B1"
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "text": "노칭 금형 교체 주기 증가와 미용착 불량률 상승이 같은 기간에 일어남",
+     "boxes": [
+      "S3-B1"
+     ],
+     "basis": "추론"
+    }
+   ],
+   "numbers": [
+    {
+     "item": "미용착 불량률",
+     "value": "0.8% → 2.1%",
+     "unit": null,
+     "target": "미용착",
+     "quote": "0.8%에서 2.1%로",
+     "nature": "결론",
+     "boxes": [
+      "S3-B1"
+     ]
+    }
+   ],
+   "refs": [],
+   "summary": [
+    {
+     "text": "10월 중순부터 탭용접 미용착 불량률이 두 배 넘게 올랐다.",
+     "boxes": [
+      "S3-B1",
+      "S3-CH1"
+     ]
+    }
+   ],
+   "closer": [],
+   "flags": []
+  },
+  "4": {
+   "head": {
+    "title": "조립 공정 흐름",
+    "role": "공정 설명",
+    "continues": false,
+    "inherited": []
+   },
+   "detail": [
+    {
+     "text": "조립은 노칭 → 스태킹 → 탭용접 → 패키징 순서다",
+     "boxes": [
+      "S4-B1"
+     ],
+     "basis": "보임"
+    },
+    {
+     "text": "흐름도는 네 공정 중 셋째(탭용접)를 붉게 표시한다",
+     "boxes": [
+      "S4-P1"
+     ],
+     "basis": "추론"
+    },
+    {
+     "text": "미용착은 main용접에서 생기고 vision check에서 검출된다",
+     "boxes": [
+      "S4-B2"
+     ],
+     "basis": "보임"
+    }
+   ],
+   "figures": [
+    {
+     "boxes": [
+      "S4-P1"
+     ],
+     "what": "네 공정 상자와 화살표의 흐름도",
+     "seen": [
+      {
+       "text": "상자 네 개 · 셋째 상자만 붉은색",
+       "basis": "보임"
+      }
+     ],
+     "unreadable": null
+    }
+   ],
+   "objects": [
+    {
+     "name": "노칭",
+     "surface": "노칭",
+     "what": null,
+     "split_from": null,
+     "belongs": [],
+     "aliases": [],
+     "boxes": [
+      "S4-B1"
+     ]
+    },
+    {
+     "name": "스태킹",
+     "surface": "스태킹",
+     "what": null,
+     "split_from": null,
+     "belongs": [],
+     "aliases": [],
+     "boxes": [
+      "S4-B1"
+     ]
+    },
+    {
+     "name": "탭용접",
+     "surface": "탭용접",
+     "what": null,
+     "split_from": null,
+     "belongs": [],
+     "aliases": [],
+     "boxes": [
+      "S4-B1"
+     ]
+    },
+    {
+     "name": "패키징",
+     "surface": "패키징",
+     "what": null,
+     "split_from": null,
+     "belongs": [],
+     "aliases": [],
+     "boxes": [
+      "S4-B1"
+     ]
+    },
+    {
+     "name": "main용접",
+     "surface": "main용접",
+     "what": null,
+     "split_from": null,
+     "belongs": [
+      {
+       "to": "탭용접",
+       "clue": "구획"
+      }
+     ],
+     "aliases": [],
+     "boxes": [
+      "S4-B2"
+     ]
+    },
+    {
+     "name": "vision check",
+     "surface": "vision check",
+     "what": null,
+     "split_from": null,
+     "belongs": [
+      {
+       "to": "탭용접",
+       "clue": "구획"
+      }
+     ],
+     "aliases": [],
+     "boxes": [
+      "S4-B2"
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "text": "노칭 → 스태킹 → 탭용접 → 패키징 (순서)",
+     "boxes": [
+      "S4-B1",
+      "S4-P1"
+     ],
+     "basis": "보임"
+    },
+    {
+     "text": "main용접에서 생긴 미용착을 vision check가 검출",
+     "boxes": [
+      "S4-B2"
+     ],
+     "basis": "보임"
+    }
+   ],
+   "numbers": [],
+   "refs": [],
+   "summary": [
+    {
+     "text": "조립 네 공정의 순서와 미용착이 생기고 잡히는 단계를 보인다.",
+     "boxes": [
+      "S4-B1",
+      "S4-B2"
+     ]
+    }
+   ],
+   "closer": [],
+   "flags": []
+  },
+  "5": {
+   "head": {
+    "title": "불량 유형별 현황 (10월 2~4주)",
+    "role": "현황",
+    "continues": false,
+    "inherited": []
+   },
+   "detail": [
+    {
+     "text": "미용착이 58%로 가장 많다",
+     "boxes": [
+      "S5-B1"
+     ],
+     "basis": "보임"
+    },
+    {
+     "text": "미용착 412건 · 용접 버 156건 · 탭 접힘 89건 · 기타 51건",
+     "boxes": [
+      "S5-TB1"
+     ],
+     "basis": "보임"
+    }
+   ],
+   "figures": [],
+   "objects": [
+    {
+     "name": "미용착",
+     "surface": "미용착",
+     "what": "불량 유형",
+     "split_from": null,
+     "belongs": [
+      {
+       "to": "탭용접",
+       "clue": "구획"
+      }
+     ],
+     "aliases": [],
+     "boxes": [
+      "S5-TB1"
+     ]
+    },
+    {
+     "name": "용접 버",
+     "surface": "용접 버",
+     "what": "불량 유형",
+     "split_from": null,
+     "belongs": [
+      {
+       "to": "탭용접",
+       "clue": "구획"
+      }
+     ],
+     "aliases": [],
+     "boxes": [
+      "S5-TB1"
+     ]
+    },
+    {
+     "name": "탭 접힘",
+     "surface": "탭 접힘",
+     "what": "불량 유형",
+     "split_from": null,
+     "belongs": [
+      {
+       "to": "탭용접",
+       "clue": "구획"
+      }
+     ],
+     "aliases": [],
+     "boxes": [
+      "S5-TB1"
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "text": "미용착 · 용접 버는 vision check에서, 탭 접힘은 pre vision에서 검출",
+     "boxes": [
+      "S5-TB1"
+     ],
+     "basis": "보임"
+    }
+   ],
+   "numbers": [
+    {
+     "item": "미용착 건수",
+     "value": "412",
+     "unit": "건",
+     "target": "미용착",
+     "quote": "412",
+     "nature": "결론",
+     "boxes": [
+      "S5-TB1"
+     ]
+    },
+    {
+     "item": "미용착 비율",
+     "value": "58",
+     "unit": "%",
+     "target": "미용착",
+     "quote": "58%",
+     "nature": "결론",
+     "boxes": [
+      "S5-B1",
+      "S5-TB1"
+     ]
+    }
+   ],
+   "refs": [
+    {
+     "boxes": [
+      "S5-TB1"
+     ],
+     "what": "불량 유형별 건수 · 비율 · 검출 단계 — 원문 표"
+    }
+   ],
+   "summary": [
+    {
+     "text": "미용착이 불량의 절반 이상이다.",
+     "boxes": [
+      "S5-B1"
+     ]
+    }
+   ],
+   "closer": [],
+   "flags": []
+  },
+  "6": {
+   "head": {
+    "title": "원인 분석 — 노칭 타발 버",
+    "role": "원인 분석",
+    "continues": false,
+    "inherited": []
+   },
+   "detail": [
+    {
+     "text": "노칭 타발 금형이 마모되면 탭 가장자리에 버가 생긴다",
+     "boxes": [
+      "S6-B1"
+     ],
+     "basis": "보임"
+    },
+    {
+     "text": "버가 있는 탭은 main용접에서 접촉 면적이 줄어 미용착이 된다",
+     "boxes": [
+      "S6-B1"
+     ],
+     "basis": "보임"
+    },
+    {
+     "text": "버 높이는 금형 사용 150만 타에서 24μm로 기준 15μm를 넘는다",
+     "boxes": [
+      "S6-TB1"
+     ],
+     "basis": "보임"
+    },
+    {
+     "text": "그림은 판 끝의 톱니 모양 버를 붉은 원으로 짚는다",
+     "boxes": [
+      "S6-P1"
+     ],
+     "basis": "추론"
+    }
+   ],
+   "figures": [
+    {
+     "boxes": [
+      "S6-P1"
+     ],
+     "what": "전극 탭 가장자리 버 도식",
+     "seen": [
+      {
+       "text": "판 끝 톱니 · 붉은 원 표시",
+       "basis": "보임"
+      }
+     ],
+     "unreadable": null
+    }
+   ],
+   "objects": [
+    {
+     "name": "노칭 타발",
+     "surface": "노칭 타발",
+     "what": null,
+     "split_from": null,
+     "belongs": [
+      {
+       "to": "노칭",
+       "clue": "구획"
+      }
+     ],
+     "aliases": [],
+     "boxes": [
+      "S6-B1"
+     ]
+    },
+    {
+     "name": "금형",
+     "surface": "금형",
+     "what": null,
+     "split_from": null,
+     "belongs": [
+      {
+       "to": "노칭 타발",
+       "clue": "구획"
+      }
+     ],
+     "aliases": [],
+     "boxes": [
+      "S6-B1"
+     ]
+    },
+    {
+     "name": "버 높이",
+     "surface": "버 높이",
+     "what": "관리 항목",
+     "split_from": null,
+     "belongs": [
+      {
+       "to": "노칭 타발",
+       "clue": "구획"
+      }
+     ],
+     "aliases": [],
+     "boxes": [
+      "S6-TB1"
+     ]
+    },
+    {
+     "name": "main용접",
+     "surface": "main용접",
+     "what": null,
+     "split_from": null,
+     "belongs": [
+      {
+       "to": "탭용접",
+       "clue": "구획"
+      }
+     ],
+     "aliases": [],
+     "boxes": [
+      "S6-B1"
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "text": "금형 마모 → 버 발생 → main용접 접촉 면적 감소 → 미용착",
+     "boxes": [
+      "S6-B1"
+     ],
+     "basis": "보임"
+    },
+    {
+     "text": "금형 사용 타수가 늘면 버 높이가 커진다",
+     "boxes": [
+      "S6-TB1"
+     ],
+     "basis": "보임"
+    }
+   ],
+   "numbers": [
+    {
+     "item": "버 높이 관리 기준",
+     "value": "≤ 15",
+     "unit": "μm",
+     "target": "버 높이",
+     "quote": "15 이하",
+     "nature": "기준값",
+     "boxes": [
+      "S6-TB1"
+     ]
+    },
+    {
+     "item": "150만 타 버 높이",
+     "value": "24",
+     "unit": "μm",
+     "target": "버 높이",
+     "quote": "24",
+     "nature": "결론",
+     "boxes": [
+      "S6-TB1"
+     ]
+    }
+   ],
+   "refs": [],
+   "summary": [
+    {
+     "text": "노칭 타발 금형 마모로 생긴 버가 미용착의 원인이다.",
+     "boxes": [
+      "S6-B1",
+      "S6-TB1"
+     ]
+    }
+   ],
+   "closer": [
+    {
+     "boxes": [
+      "S6-P1"
+     ],
+     "area": null,
+     "why": "버 크기를 그림에서 잴 수 없다"
+    }
+   ],
+   "flags": []
+  },
+  "7": {
+   "head": {
+    "title": "개선 조치",
+    "role": "조치 계획",
+    "continues": false,
+    "inherited": []
+   },
+   "detail": [
+    {
+     "text": "금형 교체 주기를 150만에서 90만 타로 줄였다",
+     "boxes": [
+      "S7-TB1"
+     ],
+     "basis": "보임"
+    },
+    {
+     "text": "노칭 비전검사에 버 높이 판정(15μm)을 넣었다",
+     "boxes": [
+      "S7-TB1"
+     ],
+     "basis": "보임"
+    },
+    {
+     "text": "main용접 가압력을 0.30에서 0.35 MPa로 올렸다",
+     "boxes": [
+      "S7-TB1"
+     ],
+     "basis": "보임"
+    },
+    {
+     "text": "vision check의 미용착 판정 기준을 다시 정했다",
+     "boxes": [
+      "S7-TB1"
+     ],
+     "basis": "보임"
+    },
+    {
+     "text": "네 조치 모두 11월 중순까지 끝났고 표준서 개정은 대기다",
+     "boxes": [
+      "S7-B1"
+     ],
+     "basis": "보임"
+    }
+   ],
+   "figures": [],
+   "objects": [
+    {
+     "name": "노칭 타발",
+     "surface": "노칭 타발",
+     "what": null,
+     "split_from": null,
+     "belongs": [
+      {
+       "to": "노칭",
+       "clue": "구획"
+      }
+     ],
+     "aliases": [],
+     "boxes": [
+      "S7-TB1"
+     ]
+    },
+    {
+     "name": "노칭 비전검사",
+     "surface": "노칭 비전검사",
+     "what": null,
+     "split_from": null,
+     "belongs": [
+      {
+       "to": "노칭",
+       "clue": "구획"
+      }
+     ],
+     "aliases": [],
+     "boxes": [
+      "S7-TB1"
+     ]
+    },
+    {
+     "name": "main용접",
+     "surface": "main용접",
+     "what": null,
+     "split_from": null,
+     "belongs": [
+      {
+       "to": "탭용접",
+       "clue": "구획"
+      }
+     ],
+     "aliases": [],
+     "boxes": [
+      "S7-TB1"
+     ]
+    },
+    {
+     "name": "vision check",
+     "surface": "vision check",
+     "what": null,
+     "split_from": null,
+     "belongs": [
+      {
+       "to": "탭용접",
+       "clue": "구획"
+      }
+     ],
+     "aliases": [],
+     "boxes": [
+      "S7-TB1"
+     ]
+    },
+    {
+     "name": "가압력",
+     "surface": "가압력",
+     "what": "관리 항목",
+     "split_from": null,
+     "belongs": [
+      {
+       "to": "main용접",
+       "clue": "구획"
+      }
+     ],
+     "aliases": [],
+     "boxes": [
+      "S7-TB1"
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "text": "조치마다 대상 공정 · 담당 팀 · 완료일이 짝지어짐",
+     "boxes": [
+      "S7-TB1"
+     ],
+     "basis": "보임"
+    }
+   ],
+   "numbers": [
+    {
+     "item": "금형 교체 주기",
+     "value": "150만 → 90만",
+     "unit": "타",
+     "target": "노칭 타발",
+     "quote": "150만 → 90만 타",
+     "nature": "결론",
+     "boxes": [
+      "S7-TB1"
+     ]
+    },
+    {
+     "item": "가압력",
+     "value": "0.30 → 0.35",
+     "unit": "MPa",
+     "target": "main용접",
+     "quote": "0.30 → 0.35 MPa",
+     "nature": "결론",
+     "boxes": [
+      "S7-TB1"
+     ]
+    }
+   ],
+   "refs": [
+    {
+     "boxes": [
+      "S7-TB1"
+     ],
+     "what": "조치 · 대상 공정 · 담당 · 완료 — 원문 표"
+    }
+   ],
+   "summary": [
+    {
+     "text": "세 공정에 걸친 조치 네 가지를 11월 중순까지 끝냈다.",
+     "boxes": [
+      "S7-TB1",
+      "S7-B1"
+     ]
+    }
+   ],
+   "closer": [],
+   "flags": []
+  },
+  "8": {
+   "head": {
+    "title": "설비 변경 전·후 — 노칭 타발면",
+    "role": "전후 비교",
+    "continues": false,
+    "inherited": []
+   },
+   "detail": [
+    {
+     "text": "왼쪽은 150만 타 금형, 오른쪽은 새 금형의 타발면이다",
+     "boxes": [
+      "S8-B1",
+      "S8-B2"
+     ],
+     "basis": "보임"
+    },
+    {
+     "text": "변경 전 그림은 판 끝이 거칠고, 변경 후 그림은 매끈하다",
+     "boxes": [
+      "S8-P1",
+      "S8-P2"
+     ],
+     "basis": "추론"
+    },
+    {
+     "text": "비전검사에 버 높이 판정을 넣었다",
+     "boxes": [
+      "S8-B3"
+     ],
+     "basis": "보임"
+    }
+   ],
+   "figures": [
+    {
+     "boxes": [
+      "S8-P1",
+      "S8-P2"
+     ],
+     "what": "타발면 확대 전·후 비교",
+     "seen": [
+      {
+       "text": "전: 끝이 톱니 · 붉은 틀 / 후: 끝이 매끈 · 초록 틀",
+       "basis": "보임"
+      }
+     ],
+     "unreadable": null
+    }
+   ],
+   "objects": [
+    {
+     "name": "노칭 타발",
+     "surface": "노칭 타발",
+     "what": null,
+     "split_from": null,
+     "belongs": [
+      {
+       "to": "노칭",
+       "clue": "구획"
+      }
+     ],
+     "aliases": [],
+     "boxes": [
+      "S8-B3"
+     ]
+    },
+    {
+     "name": "금형",
+     "surface": "금형",
+     "what": null,
+     "split_from": null,
+     "belongs": [
+      {
+       "to": "노칭 타발",
+       "clue": "구획"
+      }
+     ],
+     "aliases": [],
+     "boxes": [
+      "S8-B1",
+      "S8-B2"
+     ]
+    },
+    {
+     "name": "비전검사",
+     "surface": "비전검사",
+     "what": null,
+     "split_from": null,
+     "belongs": [
+      {
+       "to": "노칭",
+       "clue": "구획"
+      }
+     ],
+     "aliases": [],
+     "boxes": [
+      "S8-B3"
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "text": "새 금형으로 교체 → 타발면 거친 부분 사라짐",
+     "boxes": [
+      "S8-B3",
+      "S8-P2"
+     ],
+     "basis": "보임"
+    }
+   ],
+   "numbers": [],
+   "refs": [],
+   "summary": [
+    {
+     "text": "금형 교체 뒤 타발면이 매끈해졌다.",
+     "boxes": [
+      "S8-B3"
+     ]
+    }
+   ],
+   "closer": [],
+   "flags": []
+  },
+  "9": {
+   "head": {
+    "title": "개선 효과",
+    "role": "결과",
+    "continues": false,
+    "inherited": []
+   },
+   "detail": [
+    {
+     "text": "개선 후 2주간 미용착 불량률이 2.1%에서 0.6%로 내려갔다",
+     "boxes": [
+      "S9-B1"
+     ],
+     "basis": "보임"
+    },
+    {
+     "text": "막대 차트에서 세 유형 모두 줄었고 미용착이 가장 많이 줄었다",
+     "boxes": [
+      "S9-CH1"
+     ],
+     "basis": "보임"
+    }
+   ],
+   "figures": [
+    {
+     "boxes": [
+      "S9-CH1"
+     ],
+     "what": "불량 유형별 개선 전·후 막대",
+     "seen": [
+      {
+       "text": "미용착 2.1 → 0.6 · 용접 버 0.8 → 0.5 · 탭 접힘 0.5 → 0.4",
+       "basis": "보임"
+      }
+     ],
+     "unreadable": null
+    }
+   ],
+   "objects": [
+    {
+     "name": "미용착",
+     "surface": "미용착",
+     "what": "불량 유형",
+     "split_from": null,
+     "belongs": [
+      {
+       "to": "탭용접",
+       "clue": "구획"
+      }
+     ],
+     "aliases": [],
+     "boxes": [
+      "S9-B1"
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "text": "조치 네 가지 → 미용착 불량률 감소",
+     "boxes": [
+      "S9-B1"
+     ],
+     "basis": "추론"
+    }
+   ],
+   "numbers": [
+    {
+     "item": "미용착 불량률",
+     "value": "2.1% → 0.6%",
+     "unit": null,
+     "target": "미용착",
+     "quote": "2.1%에서 0.6%로",
+     "nature": "결론",
+     "boxes": [
+      "S9-B1",
+      "S9-CH1"
+     ]
+    }
+   ],
+   "refs": [],
+   "summary": [
+    {
+     "text": "미용착 불량률이 약 4분의 1로 줄었다.",
+     "boxes": [
+      "S9-B1"
+     ]
+    }
+   ],
+   "closer": [],
+   "flags": []
+  },
+  "10": {
+   "head": {
+    "title": "후속 계획",
+    "role": "후속",
+    "continues": false,
+    "inherited": []
+   },
+   "detail": [
+    {
+     "text": "금형 교체 주기 90만 타를 12월에 표준서에 반영한다",
+     "boxes": [
+      "S10-B1"
+     ],
+     "basis": "보임"
+    },
+    {
+     "text": "스태킹 적층 정렬 불량과 버의 관계를 더 본다",
+     "boxes": [
+      "S10-B1"
+     ],
+     "basis": "보임"
+    },
+    {
+     "text": "패키징 사이드 실링 영향은 1월에 검토한다",
+     "boxes": [
+      "S10-B1"
+     ],
+     "basis": "보임"
+    }
+   ],
+   "figures": [],
+   "objects": [
+    {
+     "name": "적층",
+     "surface": "적층",
+     "what": null,
+     "split_from": null,
+     "belongs": [
+      {
+       "to": "스태킹",
+       "clue": "구획"
+      }
+     ],
+     "aliases": [],
+     "boxes": [
+      "S10-B1"
+     ]
+    },
+    {
+     "name": "사이드 실링",
+     "surface": "사이드 실링",
+     "what": null,
+     "split_from": null,
+     "belongs": [
+      {
+       "to": "패키징",
+       "clue": "구획"
+      }
+     ],
+     "aliases": [],
+     "boxes": [
+      "S10-B1"
+     ]
+    }
+   ],
+   "relations": [
+    {
+     "text": "버 → 스태킹 적층 정렬 불량 (확인 필요)",
+     "boxes": [
+      "S10-B1"
+     ],
+     "basis": "추론"
+    }
+   ],
+   "numbers": [],
+   "refs": [],
+   "summary": [
+    {
+     "text": "표준서 반영과 두 공정 추가 확인이 남았다.",
+     "boxes": [
+      "S10-B1"
+     ]
+    }
+   ],
+   "closer": [],
+   "flags": []
+  }
+ },
+ "file": {
+  "text": "탭 용접 미용착 불량 개선 보고 — 노칭 타발 버를 원인으로 짚고 조치 네 가지로 불량률을 2.1%에서 0.6%로 낮췄다.",
+  "flow": [
+   {
+    "pages": [
+     1,
+     2
+    ],
+    "what": "표지 · 목차"
+   },
+   {
+    "pages": [
+     3,
+     4,
+     5
+    ],
+    "what": "배경과 현황"
+   },
+   {
+    "pages": [
+     6
+    ],
+    "what": "원인"
+   },
+   {
+    "pages": [
+     7,
+     8
+    ],
+    "what": "조치"
+   },
+   {
+    "pages": [
+     9,
+     10
+    ],
+    "what": "효과 · 후속"
+   }
+  ],
+  "objects": [
+   "탭용접",
+   "미용착",
+   "노칭 타발",
+   "main용접",
+   "vision check",
+   "버 높이"
+  ]
+ }
+}
