@@ -139,23 +139,13 @@ const resultBox=()=>{const r=R(), cs=chunks(), ppt=WB.kind()==='ppt', last=cmdNo
   bind(rt){WB.bindThen(rt);rt.querySelectorAll('[data-rgsheet]').forEach(a=>a.onclick=e=>{e.preventDefault();goSheet(a.dataset.rgsheet)})}}};
 for(const k of ['prose','ppt']){const was=WB.idle[k];WB.idle[k]=()=>regRes()?resultBox():(was?was():null)}
 
-// ---------------------------------------------------------------- 옆 패널 — 고른 청크 · 정보층 선언이 이 등록에 주는 것
-WB.LAY=null;
-const layPane=()=>{const lay=WB.flow().layer||R()?.layer;if(!lay)return '';if(!WB.LAY){WB.LAY={};WB.api('/api/layers').then(x=>{WB.LAY=x;WB.render()});return ''}
- const L=WB.LAY.layers?.[lay];if(!L)return '';const cats=Object.entries(L.categories||{}), uses=L.uses||[], usedBy=Object.entries(WB.LAY.layers||{}).filter(([k,v])=>k!==lay&&(v.uses||[]).some(c=>c in (L.categories||{}))).map(([k])=>k);
- const sk=L.skel||{};
- return `<div class="pane lay"><h4 class="lh">정보층 「${esc(lay)}」 — 이 형식이 들어갈 층(정보층 선언)</h4>
-  <p class="small">인입 때 추출은 이 층의 카테고리 안에서만 개체를 세우고, 관계도 이 층의 것만 씁니다.</p>
-  <div class="pills">${cats.map(([c,d])=>`<span class="pill" title="${esc(d)}">${esc(c)}</span>`).join('')}${uses.map(c=>`<span class="pill dim" title="다른 층의 카테고리를 빌려 씀">${esc(c)} <small>빌림</small></span>`).join('')}</div>
-  <p class="small">관계 — ${(L.relations||[]).map(esc).join(' · ')||'없음'}</p>
-  <p class="small">골격 — ${esc(L.skeleton||'')}${sk.type?` (${esc(String(sk.type).startsWith('tree')?'나무':sk.type==='flat'?'목록':sk.type)})`:''}${L.skeleton==='Process'?' · 인입 때 청크의 공정 표기를 이 골격에 맞춰 붙입니다. 공정 표기가 없는 문서는 이 자리를 LLM 0으로 지나갑니다.':''}</p>
-  ${usedBy.length?`<p class="small">이 층의 카테고리를 함께 쓰는 층 — ${usedBy.map(esc).join(' · ')}</p>`:''}</div>`};
+// ---------------------------------------------------------------- 옆 패널 — 고른 청크 · 정보층에서 바꾼 것(layer.js WB.layChange)
 const chunkPane=c=>{if(!c)return '';const img=c.kind==='picture'&&WB.GRID?.images?.[c.own?.[0]];
  return `<div class="pane"><h4 class="lh">청크 — ${esc(where(c))}</h4>
   <p class="small">경로 ${esc(c.path||c.section||'')} · 나눈 방법 ${c.flat?'평면 폴백(시트 통째)':c.split==='heading'?'제목으로 나눔':c.split==='slide'?'슬라이드 본문':c.split==='shape'?'상자 따로':esc(c.split||'')} · 글자 ${c.chars}${c.unresolved?` · ${esc(c.unresolved)}`:''}</p>
   ${img?`<img class="pbig" src="/api/img/${esc(img)}" alt="${esc(c.own[0])} 원본 그림"><p class="small">그림 청크 — 인입 때 이 그림의 요약이 청크 글이 됩니다(지금 글: ${esc(c.text)})</p>`:`<pre class="ctext">${esc(c.text)}</pre>`}</div>`};
 for(const k of ['prose','ppt']){const was=WB.auxOf[k], wb=WB.auxBind[k];
- WB.auxOf[k]=()=>{if(regStage()){const c=RG.sel!=null?chunks().find(x=>x.n===RG.sel):null;return chunkPane(c)+layPane()}return was?was():''};
+ WB.auxOf[k]=()=>{if(regStage()){const c=RG.sel!=null?chunks().find(x=>x.n===RG.sel):null;return chunkPane(c)+WB.layChange()}return was?was():''};
  WB.auxBind[k]=A=>{if(regStage())return;if(wb)wb(A)}}
 // 공정 표기 없는 문서 — 인입 「좌표」 묻는 자리도 접힌 말로(원본 동작·버튼은 그대로)
 {const g=WB.genericNeed;WB.genericNeed=n=>{const m=n.material||{}, st=m.step||n.stage?.['단계']||'';

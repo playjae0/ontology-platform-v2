@@ -332,7 +332,7 @@ WB.idle.table=()=>{const St=WB.ST;fresh();
  if(!St.running&&St.rc===0&&C()?.written&&/^ingest-file/.test(curCmd())){const R=resultPane();return T.sel?{raw:true,html:cellPane()+WB.box(R),bind:R.bind}:R}
  return null};
 WB.auxOf.table=()=>{const n=WB.openNeed();
- if(regOn()&&!n){const h=schemaPane();return h?`<div class="pane">${h}</div>`:''}
+ if(regOn()&&!n){const h=schemaPane();return (h?`<div class="pane">${h}</div>`:'')+WB.layChange()}
  if(C()&&(T.sel||T.lit))return (n&&T.sel?`<div class="pane">${cellPane()}</div>`:'')+graphHtml();
  return ''};
 WB.auxBind.table=A=>{bindSchema(A);drawGraph(A)};

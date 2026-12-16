@@ -261,3 +261,50 @@ a.bx.on{border-color:#e8a400;color:var(--ink)}
 .pthumb{width:42px;height:32px;object-fit:cover;border:1px solid var(--line);border-radius:4px;vertical-align:middle;margin-right:6px}
 .shp table.stb{border-collapse:collapse;width:100%;font-size:9px;line-height:1.25}.shp table.stb th,.shp table.stb td{border:1px solid light-dark(#c9d2cc,#3a4a40);padding:1px 3px;text-align:left}.shp table.stb th{background:light-dark(#eef4f0,#1f2b24)}
 .shp .sch{display:flex;flex-direction:column;height:calc(100% - 12px);font-size:10px}.shp .sch svg{flex:1;width:100%;font-size:8px;fill:currentColor}.shp .sch small i{display:inline-block;width:8px;height:8px;margin:0 2px 0 6px}
+.pane.lay ul{margin:4px 0 8px 18px;padding:0}.pane.lay li{margin:3px 0;font-size:13px}
+.pane.lay tr.me td{font-weight:700;border-bottom:2px solid var(--acc)}.pane.lay p.bad{color:var(--undec)}
+/* 정보층 초안 — 골격 나무 · 초안 차례 · 전/후 */
+.bslots{margin-top:10px;padding-top:8px;border-top:1px dashed var(--line);font-size:13px}
+.bslots .row{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}.bslots .t{color:var(--sub);font-size:12px;margin-right:4px}
+.bskel{margin-top:8px}.bskel summary{cursor:pointer;font-size:13px;color:var(--sub)}
+ul.btree{list-style:none;margin:2px 0 2px 14px;padding:0;border-left:1px solid var(--line)}ul.btree.top{margin-left:2px}
+ul.btree li{margin:2px 0;padding-left:8px;font-size:13px;line-height:1.45}ul.btree li small{color:var(--sub);margin-left:4px}
+ul.btree li.mk>.nm{color:var(--sub);font-style:italic}ul.btree li.hot>.nm{color:var(--undec);font-weight:700;border-bottom:2px solid var(--undec)}
+.bdsteps{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 10px}.bdsteps span{font-size:12px;padding:2px 8px;border-radius:10px;border:1px solid var(--line);color:var(--sub)}
+.bdsteps span.done{background:var(--mist);color:var(--ink)}.bdsteps span.on{border-color:var(--acc);color:var(--acc);font-weight:700}
+#panel textarea#bdraw{width:100%;box-sizing:border-box;font:13px/1.45 ui-monospace,Consolas,monospace;padding:8px;border:1px solid var(--line);border-radius:8px}
+pre.bdiff{font:12px/1.5 ui-monospace,Consolas,monospace;background:var(--soft);border-radius:8px;padding:8px;max-height:340px;overflow:auto;white-space:pre-wrap}
+pre.bdiff span{display:block}pre.bdiff .add{background:rgba(40,160,80,.14)}pre.bdiff .del{background:rgba(200,60,60,.14);text-decoration:line-through}pre.bdiff .gap{color:var(--sub)}
+ol.bchg li{margin:6px 0}ol.bchg blockquote{margin:4px 0 0;padding:4px 8px;border-left:3px solid var(--acc);background:var(--soft);font-size:12px}
+ul.bruns{margin:4px 0 6px 18px;padding:0;font-size:12px}.ok{color:#1a7f3c}.bad{color:var(--undec)}
+/* 코파일럿 옆 패널 */
+#copilot{position:fixed;top:54px;right:0;bottom:0;width:380px;background:var(--bg);border-left:1px solid var(--line);box-shadow:-6px 0 18px rgba(0,0,0,.08);display:flex;flex-direction:column;z-index:30}
+body.cp-on main#work{margin-right:380px}
+header button#copb.on{background:#fff;color:var(--acc);border-color:#fff;font-weight:700}
+#copilot .cph{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:10px 12px;border-bottom:1px solid var(--line)}#copilot .cph .mini{margin-left:auto}
+#copilot .cplog{flex:1;overflow:auto;padding:10px 12px}
+#copilot .qa{margin-bottom:14px}#copilot .q{font-weight:700;margin:0 0 4px;color:var(--acc)}#copilot .qa p{margin:4px 0;font-size:14px;line-height:1.5}
+#copilot .ev blockquote{margin:6px 0;padding:5px 8px;border-left:3px solid var(--acc);background:var(--soft);font:12px/1.45 ui-monospace,Consolas,monospace;white-space:pre-wrap;word-break:break-all}
+#copilot .ev blockquote.no{border-left-color:var(--undec)}#copilot .ev .w{display:block;font:11px system-ui,sans-serif;color:var(--sub);margin-bottom:2px}
+#copilot .by{font-size:11px;color:var(--sub);text-align:right}
+#copilot .cpq{border-top:1px solid var(--line);padding:8px 12px;display:flex;flex-wrap:wrap;gap:6px}
+#copilot form{display:flex;gap:6px;width:100%}#copilot form input{flex:1;padding:6px 8px;font-size:13px}
+/* 변형 등록 컬럼 대응표 */
+.cmwrap{max-height:54vh;overflow:auto;margin:6px 0}
+table.cm td{vertical-align:top}table.cm select{max-width:150px;font-size:13px}table.cm tr[data-ci]{cursor:pointer}
+table.cm tr.sel td{background:var(--mist)}table.cm tr.req td{box-shadow:inset 3px 0 0 var(--undec)}table.cm tr.chk td:first-child{box-shadow:inset 3px 0 0 #d39b00}
+table.cm option.used{color:var(--sub)}
+table.g th.cmsel{outline:3px solid var(--acc);outline-offset:-3px}table.g th.cmskip{color:var(--sub);text-decoration:line-through}
+table.g tr.hdr td{font-weight:700;background:var(--soft)}
+.need input.inl{display:inline-block;width:auto;min-width:0;padding:1px 5px;margin:0 2px;font-size:13px;min-height:0}
+table.cm small.role{color:var(--acc)}
+/* 좌표 미해소 안내 — 인입 결과 아래 */
+.coordbox{margin-top:12px;padding:10px 12px;border:1px solid #e3c37a;background:#fffaf0;border-radius:6px}
+.coordbox h4{margin:0 0 6px;font-size:13px}
+details.ctree{margin:6px 0}details.ctree summary{cursor:pointer;font-size:12px;color:#555}
+ul.ctop,ul.ctop ul{list-style:none;padding:0}ul.ctop{margin:4px 0;max-height:30vh;overflow:auto}
+ul.ctop ul{display:flex;flex-wrap:wrap;gap:3px 4px;margin:3px 0 4px 16px}ul.ctop li.has{flex-basis:100%}
+.need .coordbox button.cnode{border:1px solid #ccc;background:#fff;border-radius:4px;padding:1px 7px;margin:0;min-height:0;height:auto;line-height:1.5;font-size:12px;font-weight:400;cursor:pointer}
+
+.need .coordbox button.cnode.on{background:#2b5fd9;color:#fff;border-color:#2b5fd9}
+table.cm th,table.cm td:nth-child(4){white-space:nowrap}
