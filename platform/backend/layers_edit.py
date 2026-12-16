@@ -130,3 +130,80 @@ def edit(home, body):
         _write(p, d)
         return True, None
     return False, "모르는 조작"
+
+
+# ---------------------------------------------------------------- 정보층 → 등록 · 인입 잇기(같은 작업 세계)
+def snap(home):
+    """층 폴더의 JSON 전부 — `{상대 경로: 값}`(세계를 세운 직후 · 비교의 바닥). 읽기만."""
+    root = Path(home) / "layers"
+    out = {}
+    if root.is_dir():
+        for p in sorted(root.rglob("*.json")):
+            try:
+                out[p.relative_to(root).as_posix()] = _read(p)
+            except (OSError, ValueError):
+                out[p.relative_to(root).as_posix()] = None
+    return out
+
+
+def _tree_names(node, out):
+    """나무 골격(TREE)의 이름 전부 — dict 키 · 목록 글 · `@마커` 객체는 그 안을 본다."""
+    if isinstance(node, dict):
+        for k, v in node.items():
+            if not str(k).startswith("@"):
+                out.add(str(k).split("::")[0])
+            _tree_names(v, out)
+    elif isinstance(node, list):
+        for v in node:
+            _tree_names(v, out)
+    elif isinstance(node, str) and not node.startswith("@"):
+        out.add(node.split("::")[0])
+    return out
+
+
+def _skel_names(snapshot, ly):
+    cfg = snapshot.get(f"{ly}/config.json") or {}
+    sk = cfg.get("skeleton") or {}
+    if sk.get("type") == "flat":
+        return sk.get("category"), set(sk.get("data") or []), {}
+    seed = snapshot.get(f"{ly}/{sk.get('source')}") if sk.get("source") else None
+    if not isinstance(seed, dict):
+        return sk.get("category"), set(), {}
+    al = {k: list(v) if isinstance(v, list) else [v] for k, v in (seed.get("ALIASES") or {}).items()}
+    return sk.get("category"), _tree_names(seed.get("TREE"), set()), al
+
+
+def diff(base, now):
+    """세계를 세운 때(base)와 지금(now)의 층 선언 차이 — 층마다 카테고리 · 정의문 · uses · 골격 이름 · 동의어 · 공통 home.
+    판정은 하지 않는다(그것은 bootstrap이 한다) — 무엇이 바뀌었나만."""
+    lays = sorted({k.split("/")[0] for k in list(base) + list(now) if "/" in k})
+    out = {"layers": {}, "home": [], "any": False}
+    for ly in lays:
+        b, n = base.get(f"{ly}/config.json"), now.get(f"{ly}/config.json")
+        if b is None and n is None:
+            continue
+        d = {"new": b is None, "gone": n is None}
+        bc, nc = (b or {}).get("categories") or {}, (n or {}).get("categories") or {}
+        d["cat_add"] = sorted(set(nc) - set(bc))
+        d["cat_del"] = sorted(set(bc) - set(nc))
+        d["cat_def"] = sorted(c for c in set(bc) & set(nc) if bc[c] != nc[c])
+        bu, nu = set((b or {}).get("uses") or []), set((n or {}).get("uses") or [])
+        d["use_add"], d["use_del"] = sorted(nu - bu), sorted(bu - nu)
+        bk, bnames, bal = _skel_names(base, ly)
+        nk, nnames, nal = _skel_names(now, ly)
+        d["skel_cat"] = [bk, nk] if bk != nk else None
+        d["skel_add"], d["skel_del"] = sorted(nnames - bnames), sorted(bnames - nnames)
+        d["alias_add"] = sorted(f"{k} ← {a}" for k, v in nal.items() for a in v if a not in (bal.get(k) or []))
+        d["alias_del"] = sorted(f"{k} ← {a}" for k, v in bal.items() for a in v if a not in (nal.get(k) or []))
+        d["defs"] = {c: nc[c] for c in d["cat_add"] + d["cat_def"]}
+        d["any"] = any(d[k] for k in ("new", "gone", "cat_add", "cat_del", "cat_def", "use_add", "use_del", "skel_cat",
+                                       "skel_add", "skel_del", "alias_add", "alias_del"))
+        out["layers"][ly] = d
+        out["any"] = out["any"] or d["any"]
+    bh = ((base.get("common.json") or {}).get("categories") or {})
+    nh = ((now.get("common.json") or {}).get("categories") or {})
+    for c in sorted(set(bh) | set(nh)):
+        h0, h1 = (bh.get(c) or {}).get("home"), (nh.get(c) or {}).get("home")
+        if h0 != h1:
+            out["home"].append({"name": c, "was": h0, "now": h1})
+    return out
