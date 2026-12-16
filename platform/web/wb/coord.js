@@ -42,27 +42,55 @@ const relinkRead=()=>{const L=scr();let i=-1;L.forEach((l,k)=>{if(/■ 문서 �
  const holds=+((rec.match(/보류 (\d+)항목/)||[])[1]||0), doc=(rec.match(/기록 — (\S+) →/)||[])[1], coord=(rec.match(/→ (.+?) \(출처/)||[])[1];
  return {rec,plan,fin:fin.trim(),stop:stop&&stop.trim(),left,joined,holds,doc,coord}};
 const relinkBox=()=>{const S=WB.ST, R=relinkRead();if(!R||S.running||S.rc!==0)return null;const t=`${R.doc}|${R.coord}`;
- if(!isApply())return {kicker:'재연결 계획',title:`문서 좌표 「${R.coord}」 — 재연결 대기 ${R.holds}항목이 다시 섭니다`,
-  html:`<p>${esc(R.rec)}</p><p>${esc(R.plan)}</p><p class="small">계획만 보았습니다 — 그래프에 쓴 것은 없습니다.</p>
-   <div class="acts">${WB.btn('적용 — 문서 좌표 기록 + 재연결','id="capply"','go')}${WB.btn('다른 골격 고르기','id="cback"')}</div>`,
+ if(!isApply())return {kicker:'문서 좌표 — 계획(쓰기 0)',title:`문서 좌표를 「${R.coord}」로 정하면 기다리던 묶음 ${R.holds}개를 다시 판정합니다`,
+  html:`<p>원본이 이 문서를 「${esc(R.coord)}」 공정 이야기로 보고, 좌표가 없어 세우지 못했던 행들을 그 아래에서 다시 판정합니다. 지금은 계획만 보았고 그래프에 쓴 것은 없습니다.</p>
+   <details class="small"><summary>원본이 낸 줄 그대로 — 누르면 열립니다</summary><p>${esc(R.rec)}</p><p>${esc(R.plan)}</p></details>
+   <div class="acts">${WB.btn('적용 — 문서 좌표 기록 + 다시 잇기','id="capply"','go')}${WB.btn('다른 골격 고르기','id="cback"')}</div>`,
   bind(rt){rt.querySelector('#capply').onclick=()=>WB.more('relink',t);rt.querySelector('#cback').onclick=()=>{WB.CO.back=true;WB.render()}}};
  const bad=R.stop||(R.left>0);
- return {kicker:'재연결 결과',cls:bad?'hold':'now',title:R.stop?'사전 점검에서 멈췄습니다 — 그래프 쓰기 0':bad?`문서 좌표를 정한 뒤에도 ${R.left}항목이 남았습니다`:`재연결 대기 ${R.joined}항목을 모두 이었습니다`,
-  html:`<p>${esc(R.rec)}</p><p>${esc(R.fin||R.stop||'')}</p>
-   ${bad&&!R.stop?`<p class="warn">허브 기준으로는 문서 좌표를 정한 뒤에도 남는 보류는 결함입니다. 원본 결함 후보로 올립니다 — 문서 ${esc(R.doc)} · 좌표 ${esc(R.coord)} · 남음 ${R.left}.</p>`:''}
-   ${R.stop?'':`<p class="small">재연결 대기는 항목으로 셉니다. 인입 결과의 보류는 행으로 셉니다 — 행이 다 섰는지는 판정 대장으로 봅니다.</p><div class="acts">${WB.btn('남은 보류 확인 — 판정 대장','id="crep"','go')}</div>`}
+ // 적용이 통과하면 판정 대장(읽기만)을 이어 돌려, 어느 쪽 · 상자가 풀렸고 무엇이 남았는지 덱 위에 표시한다
+ const key=(WB.ST.steps||[]).length;if(!bad&&WB.CO.autoRep!==key){WB.CO.autoRep=key;setTimeout(()=>WB.more('doc_report',R.doc),0)}
+ return {kicker:'문서 좌표 적용',cls:bad?'hold':'now',title:R.stop?'사전 점검에서 멈췄습니다 — 그래프에 쓴 것은 없습니다':bad?`문서 좌표를 「${R.coord}」로 적었지만 기다리던 묶음 ${R.left}개가 아직 남았습니다`:`문서 좌표를 「${R.coord}」로 적고, 기다리던 묶음 ${R.joined}개를 다시 이었습니다`,
+  html:`<p>${R.stop?esc(R.stop):bad?'남은 묶음은 원본 결함 후보입니다(허브 기준 — 문서 좌표를 정한 뒤에도 남으면 결함).':'어느 쪽 · 상자의 행이 섰고 무엇이 남았는지 판정 대장을 읽어 왼쪽 덱 위에 표시합니다.'}</p>
+   <details class="small"><summary>원본이 낸 줄 그대로 — 누르면 열립니다</summary><p>${esc(R.rec)}</p><p>${esc(R.fin||'')}</p></details>
+   ${R.stop?'':`<div class="acts">${WB.btn('덱 위에 다시 표시 — 판정 대장','id="crep"','go')}</div>`}
    ${WB.thenActs()}`,bind(rt){const b=rt.querySelector('#crep');if(b)b.onclick=()=>WB.more('doc_report',R.doc);WB.bindThen(rt)}}};
-// 판정 대장(show report <doc> --rows) — 문서 좌표를 정한 뒤 남은 보류 행
+// 판정 대장(show report <doc> --rows) — 대장 행을 쪽 · 상자 단위로 읽는다
 const repRead=()=>{const L=scr();let i=-1;L.forEach((l,k)=>{if(/^■ \S+ 판정 대장 — /.test(l))i=k});if(i<0)return null;const T=L.slice(i);
  const vals=(T.find(l=>/^\s*값 \d+ · /.test(l))||'').trim(), co=(T.find(l=>/문서 좌표 — /.test(l))||'').trim();
- const n=+((vals.match(/보류 (\d+)/)||[])[1]||0), rows=T.filter(l=>/\spending\s*$/.test(l)).map(l=>l.trim().replace(/\s{2,}/g,' · '));
- return {head:T[0].replace(/^■\s*/,''),vals,co,n,rows,doc:(T[0].match(/^■ (\S+) 판정/)||[])[1]}};
+ const coord=(co.match(/문서 좌표 — (.+?) \(/)||[])[1]||'';
+ const n=+((vals.match(/보류 (\d+)/)||[])[1]||0);
+ const row=l=>{const m=l.match(/^\s{2}(슬라이드 \d+|S\d+-[A-Z]+\d+)\s{2,}(\S+)\s+(.+?)\s→\s(.+?)\s{2,}(\S+)\s+(\S+)\s*(.*)$/);if(!m)return null;
+  const [,at,cat,src,dst,how,res,note]=m, sl=+((at.match(/^슬라이드 (\d+)/)||at.match(/^S(\d+)-/))[1]);
+  return {at,box:/^S\d+-/.test(at)?at:null,slide:sl,cat,src:src.trim(),dst:dst.trim().replace(/\s*\([0-9A-Z]{4,}\)$/,''),res,note:note.trim(),raw:l.trim().replace(/\s{2,}/g,' · ')}};
+ const all=T.map(row).filter(Boolean), rows=all.filter(r=>r.res==='pending').map(r=>r.raw);
+ const fixed=coord?all.filter(r=>r.res!=='pending'&&r.dst.startsWith(coord+'::')):[], left=all.filter(r=>r.res==='pending');
+ const fixN=+(((T.find(l=>/인입 뒤 재연결이 고친 행 \d+/.test(l))||'').match(/고친 행 (\d+)/)||[])[1]||0);
+ return {head:T[0].replace(/^■\s*/,''),vals,co,coord,n,rows,fixed,left,fixN,doc:(T[0].match(/^■ (\S+) 판정/)||[])[1]}};
+const afterRelink=()=>{const s=WB.ST?.steps||[];return /ops relink all .*--apply/.test((s[s.length-2]?.cmd||[]).join(' '))};
+const CAT={process_ref:'쪽 · 상자의 공정 좌표',Process:'공정',Unit:'설비',Property:'관리 항목'};
+const where=r=>r.box?`${r.slide}쪽 ${r.box} 상자`:`${r.slide}쪽 전체`;
+const go=r=>r.box?`data-box="${esc(r.box)}"`:`data-goslide="${r.slide}"`;
 const repBox=()=>{const S=WB.ST, R=repRead();if(!R||S.running||S.rc!==0)return null;const set=!/없음/.test(R.co);
- return {kicker:'판정 대장',cls:R.n&&set?'hold':'now',title:R.n?(set?`문서 좌표를 정한 뒤에도 보류 ${R.n}행이 남았습니다`:`보류 ${R.n}행 — 문서 좌표가 아직 없습니다`):'보류 행이 없습니다',
-  html:`<p>${esc(R.head)}</p><p class="small">${esc(R.vals)}<br>${esc(R.co)}</p>
-   ${R.rows.length?`<ul class="small">${R.rows.slice(0,12).map(r=>`<li>${esc(r)}</li>`).join('')}</ul>`:''}
-   ${R.n&&set?`<p class="warn">문서 좌표를 정한 뒤에도 남은 보류라 원본 결함 후보로 올립니다 — 문서 ${esc(R.doc)} · 보류 ${R.n}행.${R.rows.some(r=>/process_ref/.test(r))?' 남은 행은 좌표 행(process_ref)입니다. 원본 주석은 큐가 없는 좌표 행 보류를 재연결이 다시 보지 않는다고 적어 두었습니다. 결함인지 원본 한계인지는 허브가 판정합니다.':''}</p>`:''}
-   ${WB.thenActs()}`,bind:WB.bindThen}};
+ const fx=R.fixed.map(r=>`<li><button type="button" class="pill add" ${go(r)}>${esc(where(r))}</button> ${esc(r.src)}(${esc(CAT[r.cat]||r.cat)}) → <b>${esc(r.dst)}</b> 새 노드로 섰습니다</li>`).join('');
+ const lf=R.left.map(r=>`<li><button type="button" class="pill del" ${go(r)}>${esc(where(r))}</button> ${r.cat==='process_ref'?`이 쪽에서 공정 이름을 찾지 못해 쪽의 공정 좌표가 비어 있습니다`:`${esc(r.src)}(${esc(CAT[r.cat]||r.cat)})의 자리를 아직 못 정했습니다`}</li>`).join('');
+ const ttl=!R.n?(R.fixed.length?`문서 좌표 「${R.coord}」로 ${R.fixed.length}행이 섰고, 남은 보류는 없습니다`:'보류 행이 없습니다')
+  :set?(R.fixed.length?`문서 좌표 「${R.coord}」로 ${R.fixed.length}행이 섰고, ${R.n}행이 남았습니다`:`문서 좌표를 정한 뒤에도 보류 ${R.n}행이 남았습니다`):`보류 ${R.n}행 — 문서 좌표가 아직 없습니다`;
+ return {kicker:afterRelink()?'문서 좌표 적용 결과':'판정 대장',cls:R.n&&set?'hold':'now',title:ttl,
+  html:`${fx?`<h4 class="lh">선 행 — 왼쪽 덱에 초록으로 표시</h4><ul class="small cofx">${fx}</ul>`:''}
+   ${lf?`<h4 class="lh">남은 행 — 왼쪽 덱에 빨강으로 표시</h4><ul class="small cofx">${lf}</ul>`:''}
+   ${R.n&&set&&R.left.some(r=>r.cat==='process_ref')?`<p class="warn">남은 행은 쪽 전체의 공정 좌표 행입니다. 문서 좌표를 정한 뒤에도 남았으니 원본 결함 후보로 올립니다. 원본 주석에는 「큐가 없는 좌표 행 보류는 재연결이 다시 보지 않는다」고 적혀 있어, 결함인지 원본 한계인지는 허브가 판정합니다.</p>`:R.n&&set?`<p class="warn">문서 좌표를 정한 뒤에도 남은 보류라 원본 결함 후보로 올립니다 — 문서 ${esc(R.doc)} · 보류 ${R.n}행.</p>`:''}
+   <details class="small"><summary>원본이 낸 줄 그대로 — 누르면 열립니다</summary><p>${esc(R.head)}<br>${esc(R.vals)}<br>${esc(R.co)}</p>${R.rows.length?`<ul>${R.rows.slice(0,12).map(r=>`<li>${esc(r)}</li>`).join('')}</ul>`:''}</details>
+   ${WB.thenActs()}`,bind(rt){rt.querySelectorAll('[data-box]').forEach(b=>b.onclick=()=>WB.goShape(b.dataset.box));
+    rt.querySelectorAll('[data-goslide]').forEach(b=>b.onclick=()=>{WB.UI.lit=null;const el=document.getElementById('sl'+b.dataset.goslide);if(el)el.scrollIntoView({block:'start'})});WB.bindThen(rt)}}};
+// 덱 위 표시 — 판정 대장을 읽은 뒤 선 행(초록) · 남은 행(빨강)
+WB.slideMarks.push(s=>{if(!isRep())return {};const R=repRead();if(!R)return {};
+ const mine=[...R.fixed.map(r=>({...r,ok:1})),...R.left.map(r=>({...r,ok:0}))].filter(r=>r.slide===s.index);if(!mine.length)return {};
+ const shapes={};let side='';
+ for(const r of mine){const tag=r.ok?'섰음':'남음';
+  if(r.box)shapes[r.box]={cls:r.ok?'cofix':'cowait',badge:`${tag} · ${r.src}`,title:`${r.src} → ${r.dst}`};
+  side+=`<p class="small ${r.ok?'ok':'bad'}"><b>${tag}</b> — ${r.box?esc(r.box)+' ':'쪽 전체 '}${r.cat==='process_ref'?'공정 좌표':esc(r.src)}${r.ok?` → ${esc(r.dst)}`:''}</p>`}
+ return {shapes,side,cls:mine.some(r=>!r.ok&&!r.box)?'cowait':mine.some(r=>r.ok&&!r.box)?'cofix':''}});
 for(const k of ['ppt','prose','table']){const was=WB.idle[k];
  WB.idle[k]=()=>{if(isRep())return repBox();if(!isRelink())WB.CO.back=false;if(isRelink()&&!WB.CO.back)return relinkBox();
   const m=(!WB.ST?.running&&WB.ST?.rc===0)?WB.coordMiss():null;let b=was?was():null;

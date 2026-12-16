@@ -18,6 +18,20 @@ WB.treeHtml=(nodes,hot=new Set(),depth=0)=>`<ul class="btree${depth?'':' top'}">
  return `<li class="${n.mark==='marker'?'mk':''}${h?' hot':''}"><span class="nm">${esc(n.name)}</span>${n.mark&&n.mark!=='marker'?` <span class="pill">${esc(n.mark==='@unordered'?'순서 없음':n.mark)}</span>`:''}${n.aliases.length?` <small>${esc(n.aliases.join(', '))}</small>`:''}${n.kids.length?WB.treeHtml(n.kids,hot,depth+1):''}</li>`}).join('')}</ul>`;
 WB.diffHtml=d=>d?.length?`<pre class="bdiff">${d.map(x=>`<span class="${x.op==='+'?'add':x.op==='-'?'del':x.op==='…'?'gap':''}">${esc(x.op==='…'?'…':x.op+' '+x.text)}</span>`).join('\n')}</pre>`:'<p class="small">바뀐 줄이 없습니다.</p>';
 
+
+// 골격 전/후 — 원본 미리 보기(--dry-run)는 골격 변화를 보이지 않아 플랫폼이 두 골격 파일을 견준 것(서버 boot_draft.skel_change)
+WB.skelTreeHtml=(nodes,depth=0)=>`<ul class="btree${depth?'':' top'}">${nodes.map(n=>`<li class="sk-${n.state}"><span class="nm">${esc(n.name)}</span>${n.state==='gone'?' <span class="pill del">빠짐</span>':n.state==='add'?' <span class="pill add">새로</span>':''}${n.mark&&n.mark!=='marker'?` <span class="pill">${esc(n.mark==='@unordered'?'순서 없음':n.mark)}</span>`:''}${n.state==='same'?`${n.aliases.length?` <small>${esc(n.aliases.join(', '))}</small>`:''}${n.alias_gone.length?` <small class="agone">${esc(n.alias_gone.join(', '))}</small>`:''}`:n.aliases.length?` <small>${esc(n.aliases.join(', '))}</small>`:''}${n.kids.length?WB.skelTreeHtml(n.kids,depth+1):''}</li>`).join('')}</ul>`;
+WB.skelSum=c=>`<p class="sksum">골격 노드 <b>${c.before}개 → ${c.after}개</b> · 빠지는 노드 <b>${c.gone.length}</b> · 새 노드 <b>${c.added.length}</b> · 빠지는 별칭 <b>${c.alias_gone.length}</b> · 새 별칭 <b>${c.alias_added.length}</b></p>
+ ${c.gone.length?`<p class="small"><b>빠지는 노드</b> — ${esc(c.gone.join(' · '))}</p>`:''}
+ ${c.added.length?`<p class="small"><b>새 노드</b> — ${esc(c.added.join(' · '))}</p>`:''}
+ ${c.alias_gone.length?`<details class="small"><summary>빠지는 별칭 ${c.alias_gone.length}개 이름 보기</summary><p>${esc(c.alias_gone.map(a=>`${a.alias}(${a.node})`).join(' · '))}</p></details>`:''}`;
+WB.skelWarn=c=>c&&(c.gone.length||c.alias_gone.length)?`<p class="skwarn">${c.after<c.before?`적용하면 골격 노드가 ${c.before}개에서 ${c.after}개로 줄어듭니다. `:''}${c.gone.length?`빠지는 노드 ${c.gone.length}개는 층 그래프에서 지워지지 않고 옛 골격 노드로 남습니다(원본이 bootstrap 때 경고합니다). `:''}${c.alias_gone.length?`골격 파일에서 별칭 ${c.alias_gone.length}개가 빠지고, 원본은 bootstrap 때 이 별칭에서 나온 사전 표기(seed 별칭)를 걷습니다 — 그 표기로 이어지던 인입 행이 끊길 수 있습니다. `:''}의도한 축소인지 확인한 뒤 적용합니다.</p>`:'';
+WB.skelBlock=(c,title)=>c?`<details open class="bskel skch"><summary>${esc(title)}</summary>${WB.skelSum(c)}${WB.skelTreeHtml(c.tree)}</details>`:'';
+// 적용했지만 층 그래프에 아직 들지 않은 골격 변화(층마다) — 정보층 미리 보기 · 적용 자리에서 쓴다
+WB.skelPending=()=>Object.entries(WB.V.boot?.pending||{});
+WB.skelPendingHtml=()=>WB.skelPending().map(([ly,c])=>`<h4 class="lh">골격 변화 — ${esc(ly)} <small>적용한 골격 파일과 층 그래프가 세워진 골격을 플랫폼이 견줌 · 원본 미리 보기는 이 변화를 보이지 않습니다</small></h4>${WB.skelSum(c)}`).join('');
+WB.skelPendingWarn=()=>WB.skelPending().map(([,c])=>WB.skelWarn(c)).join('');
+
 // ---------------------------------------------------------------- 왼쪽: 층마다 골격 나무 · 초안 올리기
 WB.bootLeft=WB.leftOf.layer;
 WB.leftOf.layer=L=>{WB.bootLeft(L);const B=WB.V.boot;if(!B||B.none)return;const busy=!!WB.ST?.running;
@@ -28,7 +42,7 @@ WB.leftOf.layer=L=>{WB.bootLeft(L);const B=WB.V.boot;if(!B||B.none)return;const 
     <button class="mini" data-bd="config" ${busy?'disabled':''}>층 config 초안 올리기</button>
     <button class="mini" data-bd="skeleton" ${busy||!x.file_seed?'disabled':''} title="${x.file_seed?'':'이 층 config가 파일 골격(skeleton.source)을 가리킬 때 씁니다 — config 초안으로 먼저 선언합니다'}">골격 초안 올리기</button>
     ${open?`<span class="pill">${esc(WB.BD_KIND[WB.BD.kind])} 초안 작업 중</span>`:''}</div>
-   ${x.file_seed?`<details class="bskel" ${x.count<=40?'open':''}><summary>골격 나무 — ${esc(x.skel.category)} ${x.count}개 · ${esc(x.skel.source)}</summary>${x.tree.length?WB.treeHtml(x.tree):'<p class="small">골격 파일을 읽지 못했습니다.</p>'}</details>`:''}`;
+   ${x.file_seed?(B.pending?.[ly]?`<details class="bskel skch" open><summary>골격 나무 — ${esc(x.skel.category)} · 적용 대기 ${B.pending[ly].before}개 → ${B.pending[ly].after}개 · ${esc(x.skel.source)}</summary>${WB.skelTreeHtml(B.pending[ly].tree)}</details>`:`<details class="bskel" ${x.count<=40?'open':''}><summary>골격 나무 — ${esc(x.skel.category)} ${x.count}개 · ${esc(x.skel.source)}</summary>${x.tree.length?WB.treeHtml(x.tree):'<p class="small">골격 파일을 읽지 못했습니다.</p>'}</details>`):''}`;
   b.appendChild(box);
   box.querySelectorAll('[data-bd]').forEach(btn=>btn.onclick=()=>{WB.BD={layer:ly,kind:btn.dataset.bd,step:'up',raw:'',text:''};WB.UI.err='';WB.render()})})};
 
@@ -56,7 +70,7 @@ WB.bdPanel=()=>{const D=WB.BD, kind=WB.BD_KIND[D.kind], st=WB.BD_STEPS.findIndex
  else{
   const F=D.fit||{}, C=D.check, P=D.prop;
   let seed=null;try{seed=JSON.parse(D.text)}catch(e){}
-  const tree=D.kind==='skeleton'&&seed?`<details open class="bskel"><summary>초안 나무${C&&!C.ok?' — 원본이 걸린 이름은 붉게':''}</summary>${WB.treeHtml(WB.seedTree(seed),WB.bdHot())}</details>`:'';
+  const tree=D.kind==='skeleton'&&C?.skel?WB.skelBlock(C.skel,`골격 전/후 — 층 그래프가 세워진 골격과 이 초안${C&&!C.ok?' · 원본이 걸린 이름은 아래 판정 줄':''}`):D.kind==='skeleton'&&seed?`<details open class="bskel"><summary>초안 나무${C&&!C.ok?' — 원본이 걸린 이름은 붉게':''}</summary>${WB.treeHtml(WB.seedTree(seed),WB.bdHot())}</details>`:'';
   const fitSec=`<h4 class="lh">양식 맞춤 <small>${esc(F.by||'')}</small></h4>${F.notes?.length?`<ul>${F.notes.map(n=>`<li>${esc(n)}</li>`).join('')}</ul>`:'<p class="small">맞출 것이 없었습니다(이미 원본 양식).</p>'}${F.error?`<p class="err">${esc(F.error)}</p>`:''}`;
   const chk=C?`<h4 class="lh">${D.step==='recheck'||D.step==='apply'?'다시 판정':'원본 판정'} — ${C.ok?'<span class="ok">통과</span>':'<span class="bad">걸림</span>'}</h4>
     ${C.note?`<p class="bad small">${esc(C.note)}</p>`:''}
@@ -72,12 +86,12 @@ WB.bdPanel=()=>{const D=WB.BD, kind=WB.BD_KIND[D.kind], st=WB.BD_STEPS.findIndex
   if(D.step==='fit')acts=WB.btn('원본 판정','id="bdchk" '+busy,'go');
   else if((D.step==='check'||D.step==='recheck')&&C&&!C.ok)acts=WB.btn('보정 제안 받기','id="bdprop" '+busy,'go')+WB.btn('내가 고치기','id="bdedit"');
   else if(D.step==='prop')acts=(P.changes.length?WB.btn('제안 받아들이고 다시 판정','id="bdtake" '+busy,'go'):'')+WB.btn('내가 고치기','id="bdedit"');
-  else if((D.step==='check'||D.step==='recheck')&&C?.ok)acts=WB.btn('적용(작업 세계의 '+(D.kind==='config'?'config.json':'골격 파일')+')','id="bdapp" '+busy,'go')+WB.btn('내가 고치기','id="bdedit"');
-  else if(D.step==='apply')acts=WB.btn('미리 보기(bootstrap --dry-run)','id="bdpre"',D.kind==='config'?'go':'')+WB.btn('적용 — 층 그래프 다시 세우기(bootstrap)','id="bdrun"',D.kind==='skeleton'?'go':'');
-  const done=D.step==='apply'?`<p class="ok"><b>적용했습니다.</b> 작업 세계의 ${esc(D.layer)} ${esc(kind)}를 바꿨습니다(이전 판은 보관). ${D.kind==='skeleton'?'층 그래프는 아직 앞 골격입니다. 원본 미리 보기(--dry-run)는 공통 config만 판정해 골격 변화를 보이지 않습니다 — 골격 변화(대표 흐름 · 옛 노드 잔존 · 걷은 별칭)는 적용(bootstrap) 줄에 나옵니다.':'이제 원본 미리 보기로 공통 config 영향 · 새 카테고리를 봅니다.'}</p>`:'';
+  else if((D.step==='check'||D.step==='recheck')&&C?.ok)acts=WB.skelWarn(C.skel)+WB.btn('적용(작업 세계의 '+(D.kind==='config'?'config.json':'골격 파일')+')','id="bdapp" '+busy,'go')+WB.btn('내가 고치기','id="bdedit"');
+  else if(D.step==='apply')acts=WB.skelWarn(C?.skel)+WB.btn('미리 보기(bootstrap --dry-run)','id="bdpre"',D.kind==='config'?'go':'')+WB.btn('적용 — 층 그래프 다시 세우기(bootstrap)','id="bdrun"',D.kind==='skeleton'?'go':'');
+  const done=D.step==='apply'?`<p class="ok"><b>적용했습니다.</b> 작업 세계의 ${esc(D.layer)} ${esc(kind)}를 바꿨습니다(이전 판은 보관). ${D.kind==='skeleton'?'층 그래프는 아직 앞 골격입니다. 원본 미리 보기(--dry-run)는 골격 변화를 보이지 않아, 아래 전/후는 플랫폼이 두 골격 파일을 견준 것입니다.':'이제 원본 미리 보기로 공통 config 영향 · 새 카테고리를 봅니다.'}</p>`:'';
   body=`${done}${D.step!=='apply'?fitSec:''}${tree}${chk}${prop}<div class="acts">${acts}${close}</div>`}
  return {kicker:`정보층 초안 · ${D.layer}`,title:`${kind} 초안`,cls:D.check&&!D.check.ok&&D.step!=='prop'?'hold':'now',html:steps+body,
-  aux:D.check?`<div class="pane"><h4 class="lh">원본이 낸 줄 그대로</h4>${D.check.runs.map(r=>`<p class="small"><code>${esc(r.cmd)}</code> → rc ${esc(r.rc)}</p><pre class="bdiff">${esc(r.lines.join('\n'))}</pre>`).join('')}</div>`:'',
+  aux:D.check?`<div class="pane"><details><summary>원본이 낸 줄 그대로 — 누르면 열립니다</summary>${D.check.runs.map(r=>`<p class="small"><code>${esc(r.cmd)}</code> → rc ${esc(r.rc)}</p><pre class="bdiff">${esc(r.lines.join('\n'))}</pre>`).join('')}</details></div>`:'',
   bind(r){const q=s=>r.querySelector(s);
    q('#bdx').onclick=()=>{WB.BD=null;WB.UI.err='';WB.render()};
    const f=q('#bdfile');if(f)f.onchange=()=>{const x=f.files[0];if(!x)return;const rd=new FileReader();rd.onload=()=>{q('#bdraw').value=String(rd.result);WB.BD.raw=String(rd.result)};rd.readAsText(x,'utf-8')};

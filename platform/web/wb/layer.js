@@ -83,7 +83,7 @@ WB.idle.layer=()=>{const S=WB.ST, b=WB.bootLast(), st=WB.layerStage();
  const bind=r=>{r.querySelector('#lpre').onclick=()=>WB.layerRun('boot_dry');r.querySelector('#lapp').onclick=()=>WB.layerRun('boot');
   r.querySelectorAll('[data-fix]').forEach(x=>x.onclick=async()=>{for(const op of JSON.parse(x.dataset.fix))if(!await WB.layerEdit(op))return;WB.layerRun('boot_dry')});
   WB.bindThen(r);WB.bindKeep(r)};
- if(st==='edit'||!b)return {kicker:'고치기',title:st==='edit'?'층 선언을 고쳤습니다 — 아직 판정 전':'층 선언',html:`<p>왼쪽에서 층 · 카테고리 · home · 골격을 고친 뒤 미리 보기로 원본 판정을 봅니다.</p>${acts}`,bind};
+ if(st==='edit'||!b)return {kicker:'고치기',title:st==='edit'?'층 선언을 고쳤습니다 — 아직 판정 전':'층 선언',html:`<p>왼쪽에서 층 · 카테고리 · home · 골격을 고친 뒤 미리 보기로 원본 판정을 봅니다.</p>${WB.skelPendingHtml?WB.skelPendingHtml()+WB.skelPendingWarn():''}${acts}`,bind};
  const V=WB.V.layers||{layers:{}}, usesOf=ly=>V.layers[ly]?.uses||[];
  const sec=(t,h)=>h?`<h4 class="lh">${esc(t)}</h4>${h}`:'';
  const fix=(label,ops)=>`<button class="mini" data-fix='${esc(JSON.stringify(ops))}'>${esc(label)}</button>`;
@@ -93,7 +93,9 @@ WB.idle.layer=()=>{const S=WB.ST, b=WB.bootLast(), st=WB.layerStage();
    <ul class="cands">${n.cands.map(c=>`<li><b>${esc(c.name)}</b> · ${esc(c.home)} — ${esc(c.def)}… ${fix(`${n.name} 대신 ${c.name} 쓰기`,[{op:'remove',layer:n.layer,name:n.name},{op:'uses',layer:n.layer,uses:[...new Set([...usesOf(n.layer),c.name])]}])}</li>`).join('')}</ul>
    ${n.rule?`<p class="small">${esc(n.rule)}</p>`:''}</li>`).join('');
  const recheck=R.recheck.length?`<table class="lt"><tbody>${R.recheck.map(x=>`<tr><td><b>${esc(x.dt)}</b></td><td class="${x.ok?'ok':'bad'}">${x.ok?'통과':'다시 등록 필요'}</td><td class="def">${esc(x.text)}</td></tr>`).join('')}</tbody></table>`:'';
- const title=b.dry?(R.sum?`미리 보기 — ${R.sum.replace('쓰기 0 · ','')}`:'미리 보기'):(b.rc===0?'적용했습니다':'적용이 멈췄습니다');
+ const sk=b.dry&&WB.skelPending?WB.skelPending():[];
+ const skt=sk.map(([ly,c])=>`${ly} 골격 ${c.before}→${c.after}개`).join(' · ');
+ const title=b.dry?(sk.length?`미리 보기 — 골격이 바뀝니다(${skt}) · 멈출 것 ${((R.sum||'').match(/멈출 것 (\d+)/)||[0,stops])[1]}건`:(R.sum?`미리 보기 — ${R.sum.replace('쓰기 0 · ','')}`:'미리 보기')):(b.rc===0?'적용했습니다':'적용이 멈췄습니다');
  return {kicker:b.dry?'미리 보기(쓰기 0)':'적용',title,cls:(stops||b.rc)?'hold':'now',
   html:`${sec('멈출 것',R.stop.length||R.old.length?`<ul>${R.stop.map(x=>`<li>${esc(x)}</li>`).join('')}${fixOld}</ul>`:'')}
    ${sec('바뀔 것(공통 config)',R.change.length?`<ul>${R.change.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'')}
@@ -104,8 +106,9 @@ WB.idle.layer=()=>{const S=WB.ST, b=WB.bootLast(), st=WB.layerStage();
    ${sec('등록 스키마에 주는 영향 — 형식마다 다시 대조',recheck)}
    ${sec('지난 인입과 비교',R.impact.length||R.hold.length?`<ul>${R.impact.map(x=>`<li>${esc(x)}</li>`).join('')}${R.hold.map(x=>`<li>보류 ${esc(x)}</li>`).join('')}</ul>`:'')}
    ${sec('그 밖의 줄',R.other.length?`<ul>${R.other.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'')}
-   ${b.dry&&!stops&&!R.change.length&&!R.newcat.length?'<p>지금 선언으로는 바뀔 것이 없습니다.</p>':''}
-   ${acts}${!b.dry&&b.rc===0?WB.keepActs()+WB.thenActs(['ingest']):''}`,bind}};
+   ${WB.skelPendingHtml?WB.skelPendingHtml():''}
+   ${b.dry&&!stops&&!R.change.length&&!R.newcat.length&&!(WB.skelPending&&WB.skelPending().length)?'<p>지금 선언으로는 바뀔 것이 없습니다.</p>':''}
+   ${b.dry&&WB.skelPendingWarn?WB.skelPendingWarn():''}${acts}${!b.dry&&b.rc===0?WB.keepActs()+WB.thenActs(['ingest']):''}`,bind}};
 
 // ---------------------------------------------------------------- 정보층 → 등록 · 인입 잇기
 // 같은 작업 세계를 이어 받는다(/api/flow keep) — 정보층에서 고치고 적용한 layers · 그래프 · 등록부가 그대로 다음 흐름에 남는다.

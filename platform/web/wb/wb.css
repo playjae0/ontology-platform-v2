@@ -308,3 +308,15 @@ ul.ctop ul{display:flex;flex-wrap:wrap;gap:3px 4px;margin:3px 0 4px 16px}ul.ctop
 
 .need .coordbox button.cnode.on{background:#2b5fd9;color:#fff;border-color:#2b5fd9}
 table.cm th,table.cm td:nth-child(4){white-space:nowrap}
+/* 골격 전/후 — 빠짐 · 새로 · 걷히는 별칭 */
+ul.btree li.sk-gone>.nm{color:var(--bad,#c0392b);text-decoration:line-through}ul.btree li.sk-add>.nm{color:var(--ok,#1e8e3e);font-weight:700}
+ul.btree li small.agone{text-decoration:line-through;color:var(--bad,#c0392b)}
+.pill.del{background:rgba(200,60,60,.12);color:#b03a2e;border-color:rgba(200,60,60,.4)}.pill.add{background:rgba(40,160,80,.12);color:#1e7e34;border-color:rgba(40,160,80,.4)}
+p.sksum{margin:6px 0 2px;font-size:13px}p.skwarn{background:rgba(220,140,20,.12);border-left:3px solid #d68910;padding:6px 10px;border-radius:6px;font-size:13px;margin:8px 0}
+/* 문서 좌표 적용 결과 — 덱 위 선 행 · 남은 행 */
+.shp.cofix{outline:3px solid #1a9e55;outline-offset:1px;background:rgba(26,158,85,.08)}
+.shp.cowait{outline:3px solid #d33;outline-offset:1px;background:rgba(221,51,51,.07)}
+.slide.cofix>.canvas{box-shadow:0 0 0 3px #1a9e55}
+.slide.cowait>.canvas{box-shadow:0 0 0 3px #d33}
+.sside p.ok b{color:#1a9e55}.sside p.bad b{color:#d33}
+ul.cofx li{margin:.25em 0}

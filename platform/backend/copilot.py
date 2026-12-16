@@ -56,6 +56,30 @@ def _ev(hit):
     return {"quote": hit[1].strip(), "where": hit[0], "ok": True} if hit else None
 
 
+def _human(label):
+    """판단 자리 답 이름을 화면에서 사람이 할 행동으로 — 원본 글쇠 문법(「고칠 줄(3=공정명 · …)」)은 그대로 옮기지 않는다."""
+    label = str(label or "")
+    m = re.match(r"고칠 줄\((.*)\)$", label)
+    if not m:
+        return [{"이대로 확정": "대응이 맞으면 「이대로 확정」 누르기",
+                 "다른 종류의 문서": "이 표가 다른 종류의 문서면 「다른 종류의 문서」 누르기"}.get(label, label)]
+    out = []
+    for t in (x.strip() for x in m.group(1).split("·")):
+        if re.fullmatch(r"\d+=없음", t):
+            out.append(f"이번 문서에 없는 컬럼은 그 줄에서 「없음」 고르기(예: {t.split('=')[0]}번 줄)")
+        elif re.fullmatch(r"\d+=.+", t):
+            n, v = t.split("=", 1)
+            out.append(f"{n}번 줄의 이번 컬럼을 「{v}」 컬럼으로 고르기")
+        elif re.fullmatch(r"[가-힣]=\d+", t):
+            a, n = t.split("=")
+            out.append(f"안 읽는 컬럼 「{a}」를 쓰려면 {n}번 줄의 이번 컬럼으로 고르기")
+    hd = re.search(r"헤더=(\S+)", m.group(1)); dt = re.search(r"데이터=(\S+)", m.group(1))
+    if hd or dt:
+        out.append(f"헤더 · 데이터 시작 행이 다르면 위 칸에 적기(예: 헤더 {hd.group(1) if hd else '-'}행 · 데이터 {dt.group(1) if dt else '-'}행부터)")
+    out.append("다 고친 뒤 「고친 것 보내기」 누르기")
+    return out
+
+
 def _rules(ctx, q):
     """규칙 답(mock) — 질문 말에서 단계 · 할 일 · 문제 중 무엇을 묻는지 고르고, 맥락 줄을 그대로 근거로 붙인다."""
     want = {"stage": bool(re.search(r"단계|어디|지금 뭐|무슨", q)), "todo": bool(re.search(r"뭘|무엇을|해야|할 일|다음|눌러", q)),
@@ -79,7 +103,7 @@ def _rules(ctx, q):
             parts.append(f"오른쪽 판단 자리 「{ctx['need']['단계'] or ctx['need']['site']}」에 답합니다 — 고를 답은 아래와 같습니다.")
             ev.append(_ev(_find(ctx, r".", "판단 자리")))
             ev.append(_ev(_find(ctx, r".", "화면 패널", last=False)))
-            nxt += [o for o in ctx["need"]["options"] if o][:4]
+            nxt += [h for o in ctx["need"]["options"] if o for h in _human(o)][:7]
         elif ctx["running"]:
             parts.append("지금은 누를 것이 없습니다. 시스템이 다음 판단 자리를 내거나 끝날 때까지 기다립니다.")
         elif ctx["rc"] not in (None, 0):

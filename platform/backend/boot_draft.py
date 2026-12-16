@@ -461,6 +461,56 @@ def diff(before, after):
     return out
 
 
+def skel_change(before, after):
+    """두 골격 글(seed JSON) 비교 — 원본 `bootstrap --dry-run`은 골격 변화를 보이지 않아 플랫폼이 두 파일을 견준다(원본 무수정).
+    `{before, after, gone:[이름], added:[이름], alias_gone:[{node, alias}], alias_added, tree:[{name, state, aliases, alias_gone, kids}]}`.
+    같은 자리(부모 아래 같은 이름)면 같은 노드 · 빠진 노드의 별칭은 모두 빠진다. 못 읽으면 None."""
+    try:
+        a, b = json.loads(before or "null"), json.loads(after or "null")
+    except ValueError:
+        return None
+    if not isinstance(a, dict) or not isinstance(b, dict):
+        return None
+    ta, tb = tree(a), tree(b)
+    gone, added, ag, aa = [], [], [], []
+
+    def label(n, parent):
+        return f"{parent}::{n['name']}" if parent else n["name"]
+
+    def all_of(n, parent, state, sink, asink):
+        sink.append(label(n, parent))
+        asink += [{"node": label(n, parent), "alias": x} for x in n["aliases"]]
+        return {"name": n["name"], "mark": n["mark"], "state": state, "aliases": n["aliases"], "alias_gone": n["aliases"] if state == "gone" else [],
+                "alias_added": n["aliases"] if state == "add" else [],
+                "kids": [all_of(k, n["name"], state, sink, asink) for k in n["kids"] if k.get("mark") != "marker"]}
+
+    def merge(xs, ys, parent):
+        out, by = [], {}
+        for y in ys:
+            if y.get("mark") != "marker":
+                by.setdefault(y["name"], []).append(y)
+        for x in xs:
+            if x.get("mark") == "marker":
+                continue
+            if by.get(x["name"]):
+                y = by[x["name"]].pop(0)
+                g = [v for v in x["aliases"] if v not in y["aliases"]]
+                n = [v for v in y["aliases"] if v not in x["aliases"]]
+                ag.extend({"node": label(x, parent), "alias": v} for v in g)
+                aa.extend({"node": label(y, parent), "alias": v} for v in n)
+                out.append({"name": y["name"], "mark": y["mark"], "state": "same", "aliases": y["aliases"],
+                            "alias_gone": g, "alias_added": n, "kids": merge(x["kids"], y["kids"], x["name"])})
+            else:
+                out.append(all_of(x, parent, "gone", gone, ag))
+        for rest in by.values():
+            out += [all_of(y, parent, "add", added, aa) for y in rest]
+        return out
+
+    t = merge(ta, tb, None)
+    return {"before": _count(ta), "after": _count(tb), "gone": gone, "added": added,
+            "alias_gone": ag, "alias_added": aa, "tree": t}
+
+
 # ---------------------------------------------------------------- ⑥ 적용
 def current(home, layer, kind):
     p = (Path(home) / "layers" / layer / "config.json") if kind == "config" else seed_file(home, layer)

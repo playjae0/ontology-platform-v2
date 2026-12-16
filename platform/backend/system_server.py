@@ -565,6 +565,8 @@ class World:
             out = boot_draft.check(self.home(), self.env, system, ly, kind, text)
             out["before"] = boot_draft.current(self.home(), ly, kind)
             out["diff"] = boot_draft.diff(out["before"], text)
+            if kind == "skeleton":                     # 골격이 줄거나 바뀌면 적용 전에 보이게 — 층 그래프가 세워진 골격과 견준다
+                out["skel"] = boot_draft.skel_change(self.skel_base().get(ly, out["before"]), text)
             self.boot_checked = {"layer": ly, "kind": kind, "sha": out["sha"], "ok": out["ok"]}
         elif op == "propose":
             out = boot_draft.propose(kind, text, ly, body.get("problems") or [], self.plat_cfg(), log)
@@ -572,7 +574,11 @@ class World:
             last = getattr(self, "boot_checked", None) or {}
             if last != {"layer": ly, "kind": kind, "sha": boot_draft.sha(text), "ok": True}:
                 return False, "이 글은 원본 판정을 통과하지 않았다 — 다시 판정한 뒤 적용한다", None
+            base = boot_draft.current(self.home(), ly, kind) if kind == "skeleton" else None
             ok, why = boot_draft.apply(self.home(), ly, kind, text)
+            if ok and kind == "skeleton":              # 층 그래프가 세워진 골격 — 다음 bootstrap까지 첫 판을 붙든다
+                self.skel_base().setdefault(ly, base)
+                self._skel_at = len(self.steps)
             if not ok:
                 return False, why, None
             self.layers_dirty = True
@@ -582,6 +588,24 @@ class World:
         self.log(boot={"op": op, "layer": ly, "kind": kind}, by=self.by)
         self._bump()
         return True, None, out
+
+    def skel_base(self):
+        """층마다 「층 그래프가 세워진 골격 글」 — 골격 초안을 적용한 뒤 bootstrap이 돌기 전까지만 있다."""
+        if not isinstance(getattr(self, "_skel_base", None), dict):
+            self._skel_base = {}
+        return self._skel_base
+
+    def skel_pending(self):
+        """적용했지만 아직 층 그래프에 들지 않은 골격 변화 — 층마다 skel_change."""
+        at = getattr(self, "_skel_at", 0)
+        if any(st.get("kind") == "boot" and st.get("rc") == 0 for st in self.steps[at:]):
+            self._skel_base = {}                       # 적용 뒤 bootstrap이 통과했다 — 층 그래프가 새 골격으로 섰다
+        out = {}
+        for ly, base in self.skel_base().items():
+            ch = boot_draft.skel_change(base, boot_draft.current(self.home(), ly, "skeleton"))
+            if ch and (ch["gone"] or ch["added"] or ch["alias_gone"] or ch["alias_added"]):
+                out[ly] = ch
+        return out
 
     def copilot(self, body):
         """코파일럿 — 지금 세계의 글(시스템 줄 · 판단 자리 · 되돌린 답 · 명령 · 화면 패널)만 근거로 답한다. 쓰기 0 · 명령 0."""
@@ -874,7 +898,8 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/layers":
             return self._send(200, layers_edit.view(self.world.home()))
         if path == "/api/boot":
-            return self._send(200, {**boot_draft.slots(self.world.home()), "llm": "실호출" if self.world.plat_cfg() else "mock 규칙"})
+            return self._send(200, {**boot_draft.slots(self.world.home()), "llm": "실호출" if self.world.plat_cfg() else "mock 규칙",
+                                    "pending": self.world.skel_pending()})
         if path == "/api/layers_diff":
             w = self.world
             return self._send(200, {**layers_edit.diff(getattr(w, "base_layers", {}) or {}, layers_edit.snap(w.home())),
