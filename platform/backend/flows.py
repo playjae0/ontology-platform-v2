@@ -133,14 +133,33 @@ FLOWS = [
      "steps": _auto(_gen("bppt", "process", "{GEN}/B233S.pptx"), _confirm("bppt"))
      + _ask(_ing("{GEN}/B233S.pptx", "--split-only", "--step", "--interpret", dt="bppt")),
      "sites": ["ingest.go.step", "ingest.deck", "ingest.interpret"]},
-    # 노코드 작업대 PPT — 원본은 쪽 해석(--interpret)을 시험 운행(--split-only)으로만 돈다(cli/ingest.py). 그래서 한 문서를
-    # ① 덱 구조 · 쪽 해석(--split-only --interpret, 그래프 쓰기 0) → ② 같은 문서 인입(then 「ingest」 — 덱 구조 · 추출 · 쓰기) 두 줄로 잇는다.
-    {"id": "ppt_wb", "func": "작업대", "stage": "ing", "reg_type": "bppt", "layer": "process",
-     "label": "시험 덱(pptx) — 덱 구조 · 쪽 해석 → 인입(추출 · 쓰기), 한 문서로", "doc": "{GEN}/B233S.pptx", "pre": [DECK],
-     "steps": _auto(_gen("bppt", "process", "{GEN}/B233S.pptx"), _confirm("bppt"))
-     + _ask(_ing("{GEN}/B233S.pptx", "--split-only", "--step", "--interpret", dt="bppt")),
-     "then": ["ingest"],
-     "sites": ["ingest.go.step", "ingest.deck", "ingest.interpret", "ingest.go.extract", "ingest.human_gate", "ingest.go.write_result"]},
+    # 노코드 작업대 PPT — ① 등록(형태 판정 · 고정 어댑터 권유 — 사람이 슬라이드 위 근거를 보고 답한다) → ② 등록 확정 →
+    # ③ 덱 구조 · 쪽 해석(원본은 쪽 해석(--interpret)을 시험 운행(--split-only)으로만 돈다 — cli/ingest.py · 그래프 쓰기 0) →
+    # ④ 같은 문서 인입(덱 구조 · 추출 · 쓰기). ②~④는 화면의 이어 하기(then — 서버 World.MORE)다.
+    {"id": "ppt_wb", "func": "작업대", "stage": "reg", "reg_type": "bppt", "layer": "process",
+     "label": "시험 덱(pptx) — 등록 → 덱 구조 · 쪽 해석 → 인입(추출 · 쓰기), 한 문서로", "doc": "{GEN}/B233S.pptx", "pre": [DECK],
+     "steps": _ask(_gen("bppt", "process", "{GEN}/B233S.pptx")),
+     "then": ["confirm", "interpret", "ingest"],
+     "sites": ["register.basic", "ingest.go.step", "ingest.deck", "ingest.interpret", "ingest.go.extract", "ingest.human_gate",
+               "ingest.go.write_result"]},
+    # 노코드 작업대 엑셀 산문 — ① 등록(시트 역할 → 형태 판정 · 고정 어댑터 권유 → 원문 위 청크) → ② 등록 확정 → ③ 인입.
+    {"id": "wb_plain", "func": "작업대", "stage": "reg", "reg_type": "bplain", "layer": "process",
+     "label": "공정 표기 없는 덱(pptx) — 등록 → 덱 구조 · 쪽 해석 → 인입, 공정 자리 접기", "doc": "{GEN}/PLAIN01.pptx", "pre": [{"copy": PC + "docs/PLAIN01.pptx", "to": "PLAIN01.pptx"}, {"hint": PC + "hints/PLAIN01@deck.json"}, {"hint": PC + "hints/PLAIN01@interpret.json"}],
+     "steps": _ask(_gen("bplain", "process", "{GEN}/PLAIN01.pptx")),
+     "then": ["confirm", "interpret", "ingest"],
+     "sites": ["register.basic", "ingest.go.step", "ingest.deck", "ingest.interpret", "ingest.go.extract", "ingest.human_gate",
+               "ingest.go.write_result"]},
+    # 노코드 작업대 엑셀 산문 — ① 등록(시트 역할 → 형태 판정 · 고정 어댑터 권유 → 원문 위 청크) → ② 등록 확정 → ③ 인입.
+    {"id": "wb_prose", "func": "작업대", "stage": "reg", "reg_type": "brfq", "layer": "process",
+     "label": "RFQ01 설비 견적 요청서 — 등록(시트 역할 · 형태 판정 · 고정 어댑터) → 확정 → 인입 → 결과, 한 문서로", "doc": RAW + "RFQ01.xlsx",
+     "steps": _ask(_gen("brfq", "process", RAW + "RFQ01.xlsx")),
+     "then": ["confirm", "ingest"],
+     "sites": ["register.sheet_roles", "register.basic", "ingest.go.step", "ingest.human_gate", "ingest.go.write_result"]},
+    # 형태 판정이 서지 않는 문서 — 원본이 표인가 산문인가를 묻는다(register.form). 산문이면 고정 어댑터로 이어진다.
+    {"id": "wb_form", "func": "작업대", "stage": "reg", "reg_type": "bfont", "layer": "process",
+     "label": "FONT01 — 표인가 산문인가(형태 판정이 서지 않음) → 등록 → 확정", "doc": RAW + "FONT01.xlsx",
+     "steps": _ask(_gen("bfont", "process", RAW + "FONT01.xlsx")),
+     "then": ["confirm", "ingest"], "sites": ["register.form"]},
     {"id": "ing_spread", "func": "인입", "label": "MIX01_twin --step — 시트 힌트가 뒤 시트로 번질지(실호출 경로 · 가짜 답)",
      "doc": "{GEN}/MIX01_twin.xlsx", "pre": [{"copy": PC + "docs/MIX01_twin.xlsx", "to": "MIX01_twin.xlsx"}],
      "steps": _auto(_gen("brfq", "process", RAW + "RFQ01.xlsx"), _confirm("brfq")) + _ask(_ing("{GEN}/MIX01_twin.xlsx", "--step", dt="brfq")),
@@ -293,9 +312,11 @@ WB_DOCS = [
     {"flow": "reg_header", "kind": "table", "name": "IPQC01_2head 공정검사성적서(헤더 끝 물음)", "file": "IPQC01_2head.xlsx",
      "task": "시스템이 묻는 헤더 끝 · 데이터 첫 행을 격자에서 고르기", "real": False},
     {"flow": "wb_coord", "kind": "table", "name": "노칭_CP01 관리계획서", "file": "노칭_CP01.xlsx", "task": "문서 좌표 → 인입 → 결과", "real": True},
-    {"flow": "rfq", "kind": "prose", "name": "RFQ01 설비 견적 요청서", "file": "RFQ01.xlsx", "task": "등록 → 구조 → 추출 → 결과", "real": True},
+    {"flow": "wb_prose", "kind": "prose", "name": "RFQ01 설비 견적 요청서", "file": "RFQ01.xlsx", "task": "등록(시트 역할 · 형태 판정) → 확정 → 인입 → 결과", "real": True},
+    {"flow": "wb_form", "kind": "prose", "name": "FONT01 표인가 산문인가", "file": "FONT01.xlsx", "task": "형태를 사람이 정함 → 등록 → 확정", "real": True},
     {"flow": "ing_spread", "kind": "prose", "name": "MIX01_twin 설비 사양서", "file": "MIX01_twin.xlsx",
      "task": "시트 역할 → 구조 고치기 → 추출 → 결과", "real": False},
-    {"flow": "ppt_wb", "kind": "ppt", "name": "B233S 시험 덱", "file": "B233S.pptx", "task": "덱 구조 → 쪽 해석 → 인입(추출 · 쓰기) → 결과", "real": True},
+    {"flow": "ppt_wb", "kind": "ppt", "name": "B233S 시험 덱", "file": "B233S.pptx", "task": "등록 → 덱 구조 → 쪽 해석 → 인입(추출 · 쓰기) → 결과", "real": True},
+    {"flow": "wb_plain", "kind": "ppt", "name": "PLAIN01 운영 회의 덱(공정 표기 없음)", "file": "PLAIN01.pptx", "task": "등록 → 덱 구조(공정 칸 접힘) → 쪽 해석 → 인입", "real": False},
     {"flow": "wb_boot", "kind": "layer", "name": "정보층", "file": None, "task": "층 · 카테고리 · home 선언 → 미리 보기 → 적용", "real": True},
 ]

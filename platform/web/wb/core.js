@@ -83,7 +83,7 @@ WB.gateText=n=>{const m=n.material||{}, d=String(m.detail||''), st=m.step||n.sta
  if(n.site==='ingest.go.outline_nodes'){const x=(n.screen||[]).find(l=>/목차 노드화 예고/.test(l))||'';return '목차 노드화 — '+(/제목 (\d+)/.exec(x)?.[1]??'?')+'개 제목'}
  if(st==='선택'){const t=n.stage?.doc_type||g(/→ (\S+) ·/)||'';const f=/형태 판정: (\S+)/.exec(d);return `형식 ${t}로 읽기${f?' · '+(f[1]==='prose'?'산문':f[1]==='table'?'표':f[1]):''}`}
  if(st==='파싱')return `조각 ${g(/조각 (\d+)건/)??'?'}개로 읽음`;
- if(st==='좌표')return `공정 좌표 정확 일치 ${g(/정확 일치 (\d+)/)??'?'}`;
+ if(st==='좌표'){const x=g(/정확 일치 (\d+)/), y=g(/잠정 (\d+)종/);return x==='0'&&(y==null||y==='0')?'공정 표기 없음 — 공정 좌표 자리 접음(LLM 0)':`공정 좌표 정확 일치 ${x??'?'}`}
  if(/판정 예고/.test(st))return `판정 예고 — 값 ${g(/값 (\d+)건/)??'?'} · LLM ≤ ${g(/LLM ≤ (\d+)회/)??'?'}회`;
  if(/추출 예고/.test(st))return `추출 예고 — 부를 청크 ${g(/부를 (\d+)/)??'?'} · LLM ≤ ${g(/LLM ≤ (\d+)회/)??'?'}회`;
  if(/추출 결과/.test(st))return `추출 결과 — ${d.split('\n')[0].slice(0,60)}`;
@@ -139,10 +139,10 @@ WB.idleBox=()=>{const S=WB.ST, f=WB.flow();
  if(S.rc!==0)return {kicker:'멈춤',title:'시스템이 멈췄습니다',html:`<p>마지막 명령이 끝 코드 ${esc(S.rc)}로 멈췄습니다. 까닭은 「상세 보기」의 시스템 줄에 있습니다.</p>${WB.thenActs()}`,bind:WB.bindThen};
  return {kicker:'끝',title:'이 단계까지 끝났습니다',html:`${WB.logHtml()}${WB.thenActs()}`,bind:WB.bindThen}};
 // 흐름 뒤 이어 할 일(같은 문서 · 같은 세계) — 등록 확정 · 인입
-WB.THEN={confirm:'등록 확정',ingest:'인입 시작(추출 · 쓰기)'};
+WB.THEN={confirm:'등록 확정',interpret:'덱 구조 · 쪽 해석',ingest:'인입 시작(추출 · 쓰기)'};
 WB.lastCmd=()=>{const s=WB.ST?.steps||[];return (s[s.length-1]?.cmd||[]).join(' ')};
 WB.thenActs=(only)=>{const f=WB.flow(), S=WB.ST, last=WB.lastCmd();if(S.running)return '';
- const can=(f.then||[]).filter(k=>WB.THEN[k]&&(!only||only.includes(k))).filter(k=>k==='confirm'?/^register (generate|review)/.test(last)&&S.rc===0:k==='ingest'?(S.rc===0&&(/^register confirm/.test(last)||/--split-only/.test(last)||/^bootstrap$/.test(last))):true);
+ const can=(f.then||[]).filter(k=>WB.THEN[k]&&(!only||only.includes(k))).filter(k=>k==='confirm'?/^register (generate|review)/.test(last)&&S.rc===0:k==='interpret'?(S.rc===0&&/^register confirm/.test(last)):k==='ingest'?(S.rc===0&&(/^register confirm/.test(last)||/--split-only/.test(last)||/^bootstrap$/.test(last))):true);
  return can.length?`<div class="acts">${can.map((k,i)=>WB.btn(WB.THEN[k],`data-then="${k}"`,i===0?'go':'')).join('')}</div>`:''};
 WB.bindThen=root=>root.querySelectorAll('[data-then]').forEach(b=>b.onclick=()=>WB.more(b.dataset.then,''));
 WB.logHtml=()=>{const L=WB.gateLog();return L.length?`<ul class="log">${L.map(n=>`<li><span class="t">${esc(WB.stageList().find(x=>x[0]===WB.stageOfNeed(n))?.[1]||'')}</span><span>${esc(WB.gateText(n))}</span></li>`).join('')}</ul>`:''};

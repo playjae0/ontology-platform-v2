@@ -1,0 +1,32 @@
+{
+ "slides": [
+  {
+   "slide": 1,
+   "title": "분기 운영 회의",
+   "section": null,
+   "continues": null,
+   "subject": "회의 표지",
+   "processes": [],
+   "no_entities": true
+  },
+  {
+   "slide": 2,
+   "title": "교육 일정",
+   "section": null,
+   "continues": null,
+   "subject": "안전 교육",
+   "processes": [],
+   "no_entities": false
+  },
+  {
+   "slide": 3,
+   "title": "사무 공간 배치",
+   "section": null,
+   "continues": null,
+   "subject": "공간 배치",
+   "processes": [],
+   "no_entities": false
+  }
+ ],
+ "overview": "총무팀 분기 운영 회의 — 교육 일정과 사무 공간 배치를 다룬다."
+}

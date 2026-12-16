@@ -435,3 +435,58 @@ def ppt_view(home, doc_id):
             "file": it.get("file") or {}, "counts": it.get("counts") or {}, "boxes": boxes, "chunks": chunks,
             "extracted": bool(cand), "nodes": nodes, "edges": edges,
             "written": bool(nodes) and any(n["chunks"] for n in nodes.values()), "result": led.get("result") or {}}
+
+
+# ---------------------------------------------------------------- 산문 · PPT 등록
+def register_view(home, doc_type):
+    """산문 · PPT 등록 재료 — 원본이 검수 자리(`registry/review/<형식>/`)에 쓴 것 그대로:
+    `state.json`의 형태 판정(`form` — 신호 · 판정 · 누가 정했나 · 판정 시트) · 고정 어댑터 권유(`basic_adapter_proposal`) · 정한 길(`use_basic`) ·
+    관문 결과, `view.json`의 분할 결과(청크마다 원문 자리 — 엑셀 `시트!R행-R행` · PPT `슬라이드 n` / `S쪽-상자`) · 프레임마다 분할 레벨과 사유 ·
+    이상(경고 · 실패 — 평면 폴백 자리). 아직 아무것도 없으면 `{"none": True}`."""
+    d = Path(home) / "registry" / "review" / str(doc_type)
+    st, vw = _read(d / "state.json") or {}, _read(d / "view.json") or {}
+    if not st and not vw:
+        return {"none": True, "doc_type": doc_type}
+    pr = ((vw.get("sections") or {}).get("parse_result")) or {}
+    normal, summary = pr.get("normal") or {}, pr.get("summary") or {}
+    depth = {t.get("locator"): t.get("depth") for t in normal.get("tree") or []}
+    flat = set()
+    for a in pr.get("anomalies") or []:
+        for loc in ((a.get("detail") or {}).get("locators") or []):
+            flat.add(loc)
+    chunks = []
+    for i, c in enumerate(normal.get("all") or [], start=1):
+        loc, meta = str(c.get("source_locator") or ""), c.get("meta") or {}
+        x = {"n": i, "loc": loc, "section": c.get("section"), "path": meta.get("section_path"), "split": meta.get("split_path"),
+             "frame": meta.get("frame"), "role": meta.get("sheet_role"), "unresolved": meta.get("unresolved_reason"),
+             "level": meta.get("split_level"), "out_of_band": bool(meta.get("split_level_out_of_range")), "flat": loc in flat,
+             "depth": depth.get(loc), "chars": len(c.get("text") or ""), "image": bool(c.get("image_ref")) or meta.get("kind") == "picture",
+             "kind": meta.get("kind") or meta.get("shape_kind"), "text": str(c.get("text") or "")[:240],
+             "process": c.get("process_ref") or c.get("process_group")}
+        m = _LOC.match(loc)
+        if m:
+            x.update(sheet=m[1], r1=int(m[2]), r2=int(m[3] or m[2]))
+        else:
+            s = _SLIDE.match(loc)
+            if s:
+                x.update(slide=int(s[1] or s[2]), own=[loc] if s[2] else [])
+            elif meta.get("slide") is not None:
+                x.update(slide=int(meta["slide"]), own=[])
+        chunks.append(x)
+    split = []
+    for sp in summary.get("split") or []:
+        for lv in sp.get("레벨_선택") or []:
+            split.append({"frame": lv.get("프레임"), "level": lv.get("분할_레벨"), "why": lv.get("분할_레벨_사유"), "dist": lv.get("레벨_분포"),
+                          "out_of_band": lv.get("분할_레벨_구간밖"), "basis": lv.get("분할_기준")})
+    gate = st.get("machine_gate") or {}
+    roles = {}
+    rd = Path(home) / "registry" / "sheet_roles"         # 시트 역할 기록(register.sheet_roles — `registry/sheet_roles/<문서>.json`)
+    files = [rd / f"{Path(str(smp)).stem}.json" for smp in st.get("samples") or []] or sorted(rd.glob("*.json"))   # 표본이 아직 안 적혔으면(초안 전) 있는 기록 전부
+    for f in files:
+        roles.update((_read(f) or {}).get("sheets") or {})
+    return {"doc_type": doc_type, "sheet_roles": roles, "layer": st.get("layer"), "payload_kind": vw.get("payload_kind"), "samples": st.get("samples") or [],
+            "form": st.get("form") or {}, "form_samples": summary.get("form") or [], "proposal": st.get("basic_adapter_proposal") or {},
+            "use_basic": st.get("use_basic"), "adapter": st.get("adapter"), "gate": gate if isinstance(gate, dict) else {"raw": gate},
+            "chunks": chunks, "split": split, "target_band": next((sp.get("목표구간") for sp in summary.get("split") or []), None),
+            "anomalies": [{"kind": a.get("kind"), "message": a.get("message"), "where": a.get("where")} for a in pr.get("anomalies") or []],
+            "excluded": normal.get("excluded") or [], "fill_rate": summary.get("fill_rate") or {}, "drafted": bool(vw)}

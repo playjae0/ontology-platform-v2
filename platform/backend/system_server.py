@@ -362,6 +362,10 @@ class World:
                 for n in range(1, int(x.get("upto", 30)) + 1):
                     shutil.copy(ROOT / (x["src"] + ".py"), fx / "adapters" / f"{x['regen']}_rev{n}.py")
                     shutil.copy(ROOT / (x["src"] + ".json"), fx / "schemas" / f"{x['regen']}_rev{n}.json")
+            elif "hint" in x:                           # mock 힌트 하나(덱 구조 · 쪽 해석 — `<doc_id>@deck.json` 등) — 이 세계의 fixture 사본에만
+                if self.probe is not None:
+                    return 0
+                shutil.copy(ROOT / x["hint"], self.work / "fixtures" / "extract_hints" / Path(x["hint"]).name)
             elif "knobs" in x:
                 home = self.home()
                 home.mkdir(parents=True, exist_ok=True)
@@ -400,6 +404,9 @@ class World:
     MORE = {"instruct": lambda w, text: ["register", "review", w.flow["reg_type"], "--allow-mock", "--instruct", text],
             "confirm": lambda w, text: ["register", "confirm", text or w.flow["reg_type"], "--allow-mock"],
             "ingest": lambda w, text: ["ingest-file", w.doc(), "--doc-type", w.flow["reg_type"], "--allow-mock", "--step"],
+            # 덱 구조 · 쪽 해석 — 원본은 쪽 해석을 시험 운행(--split-only)으로만 돈다(cli/ingest.py · 그래프 쓰기 0)
+            "interpret": lambda w, text: ["ingest-file", w.doc(), "--doc-type", w.flow["reg_type"], "--allow-mock", "--split-only", "--step",
+                                          "--interpret"],
             # ---- 원본 CLI 갈래 중 사람이 고르는 조작(흐름 지도 화면 「없음」 (a) — platform/docs/flow_map/README.md)
             "status": lambda w, text: ["register", "status", text or w.flow["reg_type"]],               # REG-STS-* (글 = 다른 이름 — --as로 만든 것)
             "regen": lambda w, text: w._gen(),                                                          # 등록된 형식 다시 → 헤더로 판단(REG-GEN-03~05)
@@ -680,6 +687,8 @@ class World:
             return views.ledger_view(self.home(), self.flow.get("reg_type")) if self.flow.get("reg_type") else {"none": True}
         if what == "schema":
             return views.schema_view(self.home(), self.work, self.flow.get("reg_type")) if self.flow.get("reg_type") else {"none": True}
+        if what == "reg":   # 산문 · PPT 등록 — 고정 어댑터가 원문을 나눈 결과(검수 자리 view.json · state.json)
+            return views.register_view(self.home(), self.flow.get("reg_type")) if self.flow.get("reg_type") else {"none": True}
         if what == "ppt":   # PPT 격자는 시트가 아니라 슬라이드다
             return views.ppt_view(self.home(), self.doc_id()) if self.doc_id() else {"none": True}
         if not self.doc_id() or not self.grid().get("sheets"):
@@ -696,7 +705,7 @@ class World:
         if self._grid is None and not self.flow.get("doc"):   # 문서 없는 흐름(골격 확정) — 원본 보기 대신 안내
             self._grid = {"none": True, "note": self.flow.get("hint") or "이 흐름은 문서를 읽지 않는다 — 판단 재료는 오른쪽 카드"}
         if self._grid is None:
-            rc, out = system(["show", "grid", self.doc(), "--json"], self.env)
+            rc, out = system(["show", "grid", self.doc(), "--images", str(self.work / "grid_img"), "--json"], self.env)
             self._grid = next((json.loads(ln) for ln in out.splitlines() if ln.startswith("{")),
                               {"error": f"show grid rc {rc}", "out": out[-2000:]})
         return self._grid
@@ -735,7 +744,14 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, self.world.state(since, wait=min(float(qs.get("wait", "0") or 0), 25.0)))
         if path == "/api/grid":
             return self._send(200, self.world.grid())
-        if path in ("/api/ledger", "/api/schema", "/api/parsed", "/api/cells", "/api/prose", "/api/ppt"):
+        if path.startswith("/api/img/") and re.fullmatch(r"/api/img/[A-Za-z0-9_\-]+\.[a-z]{2,4}", path):   # 슬라이드 그림(show grid --images)
+            f = self.world.work / "grid_img" / path[9:]
+            if f.is_file():
+                ct = {"png": "image/png", "jpg": "image/jpeg", "gif": "image/gif", "bmp": "image/bmp", "svg": "image/svg+xml",
+                      "webp": "image/webp"}.get(f.suffix[1:], "application/octet-stream")
+                return self._send(200, f.read_bytes(), ct)
+            return self._send(404, {"error": "없는 그림"})
+        if path in ("/api/ledger", "/api/schema", "/api/parsed", "/api/cells", "/api/prose", "/api/ppt", "/api/reg"):
             return self._send(200, self.world.views(path.rsplit("/", 1)[1]))
         if path == "/api/llm":
             return self._send(200, self.world.llm())

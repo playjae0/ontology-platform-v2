@@ -240,3 +240,22 @@ a.bx.on{border-color:#e8a400;color:var(--ink)}
 .bas{color:var(--sub)}.bas.inf{color:#b06a00}
 .pgtabs{margin:6px 0}
 #menu .mi{font-size:12px;padding:3px 8px;color:var(--ink)}
+/* 산문 · PPT 등록(regdoc.js) — 원본 그림 · 원문 위 등록 결과 · 형태 판정 */
+.shp .pimg{width:100%;height:100%;object-fit:contain;display:block;pointer-events:none}
+.shp.picture:has(.pimg){padding:0;background:none}
+.shp.rgBody{background:light-dark(rgba(47,111,228,.08),rgba(47,111,228,.18));border-color:#2f6fe4}
+.shp.rgOwn{border:2px solid #e07a1f}
+.shp.rgSel{outline:3px solid var(--acc);z-index:3}
+.g tr.rgFlat td:not(.rn){background:light-dark(rgba(154,163,173,.12),rgba(154,163,173,.18))}
+.sw.rgf{background:#9aa3ad}
+.choice2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+.choice2 .opt{border:1px solid var(--line);border-radius:8px;padding:8px}
+.choice2 .opt.on{border-color:var(--acc);box-shadow:0 0 0 2px var(--mist)}
+.choice2 .opt p{margin:4px 0 8px}
+.lt.sig td.yes{color:var(--acc);font-weight:600}.lt.sig td.no{color:#c2389b;font-weight:600}
+.rgsw .mini{margin-left:6px}.rgsw .mini.on{border-color:var(--acc);font-weight:600}
+.pill.dim{opacity:.65}
+.pbig{width:220px;max-width:100%;max-height:220px;image-rendering:auto;object-fit:contain;border:1px solid var(--line);border-radius:6px;display:block;margin:6px 0}
+.ctext{white-space:pre-wrap;font-size:12px;max-height:200px;overflow:auto;background:var(--mist);padding:6px;border-radius:6px}
+.pane.lay .pills{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}
+.pthumb{width:42px;height:32px;object-fit:cover;border:1px solid var(--line);border-radius:4px;vertical-align:middle;margin-right:6px}

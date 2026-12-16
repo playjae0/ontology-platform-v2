@@ -56,7 +56,7 @@ WB.slideMarks.push(s=>{if(!isK())return {};fresh();const Vp=V()||{};
    ${d.section?`<dt>구획</dt><dd>${esc(d.section)}</dd>`:''}
    <dt>이어짐</dt><dd>${d.continues?`${d.continues}쪽에서`:'아님'}${f('continues')}</dd>
    <dt>다루는 것</dt><dd>${d.no_entities?'<i>개체 없음</i> ':''}${esc(d.subject||'—')}${f('subject')}</dd>
-   <dt>공정</dt><dd>${(d.processes||[]).map(p=>`<span class="pill">${esc(p)}</span>`).join(' ')||'없음'}${f('processes')}</dd></dl>`}
+   ${(d.processes||[]).length?`<dt>공정</dt><dd>${d.processes.map(p=>`<span class="pill">${esc(p)}</span>`).join(' ')}${f('processes')}</dd>`:''}</dl>`}
  if(pg){const h=pg.head||{};side+=`<p class="small"><b>해석</b> ${esc(h.role||'')}${h.continues?' · 앞 쪽에 이어짐':''}${(h.inherited||[]).length?` · 물려받음 ${h.inherited.map(x=>esc(x.what)).join(' · ')}`:''}</p>`}
  if(cs.length)side+=`<p class="small">청크 ${cs.map(c=>`<a href="#" data-pchunk="${c.n}">${esc(c.loc)}</a>`).join(' · ')}</p>`;
  const cur=Q.pg===n||(!!Q.ev.length&&Q.ev.some(b=>String(b).startsWith(`S${n}-`)));
@@ -73,7 +73,7 @@ const shapeMenu=(slide,id,el)=>{const m=$('menu');if(!m||!el)return;const rc=el.
 WB.click.ppt={
  shape(slide,id,el){fresh();Q.pg=slide;Q.ev=[id];
   const c=chunksOn(slide).find(x=>x.own.includes(id))||chunksOn(slide).find(x=>!x.own.length);if(c)Q.sel=c.n;
-  const v=(c?.verdicts||[]).find(x=>x.boxes.includes(id));Q.lit=v?.node_id||null;WB.UI.lit=id;
+  const v=(c?.verdicts||[]).find(x=>x.boxes.includes(id));Q.lit=v?.node_id||(c?.own?.includes(id)?c.nodes[0]||null:null);WB.UI.lit=id;
   WB.render();if(V()?.pages?.length){const el2=document.querySelector(`#left [data-shape="${id}"]`)||el;shapeMenu(slide,id,el2)}}};
 // 한 쪽에서 상자를 든 줄
 function cites(pg,id){const out=[];const add=(t,bs)=>{if((bs||[]).includes(id))out.push(t)};
@@ -84,19 +84,23 @@ function cites(pg,id){const out=[];const add=(t,bs)=>{if((bs||[]).includes(id))o
 // ---------------------------------------------------------------- 덱 구조
 WB.site['ingest.deck']=n=>{fresh();const m=n.material||{}, rows=m.rows||[], Vp=V(), rp=replies();
  const sl=x=>slideOf(x['슬라이드'])||{};
- return {kicker:'덱 구조',title:`슬라이드 ${rows.length}장 — 제목 · 이어짐 · 다루는 것 · 공정을 고칩니다`,
+ // 공정 표기가 한 장에도 없으면 공정 칸을 화면에서만 접는다(원본 동작 그대로 — 표기가 없으면 공정 태깅은 LLM 0으로 지나감)
+ const noProc=rows.every(r=>!(r['공정']||[]).length), fold=noProc&&!Q.procOpen, pc=fold?'':'<th>공정</th>';
+ return {kicker:'덱 구조',title:`슬라이드 ${rows.length}장 — 제목 · 이어짐 · 다루는 것${fold?'':' · 공정'}을 고칩니다`,
   html:`${Vp?.deck?.overview?`<p class="small">덱 개요 — <input id="ovr" value="${esc(Vp.deck.overview)}" style="width:60%"></p>`:''}
    ${rp.length?`<ul class="read">${rp.map(x=>`<li class="${x.ok?'yes':'no'}">${x.ok?'✔':'✗'} ${esc(x.t)}</li>`).join('')}</ul>`:''}
-   <table class="lt dk"><tr><th>쪽</th><th>제목</th><th>이어짐</th><th>다루는 것</th><th>공정</th></tr>${rows.map(r=>{const no=r['번호'], s=sl(r), fx=new Set(s.fixed||[]);
+   <table class="lt dk"><tr><th>쪽</th><th>제목</th><th>이어짐</th><th>다루는 것</th>${pc}</tr>${rows.map(r=>{const no=r['번호'], s=sl(r), fx=new Set(s.fixed||[]);
     return `<tr data-no="${no}" class="${Q.pg===r['슬라이드']?'on':''}"><td><a href="#" data-goslide="${r['슬라이드']}">${r['슬라이드']}</a></td>
      <td><input data-f="제목" value="${esc(r['제목']||'')}" class="${fx.has('title')?'fx':''}"></td>
      <td><select data-f="이어짐"><option value="없음">아님</option>${rows.filter(x=>x['슬라이드']<r['슬라이드']).map(x=>`<option value="${x['슬라이드']}" ${r['이어짐']===x['슬라이드']?'selected':''}>${x['슬라이드']}쪽에서</option>`).join('')}</select></td>
      <td><input data-f="다루는 것" value="${esc(r['다루는것']||'')}" placeholder="${r['개체없음']?'개체 없음':'—'}" class="${fx.has('subject')?'fx':''}"></td>
-     <td><input data-f="공정" value="${esc((r['공정']||[]).join(', '))}" placeholder="없음" class="${fx.has('processes')?'fx':''}"></td></tr>`}).join('')}</table>
+     ${fold?'':`<td><input data-f="공정" value="${esc((r['공정']||[]).join(', '))}" placeholder="없음" class="${fx.has('processes')?'fx':''}"></td>`}</tr>`}).join('')}</table>
+   ${noProc?`<p class="small">${fold?'공정 표기가 있는 슬라이드가 없어 공정 칸을 화면에서 접었습니다(원본 동작은 그대로).':'공정 칸을 펼쳤습니다 — 공정을 적으면 그 쪽만 공정 표기가 붙습니다.'} <a href="#" data-procfold>${fold?'펼치기':'접기'}</a></p>`:''}
    <p class="small">칸을 고치고 Enter를 누르면 그 칸만 바로 걸립니다 — 다시 파싱해도 LLM은 부르지 않습니다. 공정은 슬라이드에 적힌 표기 그대로 씁니다. 칸을 누르면 왼쪽이 그 슬라이드로 갑니다.</p>
    ${WB.goStop(n,'이 구조로 계속')}`,
   bind(r){WB.bindGoStop(r);
    const go=sl=>{Q.pg=sl;WB.UI.lit=null;WB.UI.scroll=true;WB.render()};
+   r.querySelectorAll('[data-procfold]').forEach(a=>a.onclick=e=>{e.preventDefault();Q.procOpen=!Q.procOpen;WB.render()});
    r.querySelectorAll('[data-goslide]').forEach(a=>a.onclick=e=>{e.preventDefault();go(+a.dataset.goslide)});
    const ov=r.querySelector('#ovr');if(ov){const was=ov.value;ov.onkeydown=e=>{if(e.key==='Enter'&&ov.value.trim()&&ov.value!==was)send('개요 '+ov.value.trim())}}
    r.querySelectorAll('tr[data-no]').forEach(tr=>{const no=tr.dataset.no, row=rows.find(x=>String(x['번호'])===no);
@@ -111,7 +115,7 @@ function pageHtml(pg){const ln=(t,bs,extra='')=>`<li class="${(bs||[]).length&&(
  return `<p class="small">${esc(h.role||'')}${h.continues?' · 앞 쪽에 이어짐':' · 이어짐 아님'}${(h.inherited||[]).length?` · 물려받음 ${h.inherited.map(x=>`${esc(x.what)}(${esc(x.from)})`).join(' · ')}`:''} · 출처 ${esc(pg.source||'')}${pg.reused?' · 재사용':''}</p>
   <ul class="itl">
   ${(pg.detail||[]).map(d=>ln(esc(d.text),d.boxes,bas(d.basis))).join('')}
-  ${(pg.figures||[]).map(f=>ln(`<b>그림</b> ${esc(f.what)}${(f.seen||[]).map(s=>`<br><small>${esc(s.text)}</small>`).join('')}`,f.boxes)).join('')}
+  ${(pg.figures||[]).map(f=>ln(`${thumbs(f.boxes)}<b>그림</b> ${esc(f.what)}${(f.seen||[]).map(s=>`<br><small>${esc(s.text)}</small>`).join('')}`,f.boxes)).join('')}
   ${(pg.objects||[]).map(o=>ln(`<b>대상</b> ${esc(o.name)}${o.surface&&o.surface!==o.name?` <small>원문 「${esc(o.surface)}」</small>`:''}${(o.belongs||[]).length?` <small>· 소속 ${o.belongs.map(b=>`${esc(b.to)}(${esc(b.clue)})`).join(' · ')}</small>`:''}${o.what?` <small>· ${esc(o.what)}</small>`:''}`,o.boxes)).join('')}
   ${(pg.relations||[]).map(x=>ln(`<b>관계</b> ${esc(x.text)}`,x.boxes,bas(x.basis))).join('')}
   ${(pg.numbers||[]).map(x=>ln(`<b>수치</b> ${esc(x.item)} ${esc(x.value)}${x.unit?' '+esc(x.unit):''} <small>— ${esc(x.target||'')} · ${esc(x.nature||'')}${x.quote?` · 인용 「${esc(x.quote)}」`:''}</small>${(x.marks||[]).map(m=>` <b class="warn">[${esc(m)}]</b>`).join('')}`,x.boxes)).join('')}
@@ -138,10 +142,15 @@ WB.site['ingest.interpret']=n=>{fresh();const Vp=V(), ps=Vp?.pages||[];if(!ps.le
 // ---------------------------------------------------------------- 청크 · 추출 · 판정 · 노드 (산문과 같은 자리를 PPT 재료로)
 const chunkList=()=>{const Vp=V();if(!Vp)return '';
  return `<p class="small">청크마다 뽑힌 개체 — 누르면 슬라이드 그 자리</p><ul class="toc">${Vp.chunks.map(c=>`<li><a href="#" class="ck ${Q.sel===c.n?'on':''}" data-pchunk="${c.n}">${c.slide}쪽 ${esc(c.loc)}</a>${c.verdicts.length||c.entities.length?' — '+(c.verdicts.length?c.verdicts:c.entities).map(e=>esc(e.surface)).join(' · '):' <small>없음</small>'}</li>`).join('')}</ul>`};
+// 그림 상자의 원본 그림(작은 그림) — 해석 줄 · 청크 옆에 원문 그림을 같이 둔다(그림 ↔ 해석 ↔ 노드)
+const imgOf=id=>WB.GRID?.images?.[id];
+const thumbs=bs=>(bs||[]).filter(imgOf).map(b=>`<img class="pthumb" src="/api/img/${esc(imgOf(b))}" alt="${esc(b)} 원본 그림" title="${esc(b)} 원본 그림">`).join('');
 function chunkPane(c){if(!c)return '';
+ const pic=c.own.find(imgOf);
  const val=(s,b,cls='')=>`<button type="button" class="pill ${cls}" ${b?`data-box="${esc(b)}"`:'disabled'}>${esc(s)}</button>`;
  const ns=c.nodes.map(id=>`<button type="button" class="pill ${Q.lit===id?'on':''}" data-node="${esc(id)}">${esc(short(nodeOf(id)?.canonical||id))}<small> ${esc(nodeOf(id)?.category||'')}</small></button>`).join('');
  return `<h4 class="lh">청크 ${esc(c.loc)} — ${c.slide}쪽</h4><p class="small">경로 ${esc(c.path||c.section||'')} · 글자 ${c.chars}</p>
+  ${pic?`<img class="pbig" src="/api/img/${esc(imgOf(pic))}" alt="${esc(pic)} 원본 그림"><p class="small">그림 청크 — 이 그림의 요약이 청크 글이 되고, 거기서 추출한 것이 아래 노드입니다.</p>`:''}
   ${V().extracted?(c.extracted?`<p><b>추출한 것</b> — 개체 ${c.entities.length} · 관계 ${c.relations.length}</p><div class="pills">${c.entities.map(e=>val(`${e.surface}${e.category?' · '+e.category:''}`,e.boxes[0])).join('')||'<small>없음</small>'}</div>
    ${c.relations.length?`<ul class="rels">${c.relations.map(r=>`<li>${esc(r.src)} —${esc(r.rel)}→ ${esc(r.dst)}</li>`).join('')}</ul>`:''}`:'<p class="small">이 청크는 추출 대상이 아니었습니다.</p>'):'<p class="small">추출 전입니다.</p>'}
   ${c.verdicts.length?`<p><b>판정</b></p><div class="pills">${c.verdicts.map(v=>val(`${v.surface} → ${short(v.canonical||'?')} · ${VWORD[v.verdict]||v.verdict}`,v.boxes[0],VCLS[v.verdict]||'')).join('')}</div>`:''}

@@ -5,6 +5,8 @@
   스키마에 없는 열(register.orphans) · 검수 리허설 좌표 미스(register.coord_llm — 실호출 경로에서만 묻는다)
 - MIX01_twin.xlsx — MIX01에 「사양」 시트 사본 「사양(2)」를 더한다 → 힌트로 고친 반복 줄이 뒤 시트로 번질지(ingest.structure.spread)
 - IPQC01_2head.xlsx — IPQC01 헤더 위에 묶음 행 하나를 끼운다(헤더 2행) → 헤더 끝이 사실로 안 갈림(register.header_range)
+- PLAIN01.pptx — 공정 표기가 한 곳도 없는 덱(창작 3장 · 표 1 · 그림 1 — 레포 표본은 전부 공정 덱이라 사본으로는 못 만든다) →
+  공정 자리를 화면에서 접는지(작업대 덱 구조 · 슬라이드 옆 · 관문 기록). 원본 동작은 그대로
 
     python platform/precards/make_docs.py        # 같은 바이트가 나오는지는 보지 않는다(xlsx 시각 · 열 너비) — 셀 값만 같으면 된다
 """
@@ -57,9 +59,34 @@ def twin():
     wb.save(OUT / "MIX01_twin.xlsx")
 
 
+def plain_deck():
+    import io
+    from pptx import Presentation
+    from pptx.util import Inches
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("make_ppt", ROOT / "tests/fixtures/make_ppt.py")
+    mp = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mp)
+    prs = Presentation()
+    s = prs.slides.add_slide(prs.slide_layouts[0])                       # 1 — 표지
+    s.shapes.title.text, s.placeholders[1].text = "분기 운영 회의", "총무팀 · 3분기"
+    s = prs.slides.add_slide(prs.slide_layouts[5])                       # 2 — 본문 + 표
+    s.shapes.title.text = "교육 일정"
+    s.shapes.add_textbox(Inches(0.5), Inches(1.4), Inches(8), Inches(0.5)).text_frame.text = "신규 입사자 안전 교육은 매월 첫째 주에 연다."
+    tb = s.shapes.add_table(3, 2, Inches(0.5), Inches(2.2), Inches(5), Inches(1.2)).table
+    for (r, c), v in {(0, 0): "과정", (0, 1): "시간", (1, 0): "안전 기초", (1, 1): "4시간", (2, 0): "보호구 착용", (2, 1): "2시간"}.items():
+        tb.cell(r, c).text = v
+    s = prs.slides.add_slide(prs.slide_layouts[5])                       # 3 — 본문 + 그림
+    s.shapes.title.text = "사무 공간 배치"
+    s.shapes.add_textbox(Inches(0.5), Inches(1.4), Inches(8), Inches(0.5)).text_frame.text = "회의실 두 곳을 3층으로 옮기고 휴게 공간을 넓힌다."
+    s.shapes.add_picture(io.BytesIO(mp._png(rgb=(0x6A, 0x9F, 0x3C))), Inches(0.5), Inches(2.2), Inches(3), Inches(2.2))
+    prs.save(OUT / "PLAIN01.pptx")
+
+
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
     extra()
     two_head()
     twin()
-    print("만듦 —", *sorted(p.name for p in OUT.glob("*.xlsx")))
+    plain_deck()
+    print("만듦 —", *sorted(p.name for p in OUT.glob("*.xlsx")), *sorted(p.name for p in OUT.glob("*.pptx")))

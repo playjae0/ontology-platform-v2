@@ -56,8 +56,9 @@ const warns=n=>blk(n).filter(l=>/\[(약한 구조|처분 갈림)\]/.test(l)).map
  return l.replace(/^\[[^\]]+\]\s*/,'')});
 
 // ---------------------------------------------------------------- 원문 위 표시
-WB.sheetTag=(s)=>{if(!isP())return '';const n=need(), m=n?.site==='ingest.sheet_roles'?n.material:null;
- const r=m?(m.sheets||[]).find(x=>x.name===s.name):null, role=r?(r.role||r.suggest):V()?.sheet_roles?.[s.name];
+WB.sheetTag=(s)=>{if(!isP())return '';const n=need(), m=['ingest.sheet_roles','register.sheet_roles'].includes(n?.site)&&n.material?.kind==='roles'?n.material:null;
+ const R=WB.V.reg&&!WB.V.reg.none?WB.V.reg:null;
+ const r=m?(m.sheets||[]).find(x=>x.name===s.name):null, role=r?(r.role||r.suggest):(V()?.sheet_roles?.[s.name]||R?.sheet_roles?.[s.name]);
  const sp=n?.site==='ingest.structure.spread'&&spreadOf(n).names.includes(s.name);
  return `${role?` <i class="srole ${esc(role)}" title="${esc(ROLEH[role]||'')}">${esc(ROLEW[role]||role)}${r&&!r.role?' (제안)':''}</i>`:''}${sp?' <i class="srole spread">다시 볼까</i>':''}`};
 WB.marks.push(sh=>{if(!isP())return {};fresh();const Vp=V();if(!Vp)return {};
