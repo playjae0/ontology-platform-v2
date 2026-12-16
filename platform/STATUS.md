@@ -12,7 +12,7 @@
 - **못 닿은 31줄**: 사유를 줄마다 [`flow_map/why_unreached.json`](docs/flow_map/why_unreached.json)과 지도 reached 칸에 적었다 — 비대화형 갈래 7 · 실호출 답 필요 7 · 예외 경계 5 · 표본 스키마에 없는 선언 조합 4 · 등록 상태 조합 4 · 코드 읽기로 확인(부정 사실 · 상수 · v2 서버 코드) 3 · 지점 재확인 1.
 - **2바퀴에 화면에 넣은 것**: 정보층 패널 · 이어 칠 조작 · **내 파일 흐름**(파일 올리기 → 형식 이름·층 고르기 → generate · 지시 · 확정 · 인입 끝까지, `ui_any_check` 통과) · **실호출 스위치**(`system_server.py --live <llm.json>`, 기본 꺼짐, 화면 위에 mock/탐침/실호출 늘 표시). 스위치는 이 환경에서 가짜 주소로만 확인했다(`live_switch_check`).
 - **mock 한계(원본 D-10)**: mock은 새 형식의 초안을 만들지 못한다(fixture에 있는 형식만). 사내 새 양식은 실호출 스위치가 있어야 끝까지 돈다. 허브 전달 목록 B17.
-- **원본 변경 관리**: [`docs/SYNC.md`](docs/SYNC.md) + `tools/sync_ledger.py`(기준 e37fedc → 원본 96978e9, 5 커밋 · 흐름 영향 대조 21 시나리오 같음). 허브 전달 목록 [`docs/sync/hub_list.md`](docs/sync/hub_list.md)(A 9 · B 17). 재반영은 하지 않았다(사용자 결정: 당시 기준 유지).
+- **원본 변경 관리**: [`docs/SYNC.md`](docs/SYNC.md) + `tools/sync_ledger.py`. 12-16 기준을 e37fedc → **05b65d8**로 다시 얹음(재반영 커밋 e691d81, io · 화면=CLI · 흐름 지도 확인은 SYNC ④). 원본은 그 뒤 d65d32c7(B253 · B254, 컬럼 대응표 · 변형 코드 생성 0)까지 나아갔다 — 반영 안 함(당시 기준 유지). 허브 전달 목록 [`docs/sync/hub_list.md`](docs/sync/hub_list.md).
 - **화면 판정**: 같음 164(1바퀴 136 — 2바퀴 화면 조작으로 「없음」 28줄이 같음으로) · 같음 · 지정 일부 없음 79 · 없음 37 · 해당 없음(비대화형) 9 · 미확인 7 · **다름 0**. 원본 결함 · 구조도/명세와 어긋남은 지도 줄의 defect · structure_doc · spec 칸과 Drive 보고 18에 모았다(원본 수정 없음).
 
 ## 1. 한 줄 요약

@@ -2328,7 +2328,7 @@
   "flow": "인입-산문",
   "stage": "판정 좁힘 · 임베딩",
   "input": "후보 · --narrow",
-  "condition": "narrow_choice: 플래그/설정 embed|overlap 그대로 · auto: mock → overlap · 실호출 embed_model 있으면 embed 아니면 overlap. embed면 matcher._vec가 메모리 _VEC에 1회(파일 0)",
+  "condition": "narrow_choice: 플래그/설정 embed|overlap 그대로 · auto: mock → overlap · 실호출 embed_model 있으면 embed 아니면 overlap. embed면 matcher._vec가 ④작업의 저장 벡터(종류 「판정」)에서 꺼내고 없으면 만든다(B247)",
   "site": null,
   "options": [
    "--narrow embed|overlap|auto"
@@ -2347,15 +2347,15 @@
    },
    {
     "file": "core/matcher.py",
-    "line": 188,
+    "line": 184,
     "func": "_vec",
-    "anchor": "if text not in _VEC:"
+    "anchor": "out = vectors.vectors(\"판정\", texts)"
    }
   ],
   "structure_doc": {
    "ref": "11_벡터.md",
-   "match": "미확인",
-   "note": "grep만 — HEAD는 판정 벡터를 work/vectors 저장으로 설명"
+   "match": "일치",
+   "note": "HEAD는 판정 벡터를 work/vectors 저장으로 설명 — 05b65d8 코드와 일치"
   },
   "spec": {
    "ref": "미확인",

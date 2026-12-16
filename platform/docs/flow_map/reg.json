@@ -1874,7 +1874,7 @@
     "file": "cli/register/generate.py",
     "line": 509,
     "func": "_cmd_generate_package",
-    "anchor": "write_file(d / \"input_package.json\", json.dumps(pkg, ensure_ascii=False, indent=2) + \"\\n\")"
+    "anchor": "write_file(d / \"input_package.json\", json.dumps(pkg, ensure_ascii=False, indent=2, default=store.plain) + \"\\n\")"
    }
   ],
   "structure_doc": {
@@ -2291,7 +2291,7 @@
   "flow": "등록",
   "stage": "초안 생성 — 실호출",
   "input": "패키지 · 게이트웨이",
-  "condition": "gateway.require · 패키지 없으면 종료 · 생성 답에서 unmappable 병합 · told.json 기록 · generation_report. 변형이면 settle(스키마 diff: 칸 더하기면 schema_version+1, 다르면 판정 불가 종료, 같으면 등록 스키마 복사)",
+  "condition": "gateway.require · 패키지 없으면 종료 · 생성 답에서 unmappable 병합 · told.json 기록 · generation_report. 변형이면 settle(스키마는 고정 — 병합 키가 다르면 판정 불가 종료, 같으면 등록 스키마를 바이트 그대로 둔다 · 대응표가 있으면 안 읽음은 사람 확정을 지킨다, B250)",
   "site": null,
   "options": [],
   "human_can_set": "없음",
@@ -2317,17 +2317,17 @@
     "file": "cli/register/draft.py",
     "line": 424,
     "func": "_draft_live",
-    "anchor": "write_file(d / \"told.json\", json.dumps(out.get(\"told\") or [], ensure_ascii=False))     # 관"
+    "anchor": "write_file(d / \"told.json\", json.dumps(out.get(\"told\") or [], ensure_ascii=False, default=store.plain))"
    },
    {
     "file": "cli/register/variant.py",
-    "line": 437,
+    "line": 383,
     "func": "settle",
     "anchor": "diff = schema_diff(fixed, prop)"
    },
    {
     "file": "cli/register/variant.py",
-    "line": 448,
+    "line": 386,
     "func": "settle",
     "anchor": "if diff:"
    }
@@ -2638,7 +2638,7 @@
   "flow": "등록",
   "stage": "변형 잠금 G4V",
   "input": "변형 어댑터 · 상속 결정",
-  "condition": "변형 등록이면 variant.lock이 상속한 열·결정이 바뀌었는지 보고 G4V 줄",
+  "condition": "변형 등록이면 variant.lock이 어댑터의 열이 사람이 확정한 컬럼 대응표 그대로인지 보고 G4V 줄(대응표가 없으면 줄 없음 · B250)",
   "site": null,
   "options": [],
   "human_can_set": "없음",
@@ -2651,11 +2651,11 @@
     "file": "cli/register/gate.py",
     "line": 679,
     "func": "machine_gate",
-    "anchor": "ok, out = variant_mod.lock(doc_type, st, ok, out)            # G4V — 물려받은 헤더 잠금 (B213 ③)"
+    "anchor": "ok, out = variant_mod.lock(doc_type, st, ok, out)            # G4V — 확정한 컬럼 대응표 그대로 (B250)"
    },
    {
     "file": "cli/register/variant.py",
-    "line": 194,
+    "line": 151,
     "func": "lock",
     "anchor": "def lock(name, st, ok, out):"
    }
@@ -2676,7 +2676,7 @@
    "note": "자동"
   },
   "test": "t_reg_mg_05_g4v",
-  "test_how": "변형이 상속 열 role을 바꾸면 G4V FAIL",
+  "test_how": "초안 어댑터의 열이 확정한 대응표와 다르면 G4V FAIL",
   "scope": "범위 안",
   "defect": "",
   "reached": "화면=CLI 대조"
@@ -3490,7 +3490,7 @@
   "flow": "등록",
   "stage": "생성 마무리 — PASS",
   "input": "machine_gate PASS",
-  "condition": "PASS면 cmd_review(llm_coord=False, extract=False)로 뷰까지 만듦",
+  "condition": "PASS면 cmd_review(llm_coord=False, extract=False)로 뷰까지 만듦 · 컬럼 대응표가 판정을 이미 냈으면 그 판정을 쓴다(B250)",
   "site": null,
   "options": [],
   "human_can_set": "없음",
@@ -3503,7 +3503,7 @@
     "file": "cli/register/gate.py",
     "line": 454,
     "func": "_finish_generate",
-    "anchor": "st[\"machine_gate\"] = machine_gate(doc_type, st, samples, pkg)"
+    "anchor": "st[\"machine_gate\"] = verdict or machine_gate(doc_type, st, samples, pkg)"
    },
    {
     "file": "cli/register/gate.py",
@@ -4378,7 +4378,7 @@
   "human_can_set": "--by 이름",
   "output": "approval",
   "next": [
-   "REG-CNF-05",
+   "REG-CNF-06",
    "REG-CNF-07",
    "REG-CNF-08"
   ],
@@ -4412,57 +4412,11 @@
   "reached": "원본=v2 CLI 대조"
  },
  {
-  "id": "REG-CNF-05",
-  "flow": "등록",
-  "stage": "변형 확정 — 열린 충돌",
-  "input": "변형 notes",
-  "condition": "열린 충돌(헤더 맞춤 미결)이 있으면 1",
-  "site": null,
-  "options": [],
-  "human_can_set": "없음",
-  "output": "거부",
-  "next": [],
-  "code": [
-   {
-    "file": "cli/register/confirm.py",
-    "line": 43,
-    "func": "cmd_confirm",
-    "anchor": "if variant_mod.of(doc_type):                       # 같은 종류의 다른 양식 — 그 doc_type에 변형을 더한다 (B"
-   },
-   {
-    "file": "cli/register/variant.py",
-    "line": 514,
-    "func": "confirm",
-    "anchor": "open_c = [h for h in m[\"conflict\"] if h not in m[\"told\"]]"
-   }
-  ],
-  "structure_doc": {
-   "ref": "구조도/01_등록_흐름.md",
-   "match": "없음",
-   "note": ""
-  },
-  "spec": {
-   "ref": "docs/spec/6_파서와구축모드.md §6.5",
-   "match": "미확인",
-   "note": ""
-  },
-  "screen": {
-   "match": "같음",
-   "where": "",
-   "note": "2바퀴에 화면 조작을 넣었다(변형 확정 · 형식 지정 조작) — 시나리오 probe_variant_confirm에서 화면 경로가 CLI와 같은 갈래로 닿음(path_compare 같음). 이전 판정: 없음 — 고정 명령 흐름(flows.py) — 이 갈래를 일으킬 인자·조작이 없음 (--variant 없음)"
-  },
-  "test": "t_reg_cnf_05_variant_conflict",
-  "test_how": "충돌 남은 변형 confirm → 1",
-  "scope": "범위 안",
-  "defect": "",
-  "reached": "화면=CLI 대조"
- },
- {
   "id": "REG-CNF-06",
   "flow": "등록",
-  "stage": "변형 확정 — 스키마 칸 더하기",
-  "input": "settle added · 바이트",
-  "condition": "칸 더하기면 모든 변형 gate_all — 하나라도 나쁘면 1, 아니면 등록 스키마 덮어씀 · 바이트가 다르면 종료 · add_variant·어댑터 복사·approval",
+  "stage": "변형 확정 — 스키마 그대로",
+  "input": "작업 자리 스키마 · 등록 스키마 바이트",
+  "condition": "작업 자리 스키마가 등록 스키마와 바이트가 다르면 판정 불가 종료(변형은 스키마를 바꾸지 않는다) · 같으면 add_variant · 어댑터 복사 · approval. 열린 충돌 거부·칸 더하기 갈래는 원본 B250에서 없어짐(충돌은 컬럼 대응표에서 사람이 먼저 정한다)",
   "site": null,
   "options": [],
   "human_can_set": "없음",
@@ -4473,19 +4427,19 @@
   "code": [
    {
     "file": "cli/register/variant.py",
-    "line": 522,
+    "line": 444,
     "func": "confirm",
-    "anchor": "add = added(json.loads(reg_sc.read_text(encoding=\"utf-8\")), mine, st.get(\"instructions\"), "
+    "anchor": "def confirm(name, st, approved_by, mod, at):"
    },
    {
     "file": "cli/register/variant.py",
-    "line": 537,
+    "line": 450,
     "func": "confirm",
     "anchor": "if not reg_sc or draft_mod._at(st[\"schema\"]).read_bytes() != reg_sc.read_bytes():"
    },
    {
     "file": "cli/register/variant.py",
-    "line": 542,
+    "line": 455,
     "func": "confirm",
     "anchor": "rel = registry.variant_adapter(dt, vname)"
    }
@@ -4505,8 +4459,8 @@
    "where": "",
    "note": "2바퀴에 화면 조작을 넣었다(변형 확정 · 형식 지정 조작) — 시나리오 probe_variant_confirm에서 화면 경로가 CLI와 같은 갈래로 닿음(path_compare 같음). 이전 판정: 없음 — 고정 명령 흐름(flows.py) — 이 갈래를 일으킬 인자·조작이 없음"
   },
-  "test": "t_reg_cnf_06_variant_added",
-  "test_how": "칸 더한 변형 → 다른 변형 gate_all",
+  "test": "t_reg_cnf_06_variant_same_schema",
+  "test_how": "스키마 바이트 같음 → 변형 등재 · 다름 → 판정 불가 종료",
   "scope": "범위 안",
   "defect": "",
   "reached": "화면=CLI 대조"

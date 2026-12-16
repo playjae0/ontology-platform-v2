@@ -1,112 +1,57 @@
 {
- "base": "e37fedc",
- "checked": "96978e9",
+ "base": "05b65d86",
+ "checked": "d65d32c7",
  "original": [
   {
-   "commit": "002707d",
-   "date": "2026-12-15",
-   "subject": "B255 마감 재검증 — 기대 수 기록(test_ingest_view +1) · 코드 변경 0",
+   "commit": "85db426c",
+   "date": "2026-12-16",
+   "subject": "hub_253 반입",
    "tags": [
-    "B255"
+    "hub_253"
    ],
    "files": [
     {
-     "file": "docs/회귀스위트/기대_수.json",
-     "add": "34",
-     "del": "26"
-    }
-   ],
-   "rows": {},
-   "overlap_v2": [],
-   "code": false,
-   "flow": "해당 없음(코드 변경 없음)",
-   "applied": "안 함 — 당시 기준 유지(12-15 사용자)"
-  },
-  {
-   "commit": "608338c",
-   "date": "2026-12-15",
-   "subject": "hub_246 반입",
-   "tags": [
-    "hub_246"
-   ],
-   "files": [
-    {
-     "file": "docs/가이드/팩/1_골격/골격_팩.md",
-     "add": "1",
-     "del": "1"
+     "file": "docs/안건/B253_요청문.md",
+     "add": "64",
+     "del": "0"
     },
     {
-     "file": "docs/안건/B247_요청문.md",
-     "add": "87",
+     "file": "docs/안건/B254_요청문.md",
+     "add": "78",
      "del": "0"
     }
    ],
    "rows": {},
    "overlap_v2": [],
    "code": false,
-   "flow": "해당 없음(코드 변경 없음)",
+   "flow": "미확인",
    "applied": "안 함 — 당시 기준 유지(12-15 사용자)"
   },
   {
-   "commit": "86774f0",
-   "date": "2026-12-15",
-   "subject": "B247 LLM 병렬 1단계 — 산문 추출 · 좌표 태깅 · 그림 요약 · 임베딩을 동시 N개로 · 결과는 직렬과 같다 · 판정 좁히기 벡터는 저장 벡터",
+   "commit": "9406d96c",
+   "date": "2026-12-16",
+   "subject": "B253 대응표의 사람 말은 LLM이 읽는다 · 짝 없는 이번 컬럼 평가",
    "tags": [
-    "B247"
+    "B253"
    ],
    "files": [
     {
-     "file": "DECISIONS.md",
-     "add": "1",
-     "del": "0"
-    },
-    {
-     "file": "PROGRESS.md",
-     "add": "24",
-     "del": "19"
-    },
-    {
-     "file": "cli/llmcheck.py",
-     "add": "4",
-     "del": "1"
-    },
-    {
-     "file": "core/build/extract.py",
-     "add": "10",
-     "del": "7"
-    },
-    {
-     "file": "core/llm/embeddings.py",
-     "add": "8",
-     "del": "4"
-    },
-    {
-     "file": "core/llm/fanout.py",
-     "add": "80",
-     "del": "0"
+     "file": "cli/register/colmap.py",
+     "add": "113",
+     "del": "92"
     },
     {
      "file": "core/llm/gateway.py",
-     "add": "13",
+     "add": "1",
      "del": "1"
     },
     {
-     "file": "core/llm/points.py",
-     "add": "6",
+     "file": "core/llm/preflight.py",
+     "add": "1",
      "del": "1"
     },
     {
-     "file": "core/matcher.py",
-     "add": "15",
-     "del": "13"
-    },
-    {
-     "file": "docs/archive/장부/PROGRESS_B245.md",
-     "add": "22",
-     "del": "0"
-    },
-    {
-     "file": "docs/spec/4_쓰기절차.md",
+     "file": "docs/spec/6_파서와구축모드.md",
      "add": "2",
      "del": "2"
     },
@@ -116,133 +61,59 @@
      "del": "1"
     },
     {
-     "file": "docs/가이드/운영_런북.md",
+     "file": "docs/구조도/00_칸_대장.md",
      "add": "1",
      "del": "1"
     },
     {
-     "file": "docs/구조도/10_코드_지도.md",
-     "add": "18",
-     "del": "17"
-    },
-    {
-     "file": "docs/구조도/구조_추출.json",
+     "file": "docs/구조도/01_등록_흐름.md",
      "add": "3",
      "del": "3"
     },
     {
-     "file": "docs/구조도/부품카드.md",
-     "add": "1",
-     "del": "1"
-    },
-    {
-     "file": "docs/안건/B245_명세패치.md",
-     "add": "0",
-     "del": "18"
-    },
-    {
-     "file": "docs/안건/B245_요청문.md",
-     "add": "0",
-     "del": "86"
-    },
-    {
-     "file": "docs/안건/B247_명세패치.md",
+     "file": "docs/안건/B253_명세패치.md",
      "add": "18",
      "del": "0"
     },
     {
-     "file": "docs/회귀스위트/기대_수.json",
-     "add": "60",
-     "del": "28"
-    },
-    {
-     "file": "parser/coord_rows.py",
-     "add": "15",
-     "del": "6"
-    },
-    {
-     "file": "parser/tagger.py",
-     "add": "14",
+     "file": "prompts/1.4_column_map.md",
+     "add": "7",
      "del": "3"
     },
     {
-     "file": "tests/fake_gateway.py",
-     "add": "2",
-     "del": "1"
-    },
-    {
-     "file": "tests/part_g6_diag.py",
-     "add": "21",
-     "del": "1"
-    },
-    {
-     "file": "tests/part_g6_extract_view.py",
-     "add": "30",
-     "del": "0"
-    },
-    {
-     "file": "tests/part_g6_hybrid.py",
-     "add": "0",
-     "del": "2"
-    },
-    {
-     "file": "tests/part_g6_narrow.py",
-     "add": "0",
-     "del": "1"
-    },
-    {
-     "file": "tests/part_p1_coord.py",
+     "file": "prompts/1.4_column_say.md",
      "add": "47",
      "del": "0"
     },
     {
-     "file": "tests/test_2a_gateway.py",
-     "add": "34",
-     "del": "0"
-    }
-   ],
-   "rows": {
-    "ING-D-16": "함수",
-    "ING-P-40": "함수",
-    "ING-P-43": "함수",
-    "ING-P-46": "줄",
-    "ING-T-54": "줄"
-   },
-   "overlap_v2": [
-    "DECISIONS.md",
-    "PROGRESS.md",
-    "docs/구조도/10_코드_지도.md"
-   ],
-   "code": true,
-   "flow": "같음(대조 시나리오 기준)",
-   "applied": "안 함 — 당시 기준 유지(12-15 사용자)"
-  },
-  {
-   "commit": "674e9a0",
-   "date": "2026-12-15",
-   "subject": "hub_247 반입",
-   "tags": [
-    "hub_247"
-   ],
-   "files": [
+     "file": "tests/fixtures/smoke_live.json",
+     "add": "4",
+     "del": "5"
+    },
     {
-     "file": "docs/안건/B248_요청문.md",
-     "add": "69",
-     "del": "0"
+     "file": "tests/smoke_live.py",
+     "add": "5",
+     "del": "3"
+    },
+    {
+     "file": "tests/test_p3_register.py",
+     "add": "43",
+     "del": "19"
     }
    ],
    "rows": {},
    "overlap_v2": [],
-   "code": false,
-   "flow": "해당 없음(코드 변경 없음)",
+   "code": true,
+   "flow": "미확인",
    "applied": "안 함 — 당시 기준 유지(12-15 사용자)"
   },
   {
-   "commit": "9a0f987",
-   "date": "2026-12-15",
-   "subject": "B248 구조도 흐름 설명을 지금 코드에 맞춘다 — 분업 · 사람 말 한 길 · 헤더 범위 · 안 읽는 열 · 좌표 차례 · 범위 규칙 · 묻고 돕기 · 골격 칸 처분 · Neo4j · LLM 병렬 · 판정 벡터 · 묻는 자리 통로",
+   "commit": "a1bcd6a6",
+   "date": "2026-12-16",
+   "subject": "B254 변형은 코드 생성 0 · 사람이 친 이름도 LLM이 읽는다 · 부르는 곳 0 일곱 · 흔들리는 시험 둘",
    "tags": [
-    "B248"
+    "B253",
+    "B254"
    ],
    "files": [
     {
@@ -252,93 +123,355 @@
     },
     {
      "file": "DECISIONS.md",
-     "add": "1",
-     "del": "0"
-    },
-    {
-     "file": "PROGRESS.md",
-     "add": "17",
-     "del": "20"
-    },
-    {
-     "file": "docs/archive/장부/PROGRESS_B246.md",
-     "add": "23",
-     "del": "0"
-    },
-    {
-     "file": "docs/구조도/00_전체_지도.md",
-     "add": "29",
-     "del": "35"
-    },
-    {
-     "file": "docs/구조도/00_칸_대장.md",
-     "add": "3",
-     "del": "3"
-    },
-    {
-     "file": "docs/구조도/01_등록_흐름.md",
-     "add": "23",
-     "del": "29"
-    },
-    {
-     "file": "docs/구조도/02_파싱과_추출.md",
-     "add": "20",
-     "del": "7"
-    },
-    {
-     "file": "docs/구조도/03_구축.md",
-     "add": "13",
-     "del": "9"
-    },
-    {
-     "file": "docs/구조도/04_질의.md",
-     "add": "18",
-     "del": "3"
-    },
-    {
-     "file": "docs/구조도/05_조절_지도.md",
-     "add": "6",
-     "del": "5"
-    },
-    {
-     "file": "docs/구조도/06_손잡이_대장.md",
      "add": "2",
      "del": "0"
     },
     {
-     "file": "docs/구조도/09_부품_해설.md",
-     "add": "0",
-     "del": "101"
+     "file": "PROGRESS.md",
+     "add": "56",
+     "del": "104"
     },
     {
-     "file": "docs/구조도/11_벡터.md",
+     "file": "cli/doc_coord.py",
+     "add": "11",
+     "del": "9"
+    },
+    {
+     "file": "cli/prompt.py",
+     "add": "0",
+     "del": "26"
+    },
+    {
+     "file": "cli/provisional_ask.py",
+     "add": "22",
+     "del": "6"
+    },
+    {
+     "file": "cli/register/__init__.py",
+     "add": "3",
+     "del": "4"
+    },
+    {
+     "file": "cli/register/colmap.py",
+     "add": "5",
+     "del": "26"
+    },
+    {
+     "file": "cli/register/draft.py",
+     "add": "1",
+     "del": "16"
+    },
+    {
+     "file": "cli/register/gate.py",
+     "add": "4",
+     "del": "4"
+    },
+    {
+     "file": "cli/register/generate.py",
      "add": "8",
-     "del": "7"
+     "del": "8"
     },
     {
-     "file": "docs/안건/B246_명세패치.md",
-     "add": "0",
-     "del": "18"
+     "file": "cli/register/variant.py",
+     "add": "12",
+     "del": "67"
     },
     {
-     "file": "docs/안건/B246_요청문.md",
+     "file": "cli/register/view.py",
+     "add": "4",
+     "del": "2"
+    },
+    {
+     "file": "core/build/build.py",
+     "add": "1",
+     "del": "1"
+    },
+    {
+     "file": "core/build/entry.py",
+     "add": "2",
+     "del": "2"
+    },
+    {
+     "file": "core/build/structure.py",
      "add": "0",
-     "del": "98"
+     "del": "8"
+    },
+    {
+     "file": "core/query/bm25.py",
+     "add": "0",
+     "del": "5"
+    },
+    {
+     "file": "core/query/vectors.py",
+     "add": "0",
+     "del": "12"
+    },
+    {
+     "file": "core/state/gate_say.py",
+     "add": "12",
+     "del": "0"
+    },
+    {
+     "file": "core/state/ids.py",
+     "add": "0",
+     "del": "4"
+    },
+    {
+     "file": "core/state/ops.py",
+     "add": "0",
+     "del": "46"
+    },
+    {
+     "file": "core/state/store.py",
+     "add": "1",
+     "del": "1"
+    },
+    {
+     "file": "docs/archive/장부/PROGRESS_B250.md",
+     "add": "46",
+     "del": "0"
+    },
+    {
+     "file": "docs/archive/장부/PROGRESS_B251.md",
+     "add": "62",
+     "del": "0"
+    },
+    {
+     "file": "docs/spec/2_계약.md",
+     "add": "1",
+     "del": "1"
+    },
+    {
+     "file": "docs/spec/4_쓰기절차.md",
+     "add": "5",
+     "del": "5"
+    },
+    {
+     "file": "docs/spec/6_파서와구축모드.md",
+     "add": "2",
+     "del": "2"
+    },
+    {
+     "file": "docs/spec/7_구현규격과검증.md",
+     "add": "1",
+     "del": "1"
+    },
+    {
+     "file": "docs/구조도/00_칸_대장.md",
+     "add": "2",
+     "del": "2"
+    },
+    {
+     "file": "docs/구조도/01_등록_흐름.md",
+     "add": "4",
+     "del": "4"
+    },
+    {
+     "file": "docs/구조도/02_파싱과_추출.md",
+     "add": "1",
+     "del": "1"
+    },
+    {
+     "file": "docs/구조도/03_구축.md",
+     "add": "1",
+     "del": "1"
+    },
+    {
+     "file": "docs/구조도/10_코드_지도.md",
+     "add": "24",
+     "del": "24"
+    },
+    {
+     "file": "docs/구조도/구조_추출.json",
+     "add": "10",
+     "del": "10"
+    },
+    {
+     "file": "docs/구조도/부품카드.md",
+     "add": "1",
+     "del": "1"
+    },
+    {
+     "file": "docs/안건/B250_명세패치.md",
+     "add": "0",
+     "del": "28"
+    },
+    {
+     "file": "docs/안건/B250_요청문.md",
+     "add": "0",
+     "del": "109"
+    },
+    {
+     "file": "docs/안건/B251_명세패치.md",
+     "add": "0",
+     "del": "24"
+    },
+    {
+     "file": "docs/안건/B251_요청문.md",
+     "add": "0",
+     "del": "83"
+    },
+    {
+     "file": "docs/안건/B254_명세패치.md",
+     "add": "48",
+     "del": "0"
     },
     {
      "file": "docs/회귀스위트/기대_수.json",
-     "add": "21",
+     "add": "53",
      "del": "21"
+    },
+    {
+     "file": "docs/회귀스위트/자산/자산_해시.json",
+     "add": "3",
+     "del": "2"
+    },
+    {
+     "file": "parser/pipeline.py",
+     "add": "1",
+     "del": "1"
+    },
+    {
+     "file": "parser/toc.py",
+     "add": "0",
+     "del": "30"
+    },
+    {
+     "file": "prompts/1.4_generate.md",
+     "add": "1",
+     "del": "14"
+    },
+    {
+     "file": "tests/fixtures/gate_say.json",
+     "add": "5",
+     "del": "1"
+    },
+    {
+     "file": "tests/part_g4.py",
+     "add": "0",
+     "del": "2"
+    },
+    {
+     "file": "tests/part_g6_gate_llm.py",
+     "add": "18",
+     "del": "0"
+    },
+    {
+     "file": "tests/part_g6_struct.py",
+     "add": "3",
+     "del": "3"
+    },
+    {
+     "file": "tests/test_g1_g2.py",
+     "add": "2",
+     "del": "1"
+    },
+    {
+     "file": "tests/test_g3.py",
+     "add": "1",
+     "del": "1"
+    },
+    {
+     "file": "tests/test_p1_form.py",
+     "add": "1",
+     "del": "1"
+    },
+    {
+     "file": "tests/test_p3_register.py",
+     "add": "43",
+     "del": "47"
+    },
+    {
+     "file": "tests/test_places.py",
+     "add": "0",
+     "del": "3"
+    },
+    {
+     "file": "tests/test_viewer.py",
+     "add": "13",
+     "del": "2"
+    },
+    {
+     "file": "tests/viewer_browser_b114.py",
+     "add": "13",
+     "del": "2"
+    },
+    {
+     "file": "tools/io_compare.py",
+     "add": "13",
+     "del": "0"
     }
    ],
-   "rows": {},
+   "rows": {
+    "ING-D-03": "함수",
+    "ING-P-17": "함수",
+    "ING-P-18": "함수",
+    "ING-P-19": "함수",
+    "ING-P-20": "함수",
+    "ING-T-19": "함수",
+    "ING-T-55": "줄",
+    "REG-DRF-01": "줄",
+    "REG-DRF-02": "줄",
+    "REG-DRF-03": "함수",
+    "REG-FIN-01": "함수",
+    "REG-FIN-02": "함수",
+    "REG-FIN-03": "함수",
+    "REG-FRM-01": "함수",
+    "REG-GEN-03": "함수",
+    "REG-GEN-10": "줄",
+    "REG-GEN-11": "함수",
+    "REG-GEN-12": "함수",
+    "REG-GEN-15": "함수",
+    "REG-GEN-20": "함수",
+    "REG-HDR-01": "함수",
+    "REG-HDR-12": "함수",
+    "REG-HDR-13": "함수",
+    "REG-IV-01": "함수",
+    "REG-IV-02": "함수",
+    "REG-IV-06": "함수",
+    "REG-MG-01": "함수",
+    "REG-MG-02": "함수",
+    "REG-MG-03": "함수",
+    "REG-MG-04": "함수",
+    "REG-MG-05": "함수",
+    "REG-MG-06": "함수",
+    "REG-MG-07": "함수",
+    "REG-MG-08": "함수",
+    "REG-MG-09": "함수",
+    "REG-MG-10": "함수",
+    "REG-MG-11": "함수",
+    "REG-MG-12": "함수",
+    "REG-MG-13": "함수",
+    "REG-MG-15": "함수",
+    "REG-MG-17": "함수",
+    "REG-MG-18": "함수",
+    "REG-MG-21": "함수",
+    "REG-PKG-01": "줄",
+    "REG-REV-02": "함수",
+    "REG-REV-03": "함수",
+    "REG-REV-04": "함수",
+    "REG-STS-01": "함수",
+    "REG-STS-02": "함수",
+    "REG-STS-03": "함수",
+    "REG-STS-04": "함수",
+    "SCH-04": "함수",
+    "SCH-07": "함수"
+   },
    "overlap_v2": [
     "CLAUDE.md",
     "DECISIONS.md",
-    "PROGRESS.md"
+    "cli/doc_coord.py",
+    "cli/provisional_ask.py",
+    "cli/register/draft.py",
+    "cli/register/gate.py",
+    "cli/register/generate.py",
+    "cli/register/variant.py",
+    "cli/register/view.py",
+    "docs/구조도/10_코드_지도.md",
+    "tools/io_compare.py"
    ],
-   "code": false,
-   "flow": "해당 없음(코드 변경 없음)",
+   "code": true,
+   "flow": "미확인",
    "applied": "안 함 — 당시 기준 유지(12-15 사용자)"
   }
  ],
@@ -358,10 +491,6 @@
    },
    {
     "file": "DECISIONS.md",
-    "kind": "변경"
-   },
-   {
-    "file": "PROGRESS.md",
     "kind": "변경"
    },
    {
@@ -453,6 +582,10 @@
     "kind": "변경"
    },
    {
+    "file": "docs/archive/장부/PROGRESS_v2_S2.md",
+    "kind": "추가"
+   },
+   {
     "file": "docs/구조도/10_코드_지도.md",
     "kind": "변경"
    },
@@ -527,50 +660,93 @@
   ],
   "removed": [],
   "commits": {
-   "d96c2c3": {
+   "e691d81b": {
+    "date": "2026-12-16",
+    "subject": "원본 05b65d8 변경분 반영(e37fedc..05b65d8, 96파일) — core·parser·kit·run.py는 원본과 같음",
+    "files": [
+     "CLAUDE.md",
+     "DECISIONS.md",
+     "cli/_screen.py",
+     "cli/register/draft.py",
+     "cli/register/gate.py",
+     "cli/register/generate.py",
+     "cli/register/interview.py",
+     "cli/register/variant.py",
+     "cli/register/view.py",
+     "docs/archive/장부/PROGRESS_v2_S2.md",
+     "docs/구조도/10_코드_지도.md"
+    ]
+   },
+   "a150a31e": {
+    "date": "2026-12-16",
+    "subject": "노코드 작업대: 산문·PPT 등록 화면, PPT 원본 그림, 정보층 영향, 공정 표기 없는 덱 접기",
+    "files": [
+     "cli/show_grid.py"
+    ]
+   },
+   "d6879073": {
+    "date": "2026-12-15",
+    "subject": "대조 도구: Windows에서 같은 임시 폴더의 짧은·긴 이름과 역슬래시 겹침을 한 자리로",
+    "files": [
+     "tools/io_compare.py"
+    ]
+   },
+   "e0637482": {
+    "date": "2026-12-15",
+    "subject": "system_guard: Windows 콘솔(cp1252·cp949)에서 출력 인코딩으로 멈추지 않게",
+    "files": [
+     ".github/workflows/platform_checks.yml"
+    ]
+   },
+   "881f4410": {
+    "date": "2026-12-15",
+    "subject": "반입 준비: Windows·Linux 공통 설치 목록, 사전 점검, 반입·실행 안내",
+    "files": [
+     ".github/workflows/platform_checks.yml"
+    ]
+   },
+   "d96c2c30": {
     "date": "2026-12-12",
     "subject": "작업대 실호출 탐침 모드 · 화면↔CLI 보내기 직전 요청 대조",
     "files": [
      ".github/workflows/platform_checks.yml"
     ]
    },
-   "90b9cc3": {
+   "90b9cc36": {
     "date": "2026-12-12",
     "subject": "llm_live: 실호출 전 구조 검토 — 받는 쪽 badsweep · 녹화/재생 · 녹화 상한 · 마감보고 11",
     "files": [
      ".github/workflows/platform_checks.yml"
     ]
    },
-   "5870045": {
+   "58700458": {
     "date": "2026-12-12",
     "subject": "ci: path_compare 덱 시나리오용 python-pptx 설치",
     "files": [
      ".github/workflows/platform_checks.yml"
     ]
    },
-   "68c402f": {
+   "68c402fa": {
     "date": "2026-12-12",
     "subject": "platform: LLM 지점 관측(tap) · 지점 목록 · mock 도달 · 화면↔CLI 단계별 동치 검사 + CI",
     "files": [
      ".github/workflows/platform_checks.yml"
     ]
    },
-   "e39a930": {
+   "e39a930d": {
     "date": "2026-12-12",
     "subject": "S2 준비 — 골격 확정 need 재료 · 선택지(json 거부 그대로) · 화면 흐름 prep_confirm · 문서 없는 흐름의 원본 보기 안내 · 장부 D-335",
     "files": [
      "DECISIONS.md",
-     "PROGRESS.md",
      "cli/skeleton.py",
      "docs/구조도/10_코드_지도.md"
     ]
    },
-   "993a7bf": {
+   "993a7bfa": {
     "date": "2026-12-12",
     "subject": "S2 등록 — 등록 판단 자리 재료 · 선택지(문답 질문 · 교정 · 확정 요약 · 예/아니오 다섯 · 형태 · 변형 · 헤더 범위 · 안 읽은 열) · 화면 흐름 7 · 시나리오 7 · 장부 D-334",
     "files": [
      "DECISIONS.md",
-     "PROGRESS.md",
      "cli/interview.py",
      "cli/need_material.py",
      "cli/register/draft.py",
@@ -589,22 +765,21 @@
      "tools/io_scenarios/register_roles.json"
     ]
    },
-   "9e24507": {
+   "9e245070": {
     "date": "2026-12-12",
     "subject": "S2 인입 — 장부(D-333 · PROGRESS) · platform/README 실행 · 흐름 · 클릭 차례",
     "files": [
-     "DECISIONS.md",
-     "PROGRESS.md"
+     "DECISIONS.md"
     ]
    },
-   "cf999ee": {
+   "cf999ee0": {
     "date": "2026-12-12",
     "subject": "코드 지도 다시 만듦(생성기 · S2 인입 모듈)",
     "files": [
      "docs/구조도/10_코드_지도.md"
     ]
    },
-   "feae856": {
+   "feae8565": {
     "date": "2026-12-12",
     "subject": "S2 인입 — show grid 머리말 칸 번호 · 형식 이름표는 확장자(봉투 format 읽기 0) · io_compare 낱말",
     "files": [
@@ -612,7 +787,7 @@
      "tools/io_compare.py"
     ]
    },
-   "9116c9d": {
+   "9116c9d8": {
     "date": "2026-12-12",
     "subject": "tools/io_compare: 시나리오 pre(레포 파일 사본 · 시험 덱 · 손잡이 · {GEN}) · 인입 자리 시나리오 8개(pick)",
     "files": [
@@ -627,7 +802,7 @@
      "tools/io_scenarios/ingest_sheet_roles.json"
     ]
    },
-   "d2ca81c": {
+   "d2ca81c8": {
     "date": "2026-12-12",
     "subject": "S2 인입 — 모든 묻는 자리에 갈래 선택지 · 화면 줄(block) · 자리별 재료(단계 · 사람 후보 · 문서 좌표 · 시트 역할 · 덱 · 쓰기 전 판정 · 상한 · 그룹 · 판정 중간) · show grid가 docx·pptx·pdf도",
     "files": [
@@ -644,14 +819,14 @@
      "cli/structure_screen.py"
     ]
    },
-   "79ef9c3": {
+   "79ef9c3b": {
     "date": "2026-12-12",
     "subject": "platform 첫 데모 — 원본 격자 + 골격 칸 처분을 클릭으로 (표준 라이브러리 서버)",
     "files": [
      "SYSTEM_BASE.md"
     ]
    },
-   "56bdfae": {
+   "56bdfae2": {
     "date": "2026-12-12",
     "subject": "S2 첫 자리 — 인입 골격 칸 처분의 재료·선택지를 need에 싣고 pick 답을 받는다 · show grid",
     "files": [
@@ -664,7 +839,7 @@
      "tools/io_scenarios/ingest_gate_pick.json"
     ]
    },
-   "ae7c0d9": {
+   "ae7c0d9b": {
     "date": "2026-12-12",
     "subject": "v2 구조 — 시스템 사본 기준(SYSTEM_BASE.md) · platform/ 자리 · core·parser 지킴 검사",
     "files": [
@@ -672,39 +847,62 @@
      "CLAUDE.md",
      "SYSTEM_BASE.md"
     ]
+   },
+   "3d90d334": {
+    "date": "2026-12-12",
+    "subject": "B255 작업대 S1 — 판단 통로 --io json · 묻는 자리 한 손 · raw put · io_compare",
+    "files": [
+     "DECISIONS.md",
+     "cli/_io.py",
+     "cli/_screen.py",
+     "cli/also_screen.py",
+     "cli/doc_coord.py",
+     "cli/gate_table.py",
+     "cli/human_gate.py",
+     "cli/ingest_screen.py",
+     "cli/interview.py",
+     "cli/provisional_ask.py",
+     "cli/register/draft.py",
+     "cli/register/gate.py",
+     "cli/register/generate.py",
+     "cli/register/interview.py",
+     "cli/register/variant.py",
+     "cli/register/view.py",
+     "cli/sheet_screen.py",
+     "cli/skeleton.py",
+     "cli/structure_screen.py",
+     "docs/구조도/10_코드_지도.md",
+     "tools/io_compare.py"
+    ]
+   },
+   "705739fe": {
+    "date": "2026-12-12",
+    "subject": "system: ontology_system c30abd7 사본 (수정 없음)",
+    "files": [
+     "CLAUDE.md",
+     "DECISIONS.md",
+     "cli/_screen.py",
+     "cli/also_screen.py",
+     "cli/doc_coord.py",
+     "cli/gate_table.py",
+     "cli/human_gate.py",
+     "cli/ingest_screen.py",
+     "cli/interview.py",
+     "cli/provisional_ask.py",
+     "cli/register/draft.py",
+     "cli/register/gate.py",
+     "cli/register/generate.py",
+     "cli/register/interview.py",
+     "cli/register/variant.py",
+     "cli/register/view.py",
+     "cli/sheet_screen.py",
+     "cli/show.py",
+     "cli/skeleton.py",
+     "cli/structure_screen.py",
+     "docs/구조도/10_코드_지도.md"
+    ]
    }
   },
-  "base_equal": "3d90d33"
- },
- "compare": {
-  "rc": 0,
-  "tail": [
-   "[branch_compare] 통과 — 21 시나리오 · 자리 /tmp/branch_compare_q4d46xs_"
-  ],
-  "same": [
-   "cli_ing_bad",
-   "cli_ing_dup",
-   "cli_ing_prose_flags",
-   "cli_ing_select",
-   "cli_reg_as_revise",
-   "cli_reg_form",
-   "cli_reg_guard",
-   "cli_reg_status_confirm",
-   "cli_reg_usage",
-   "schema_base_cp01",
-   "schema_boot_dry_run",
-   "schema_boot_no_common",
-   "schema_boot_no_skeleton",
-   "schema_cat_add_one",
-   "schema_cat_add_two",
-   "schema_cat_drop_unused",
-   "schema_cat_drop_with_nodes",
-   "schema_cat_move_home",
-   "schema_cat_moved",
-   "schema_seed_missing",
-   "schema_skeleton_home"
-  ],
-  "diff": {},
-  "rows": []
+  "base_equal": null
  }
 }

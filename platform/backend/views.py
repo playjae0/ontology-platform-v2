@@ -263,3 +263,230 @@ def schema_view(home, work, doc_type):
                 for c in cols if not c.get("field")]
     return {"doc_type": doc_type, "layer": layer, "schema_file": sp.name, "use_blocks": sch.get("use_blocks") or [],
             "categories": cats, "relations": rels, "edges": edges, "fields": fields, "other": other, "unlinked": unlinked}
+
+
+# ---------------------------------------------------------------- 엑셀 산문 — 구조 · 청크 · 추출 · 노드
+_LOC = re.compile(r"^(.*)!R(\d+)(?:-R(\d+))?$")
+_TITLE = "@제목"                                      # parser.ladder.TITLE — 시트 머리 줄의 표지
+
+
+def _chunk_ids(home, doc_id, chunks):
+    """파싱 청크 → chunk_id — 시스템이 쓴 `data/chunks.json`이 있으면 그 값(locator로), 없으면 시스템 산식(`core.state.ids.chunk_id`)."""
+    book = (_read(Path(home) / "data" / "chunks.json") or {}).get("chunks") or {}
+    by_loc = {c.get("source_locator"): cid for cid, c in book.items() if c.get("doc_id") == doc_id}
+    if str(_ROOT) not in sys.path:
+        sys.path.insert(0, str(_ROOT))
+    from core.state import ids
+    seen, out = {}, []
+    for c in chunks:
+        k = (c.get("section") or "", ids.norm(c.get("text") or ""))
+        occ = seen.get(k, 0)
+        seen[k] = occ + 1
+        out.append(by_loc.get(c.get("source_locator")) or ids.chunk_id(doc_id, c.get("text") or "", c.get("section") or "", occ))
+    return out
+
+
+def _spots(sheet, r1, r2, surface):
+    """청크 행 범위 안에서 그 표면형이 적힌 칸들 — 원문 칸 주소(`A7`)."""
+    if not sheet or not surface:
+        return []
+    want, out = str(surface).strip(), []
+    for addr, v in (sheet.get("cells") or {}).items():
+        m = re.fullmatch(r"([A-Z]+)(\d+)", addr)
+        if m and r1 <= int(m[2]) <= r2 and want and want in str(v):
+            out.append(addr)
+    return sorted(out, key=lambda a: (int(re.sub(r"\D", "", a)), a))
+
+
+def _ingest_side(home, doc_id):
+    """추출 체크포인트(청크별 후보) · 인입 대장(위치별 판정) · 그래프 노드(출처 `doc#위치`)와 그 엣지 — 산문 · PPT가 같이 쓴다."""
+    ext = _read(home / "work" / "extract" / f"{doc_id}.json") or {}
+    cand = {c.get("chunk_id"): c for c in ext.get("candidates") or []}
+    led = _read(home / "work" / "ingest_log" / f"{doc_id}.partial.json") or _read(home / "work" / "ingest_log" / f"{doc_id}.json") or {}
+    verdicts = {}
+    for r in led.get("rows") or []:
+        if r.get("role") == "entity" and r.get("surface"):
+            verdicts.setdefault(r.get("locator"), []).append({k: r.get(k) for k in ("surface", "canonical", "verdict", "node_id", "category",
+                                                                                      "path", "confidence", "candidates_n", "queue_kind", "hold")})
+    pre = f"{doc_id}#"
+    graph = {"nodes": {}, "edges": []}
+    for lay in sorted({r.get("layer") for r in led.get("rows") or [] if r.get("layer")} | ({ext.get("layer")} if ext.get("layer") else set())):
+        try:
+            g = _graph(home, lay)
+        except Exception:                                # 층 그래프가 아직 없다 — 쓰기 전
+            continue
+        graph["nodes"].update(g.nodes)
+        graph["edges"] += g.edges
+    nodes = {}
+    for nid, n in graph["nodes"].items():
+        locs = sorted({p[len(pre):] for p in n.get("provenance") or [] if str(p).startswith(pre)})
+        if locs:
+            nodes[nid] = {"id": nid, "canonical": n.get("canonical"), "category": n.get("category"), "status": n.get("status"),
+                          "layer": n.get("layer"), "chunks": locs,
+                          "aliases": [a.get("surface") for a in n.get("aliases") or [] if a.get("surface")]}
+    edges = [{"src": e["src"], "rel": e.get("rel"), "dst": e["dst"], "status": e.get("status")}
+             for e in graph["edges"] if e.get("src") in nodes or e.get("dst") in nodes]
+    for e in edges:
+        for nid in (e["src"], e["dst"]):
+            if nid not in nodes and nid in graph["nodes"]:
+                n = graph["nodes"][nid]
+                nodes[nid] = {"id": nid, "canonical": n.get("canonical"), "category": n.get("category"), "status": n.get("status"),
+                              "layer": n.get("layer"), "chunks": [], "aliases": [], "outside": True}
+    return ext, cand, verdicts, nodes, edges, led
+
+
+def prose_view(home, doc_id, grid):
+    """엑셀 산문 → 화면 재료 — 시트마다 구조(머리 · 무시 · 제목 나무 · 사람 고침) · 청크(행 범위 · 경로 · 시트 역할) · 청크별 추출(개체 ·
+    관계 · 붙임 — 원문 칸 자리까지) · 판정(인입 대장) · 노드(그래프의 출처 `doc#청크`). 파싱 계약이 없으면 `{"none": True}`."""
+    home = Path(home)
+    parsed = _read(home / "work" / "parsed" / f"{doc_id}.json")
+    if not parsed or parsed.get("payload_kind") != "prose":
+        return {"none": True, "doc_id": doc_id}
+    sheets = {s["name"]: s for s in (grid or {}).get("sheets") or []}
+    roles = (_read(home / "registry" / "sheet_roles" / f"{doc_id}.json") or {})
+    units = {}
+    for u in (parsed.get("structure") or {}).get("units") or []:
+        hs = u.get("headings") or []
+        head = next((h["row"] for h in hs if h.get("sig") == _TITLE), None)
+        labs = {x["row"]: x for x in u.get("labels") or []}
+        units[u["unit"]] = {
+            "mode": u.get("mode"), "confirmed": u.get("confirmed"), "by": u.get("by"), "fixed": u.get("fixed"), "hints": u.get("hints") or [],
+            "head": head,
+            "ignore": [[j["from_row"], j["to_row"], j.get("by")] for j in u.get("joins") or [] if j.get("what") == "무시"],
+            "headings": [{"row": h["row"], "parent": h.get("parent") or None, "role": h.get("role"), "name": h.get("name"), "cut": h.get("cut"),
+                          "by": h.get("by"), "text": (labs.get(h["row"]) or {}).get("text"), "depth": (labs.get(h["row"]) or {}).get("depth")}
+                         for h in hs if h.get("sig") != _TITLE],
+            "unsure": (u.get("tree") or {}).get("unsure") or []}
+    ext, cand, verdicts, nodes, edges, led = _ingest_side(home, doc_id)
+    chunks = []
+    raw = parsed.get("chunks") or []
+    for i, (c, cid) in enumerate(zip(raw, _chunk_ids(home, doc_id, raw)), start=1):
+        m = _LOC.match(str(c.get("source_locator") or ""))
+        if not m:
+            continue
+        name, r1 = m[1], int(m[2])
+        r2 = int(m[3] or r1)
+        meta = c.get("meta") or {}
+        sh = sheets.get(name)
+        x = cand.get(cid) or {}
+        ents = [{**e, "cells": _spots(sh, r1, r2, e.get("surface"))} for e in x.get("entities") or []]
+        rels = [{**r, "cells": _spots(sh, r1, r2, r.get("src")) + _spots(sh, r1, r2, r.get("dst"))} for r in x.get("relations") or []]
+        vs = [{**v, "cells": _spots(sh, r1, r2, v.get("surface"))} for v in verdicts.get(c["source_locator"]) or []]
+        chunks.append({"n": i, "id": cid, "loc": c["source_locator"], "sheet": name, "r1": r1, "r2": r2, "section": c.get("section"),
+                       "path": meta.get("section_path"), "split": meta.get("split_path"), "role": meta.get("sheet_role"),
+                       "unresolved": meta.get("unresolved_reason"), "chars": len(c.get("text") or ""),
+                       "extracted": cid in cand, "entities": ents, "relations": rels, "attach": x.get("attach") or [], "verdicts": vs,
+                       "nodes": [nid for nid, n in nodes.items() if c["source_locator"] in n["chunks"]]})
+    outline = {}
+    for h in (_read(home / "work" / "extract" / "outline" / f"{doc_id}.json") or {}).get("headings") or []:
+        st = h.get("struct") or {}
+        if st.get("row") is not None:
+            outline.setdefault(str(h.get("path") or "").split(" › ")[0], {})[str(st["row"])] = {"role": h.get("role"), "target": h.get("target")}
+    return {"doc_id": doc_id, "doc_type": parsed.get("doc_type"), "sheet_roles": roles.get("sheets") or {}, "roles_by": roles.get("decided_by"),
+            "units": units, "chunks": chunks, "outline": outline, "extracted": bool(cand), "ref_skipped": ext.get("ref_skipped"),
+            "nodes": nodes, "edges": edges, "written": bool(nodes) and any(n.get("status") != "seed" or n["chunks"] for n in nodes.values()),
+            "result": led.get("result") or {}}
+
+
+_SLIDE = re.compile(r"^(?:슬라이드 (\d+)|S(\d+)-[A-Z]+\d+)$")
+
+
+def _box_spots(boxes, surface):
+    """상자 목록에서 글자에 표기가 든 상자 id."""
+    s = str(surface or "").strip()
+    return [b["id"] for b in boxes if s and s in str(b.get("text") or "")] if s else []
+
+
+def ppt_view(home, doc_id):
+    """PPT → 화면 재료 — 덱 구조(슬라이드마다 제목 · 이어짐 · 다루는 것 · 공정 · 사람 고침) · 쪽 해석(쪽마다 머리 · 상세 · 그림 · 대상 ·
+    관계 · 수치 · 요약 — 근거 상자 id) · 상자(쪽마다 상자 자리) · 청크(슬라이드 · 상자 단위) · 청크별 추출 · 판정 · 노드.
+    파싱 계약(`work/parsed`)이 아직 없으면 해석 보존분(`work/interpret` — `--split-only` 흐름의 봉투)을 읽는다."""
+    home = Path(home)
+    env = None
+    for p in (home / "work" / "parsed" / f"{doc_id}.json", home / "work" / "interpret" / f"{doc_id}.json"):
+        e = _read(p)
+        if e and (e.get("deck") or e.get("interpret") or e.get("boxes")):
+            env = e
+            break
+    if not env:
+        return {"none": True, "doc_id": doc_id}
+    ext, cand, verdicts, nodes, edges, led = _ingest_side(home, doc_id)
+    boxes = {}
+    for pg in (env.get("boxes") or {}).get("pages") or []:
+        boxes[str(pg.get("slide") or pg.get("page"))] = [{k: b.get(k) for k in ("id", "kind", "rel", "text")} for b in pg.get("boxes") or []]
+    it = env.get("interpret") or {}
+    chunks = []
+    raw = env.get("chunks") or []
+    for i, (c, cid) in enumerate(zip(raw, _chunk_ids(home, doc_id, raw)), start=1):
+        loc = str(c.get("source_locator") or "")
+        m = _SLIDE.match(loc)
+        slide = int(m[1] or m[2]) if m else None
+        bx = boxes.get(str(slide)) or []
+        own = [loc] if m and m[2] else []
+        x = cand.get(cid) or {}
+        ents = [{**e, "boxes": _box_spots(bx, e.get("surface"))} for e in x.get("entities") or []]
+        rels = [{**r, "boxes": _box_spots(bx, r.get("src")) + _box_spots(bx, r.get("dst"))} for r in x.get("relations") or []]
+        vs = [{**v, "boxes": _box_spots(bx, v.get("surface"))} for v in verdicts.get(loc) or []]
+        chunks.append({"n": i, "id": cid, "loc": loc, "slide": slide, "own": own, "section": c.get("section"),
+                       "path": (c.get("meta") or {}).get("section_path"), "chars": len(c.get("text") or ""),
+                       "extracted": cid in cand, "entities": ents, "relations": rels, "attach": x.get("attach") or [], "verdicts": vs,
+                       "nodes": [nid for nid, n in nodes.items() if loc in n["chunks"]]})
+    return {"doc_id": doc_id, "doc_type": env.get("doc_type"), "deck": env.get("deck") or {}, "pages": it.get("pages") or [],
+            "file": it.get("file") or {}, "counts": it.get("counts") or {}, "boxes": boxes, "chunks": chunks,
+            "extracted": bool(cand), "nodes": nodes, "edges": edges,
+            "written": bool(nodes) and any(n["chunks"] for n in nodes.values()), "result": led.get("result") or {}}
+
+
+# ---------------------------------------------------------------- 산문 · PPT 등록
+def register_view(home, doc_type):
+    """산문 · PPT 등록 재료 — 원본이 검수 자리(`registry/review/<형식>/`)에 쓴 것 그대로:
+    `state.json`의 형태 판정(`form` — 신호 · 판정 · 누가 정했나 · 판정 시트) · 고정 어댑터 권유(`basic_adapter_proposal`) · 정한 길(`use_basic`) ·
+    관문 결과, `view.json`의 분할 결과(청크마다 원문 자리 — 엑셀 `시트!R행-R행` · PPT `슬라이드 n` / `S쪽-상자`) · 프레임마다 분할 레벨과 사유 ·
+    이상(경고 · 실패 — 평면 폴백 자리). 아직 아무것도 없으면 `{"none": True}`."""
+    d = Path(home) / "registry" / "review" / str(doc_type)
+    st, vw = _read(d / "state.json") or {}, _read(d / "view.json") or {}
+    if not st and not vw:
+        return {"none": True, "doc_type": doc_type}
+    pr = ((vw.get("sections") or {}).get("parse_result")) or {}
+    normal, summary = pr.get("normal") or {}, pr.get("summary") or {}
+    depth = {t.get("locator"): t.get("depth") for t in normal.get("tree") or []}
+    flat = set()
+    for a in pr.get("anomalies") or []:
+        for loc in ((a.get("detail") or {}).get("locators") or []):
+            flat.add(loc)
+    chunks = []
+    for i, c in enumerate(normal.get("all") or [], start=1):
+        loc, meta = str(c.get("source_locator") or ""), c.get("meta") or {}
+        x = {"n": i, "loc": loc, "section": c.get("section"), "path": meta.get("section_path"), "split": meta.get("split_path"),
+             "frame": meta.get("frame"), "role": meta.get("sheet_role"), "unresolved": meta.get("unresolved_reason"),
+             "level": meta.get("split_level"), "out_of_band": bool(meta.get("split_level_out_of_range")), "flat": loc in flat,
+             "depth": depth.get(loc), "chars": len(c.get("text") or ""), "image": bool(c.get("image_ref")) or meta.get("kind") == "picture",
+             "kind": meta.get("kind") or meta.get("shape_kind"), "text": str(c.get("text") or "")[:240],
+             "process": c.get("process_ref") or c.get("process_group")}
+        m = _LOC.match(loc)
+        if m:
+            x.update(sheet=m[1], r1=int(m[2]), r2=int(m[3] or m[2]))
+        else:
+            s = _SLIDE.match(loc)
+            if s:
+                x.update(slide=int(s[1] or s[2]), own=[loc] if s[2] else [])
+            elif meta.get("slide") is not None:
+                x.update(slide=int(meta["slide"]), own=[])
+        chunks.append(x)
+    split = []
+    for sp in summary.get("split") or []:
+        for lv in sp.get("레벨_선택") or []:
+            split.append({"frame": lv.get("프레임"), "level": lv.get("분할_레벨"), "why": lv.get("분할_레벨_사유"), "dist": lv.get("레벨_분포"),
+                          "out_of_band": lv.get("분할_레벨_구간밖"), "basis": lv.get("분할_기준")})
+    gate = st.get("machine_gate") or {}
+    roles = {}
+    rd = Path(home) / "registry" / "sheet_roles"         # 시트 역할 기록(register.sheet_roles — `registry/sheet_roles/<문서>.json`)
+    files = [rd / f"{Path(str(smp)).stem}.json" for smp in st.get("samples") or []] or sorted(rd.glob("*.json"))   # 표본이 아직 안 적혔으면(초안 전) 있는 기록 전부
+    for f in files:
+        roles.update((_read(f) or {}).get("sheets") or {})
+    return {"doc_type": doc_type, "sheet_roles": roles, "layer": st.get("layer"), "payload_kind": vw.get("payload_kind"), "samples": st.get("samples") or [],
+            "form": st.get("form") or {}, "form_samples": summary.get("form") or [], "proposal": st.get("basic_adapter_proposal") or {},
+            "use_basic": st.get("use_basic"), "adapter": st.get("adapter"), "gate": gate if isinstance(gate, dict) else {"raw": gate},
+            "chunks": chunks, "split": split, "target_band": next((sp.get("목표구간") for sp in summary.get("split") or []), None),
+            "anomalies": [{"kind": a.get("kind"), "message": a.get("message"), "where": a.get("where")} for a in pr.get("anomalies") or []],
+            "excluded": normal.get("excluded") or [], "fill_rate": summary.get("fill_rate") or {}, "drafted": bool(vw)}

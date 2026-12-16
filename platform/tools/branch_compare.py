@@ -8,7 +8,7 @@
     python platform/tools/branch_compare.py --keep             # 임시 자리를 남긴다
 
 두 사본:
-- **원본** — 원본 레포(playjae0/ontology_system)의 기준 커밋(`--base`, 기본 e37fedc)을 `git archive`로 임시 자리에 푼 것(원본 레포는 읽기만).
+- **원본** — 원본 레포(playjae0/ontology_system)의 기준 커밋(`--base`, 기본 05b65d8)을 `git archive`로 임시 자리에 푼 것(원본 레포는 읽기만).
 - **v2** — 이 레포의 루트(시스템 사본 + 판단 통로)를 임시 자리에 복사한 것(platform/ · .git 제외).
 
 매 사본은 제 임시 mock 루트에서 `init --fresh --all`로 시작하고, 시나리오의 `steps`를 차례로 돈다:
@@ -41,7 +41,7 @@ import flow_map  # noqa: E402
 
 SCEN = HERE / "branch_scenarios"
 ORIG = Path(os.environ.get("ONTO_ORIGINAL_REPO", "/home/claude/playjae0/ontology_system"))
-BASE = "e37fedc"
+BASE = "05b65d8"
 BY = "시험"
 
 

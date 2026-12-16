@@ -531,7 +531,8 @@ def live_env(home, out, *, answer="synth", book=None, bad=None, extra_roots=(), 
     env.update(USE_MOCK="0", ONTO_CONFIG=os.devnull, ONTO_HOME=str(home), LLM_GATEWAY_URL=FAKE_URL, CHAT_MODEL=FAKE_MODEL,
                EMBED_MODEL=FAKE_EMBED, LLM_RETRY="0", LLM_TIMEOUT="5", PYTHONIOENCODING="utf-8", PYTHONUTF8="1",
                PYTHONDONTWRITEBYTECODE="1", ONTO_LIVE_OUT=str(out), ONTO_LIVE_ANSWER=answer,
-               ONTO_LIVE_ROOTS=os.pathsep.join(map(str, (home, out, *extra_roots))))
+               ONTO_LIVE_ROOTS=os.pathsep.join(map(str, (home, out, *extra_roots))),
+               LLM_CONCURRENCY=os.environ.get("PROBE_CONCURRENCY") or "1")   # 탐침 동시 수 — 기본 1(요청 차례 대조) · 서버 probe_env와 같다
     if book:
         env["ONTO_LIVE_BOOK"] = str(book)
     if bad:

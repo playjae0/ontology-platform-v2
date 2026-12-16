@@ -1,0 +1,100 @@
+{
+ "what": "실무형 덱 TWD01 — 등록 → 확정 → 인입 → 좌표 미해소 안내: 문서 좌표 「조립」 재연결 계획(쓰기 0) → 적용 → 판정 대장 · mock",
+ "flow": "wb_work",
+ "stages": [
+  {
+   "name": "등록",
+   "screen": {
+    "start": true
+   },
+   "cli": [
+    {
+     "argv": [
+      "register",
+      "generate",
+      "btwd",
+      "process",
+      "{GEN}/TWD01.pptx",
+      "--allow-mock"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "확정",
+   "screen": {
+    "more": "confirm"
+   },
+   "cli": [
+    "register",
+    "confirm",
+    "btwd",
+    "--allow-mock"
+   ]
+  },
+  {
+   "name": "인입",
+   "screen": {
+    "more": "ingest"
+   },
+   "cli": [
+    "ingest-file",
+    "{GEN}/TWD01.pptx",
+    "--doc-type",
+    "btwd",
+    "--allow-mock",
+    "--step"
+   ]
+  },
+  {
+   "name": "재연결 계획",
+   "screen": {
+    "more": "relink_plan",
+    "text": "TWD01|조립"
+   },
+   "cli": [
+    "ops",
+    "relink",
+    "all",
+    "--doc",
+    "TWD01",
+    "--coord",
+    "조립",
+    "--actor",
+    "작업대"
+   ]
+  },
+  {
+   "name": "재연결 적용",
+   "screen": {
+    "more": "relink",
+    "text": "TWD01|조립"
+   },
+   "cli": [
+    "ops",
+    "relink",
+    "all",
+    "--doc",
+    "TWD01",
+    "--coord",
+    "조립",
+    "--actor",
+    "작업대",
+    "--apply"
+   ]
+  },
+  {
+   "name": "판정 대장",
+   "screen": {
+    "more": "doc_report",
+    "text": "TWD01"
+   },
+   "cli": [
+    "show",
+    "report",
+    "TWD01",
+    "--rows"
+   ]
+  }
+ ]
+}

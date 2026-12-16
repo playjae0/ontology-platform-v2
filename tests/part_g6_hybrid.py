@@ -347,13 +347,11 @@ _pool = [{"id": f"P{i:02d}", "canonical": f"노칭 부품 {i}", "aliases": ["NP-
 _emb0 = _EM.embed
 _EM.embed = _bag
 _NR.set_narrow("embed")
-_MT._VEC.clear()
 try:
     _kept, _how = _MT._narrow("NP-100", _pool, 5)
 finally:
     _EM.embed = _emb0
     _NR.set_narrow(None)
-    _MT._VEC.clear()
 _sp4 = (ROOT / "docs" / "spec" / "4_쓰기절차.md").read_text(encoding="utf-8")
 show("B136 ⓑ 판정 좁히기 후보 글 = 이름 + 별칭(정의문 0) · 별칭 표기와 같은 후보가 맨 앞(가짜 임베딩) · 주석 · 명세가 같은 규칙",
      _MT.cand_text(_pool[7]) == "노칭 부품 7 | 별칭: NP-100" and _how == "임베딩" and _kept[0]["id"] == "P07"
@@ -737,6 +735,13 @@ show("B161 ⓗ′ 동시 실행 — 맞춘 뒤 다른 입력으로 색인이 갈
      "색인에 올리는 동안 --gc는 기다리고 그 벡터를 지우지 않는다",
      _race == _want2 and _pp.returncode == 0 and _mark.exists() and _kept2 == 1,
      f"후보 {_race[:2]} · 기대 {_want2[:2]} · gc 지운 {_gone2} · 새 벡터 남음 {_kept2} · {_pe[-120:]}")
+V.vectors("판정", {"b249": "판정 좁히기 글 B249"})
+_mk249 = V.STATS["판정"]["made"]
+_gc249 = V.gc()
+V.vectors("판정", {"b249": "판정 좁히기 글 B249"})
+show("B249 ⓒ 판정 좁히기 벡터(색인 없이 쓰는 종류)는 --gc가 지우지 않는다 — 같은 글을 다시 쓰면 임베딩 0",
+     V.STATS["판정"]["made"] == _mk249 >= 1 and _db("SELECT COUNT(*) FROM v WHERE kind = '판정'")[0][0] >= 1,
+     f"만든 {_mk249} → {V.STATS['판정']['made']} · gc 지운 {_gc249}")
 
 for d in set(_made):
     (HINTS / f"{d}.json").unlink(missing_ok=True)

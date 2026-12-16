@@ -7,7 +7,7 @@
 - git 길(기본): `git diff --name-only <기준> -- core parser`. CI와 개발 PC가 쓴다.
 - 해시 길: git이 없거나, git 저장소가 아니거나(파일만 옮긴 사내 PC), 기준 커밋이 없으면 이 길로 간다. `--hash`로 강제한다.
   기준 커밋의 파일별 sha256(`system_base_hashes.json`, 줄 끝 CRLF를 LF로 바꿔 잰 값)과 지금 파일을 대조한다.
-  Windows에서 줄 끝이 CRLF로 바뀌어 내려받아도 같다고 판정한다. 해시 기록은 기준 커밋 705739f 하나뿐이다.
+  Windows에서 줄 끝이 CRLF로 바뀌어 내려받아도 같다고 판정한다. 해시 기록은 기준 커밋 05b65d8(원본) 하나뿐이다. 원본 커밋이 이 저장소에 없으면(CI) git 길이 잴 수 없어 해시 길로 간다.
 """
 import hashlib
 import json
@@ -17,7 +17,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-BASE = "705739f"
+BASE = "05b65d8"   # 원본 커밋(v2 루트 core·parser가 이 커밋과 같다 — 05b65d8 재반영)
 GUARDED = ("core", "parser")
 HASHES = Path(__file__).resolve().parent / "system_base_hashes.json"
 

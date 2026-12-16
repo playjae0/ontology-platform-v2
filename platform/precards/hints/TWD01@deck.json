@@ -1,0 +1,118 @@
+{
+ "slides": [
+  {
+   "slide": 1,
+   "title": "탭 용접 미용착 불량 개선 결과 보고",
+   "section": null,
+   "continues": null,
+   "subject": null,
+   "processes": [],
+   "no_entities": true
+  },
+  {
+   "slide": 2,
+   "title": "목차",
+   "section": null,
+   "continues": null,
+   "subject": null,
+   "processes": [],
+   "no_entities": true
+  },
+  {
+   "slide": 3,
+   "title": "배경 — 탭 용접 미용착 불량률 상승",
+   "section": "배경",
+   "continues": null,
+   "subject": "미용착 불량률",
+   "processes": [
+    "탭 용접"
+   ],
+   "no_entities": false
+  },
+  {
+   "slide": 4,
+   "title": "조립 공정 흐름",
+   "section": "공정 흐름과 불량 유형",
+   "continues": null,
+   "subject": "조립 공정",
+   "processes": [
+    "노칭",
+    "스태킹",
+    "탭용접",
+    "패키징"
+   ],
+   "no_entities": false
+  },
+  {
+   "slide": 5,
+   "title": "불량 유형별 현황 (10월 2~4주)",
+   "section": "공정 흐름과 불량 유형",
+   "continues": null,
+   "subject": "미용착",
+   "processes": [
+    "탭용접"
+   ],
+   "no_entities": false
+  },
+  {
+   "slide": 6,
+   "title": "원인 분석 — 노칭 타발 버",
+   "section": "원인 분석",
+   "continues": null,
+   "subject": "노칭 타발 금형",
+   "processes": [
+    "노칭 타발",
+    "main용접"
+   ],
+   "no_entities": false
+  },
+  {
+   "slide": 7,
+   "title": "개선 조치",
+   "section": "개선 조치와 설비 변경",
+   "continues": null,
+   "subject": "금형 교체 주기",
+   "processes": [
+    "노칭 타발",
+    "main용접",
+    "vision check"
+   ],
+   "no_entities": false
+  },
+  {
+   "slide": 8,
+   "title": "설비 변경 전·후 — 노칭 타발면",
+   "section": "개선 조치와 설비 변경",
+   "continues": null,
+   "subject": "타발면",
+   "processes": [
+    "노칭 타발"
+   ],
+   "no_entities": false
+  },
+  {
+   "slide": 9,
+   "title": "개선 효과",
+   "section": "효과와 후속 계획",
+   "continues": null,
+   "subject": "미용착 불량률",
+   "processes": [
+    "탭용접"
+   ],
+   "no_entities": false
+  },
+  {
+   "slide": 10,
+   "title": "후속 계획",
+   "section": "효과와 후속 계획",
+   "continues": null,
+   "subject": "공정 표준서",
+   "processes": [
+    "스태킹",
+    "패키징"
+   ],
+   "no_entities": false
+  }
+ ],
+ "overview": "셀 조립1팀의 탭 용접 미용착 불량 개선 보고 — 배경, 공정 흐름, 원인(노칭 타발 버), 조치, 효과, 후속 계획."
+}

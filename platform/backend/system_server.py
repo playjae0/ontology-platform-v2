@@ -37,15 +37,28 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import flows  # noqa: E402 — 같은 폴더의 흐름 목록
 import views  # noqa: E402 — 시스템 산출물 읽기(쓰기 0)
 import layers_edit  # noqa: E402 — 정보층 패널(작업 세계의 층 config · 공통 config 고침)
+import boot_draft  # noqa: E402 — 정보층 초안(외부 초안 → 원본 판정 → 보정 제안 → 적용)
+import plat_llm  # noqa: E402 — 작업대가 스스로 부르는 LLM(보정 제안 · 코파일럿)
+import copilot  # noqa: E402 — 코파일럿 옆 패널(근거 인용 답)
 
 ROOT = Path(__file__).resolve().parents[2]          # 레포 루트 = 시스템 사본
 WEB = ROOT / "platform" / "web"
 RS = b"\x1e"
+
+#: 노코드 작업대의 **단계 관문** — 계속할지 멈출지만 묻는 자리(판정 기준 §4.1). 작업대가 관문 자동을 켜면(`/api/gates`) 서버가 그 자리의
+#: 기본 답(계속 c)을 보낸다 — 화면은 단계와 예고 수치를 보이고 「멈춤」 하나만 둔다. 끄면(기본) 예전처럼 화면이 답한다.
+GATE_SITES = {"ingest.go.step", "ingest.go.judge_preview", "ingest.go.process_group", "ingest.go.judge_mid",
+              "ingest.go.lens_preview", "ingest.go.outline_nodes", "ingest.go.extract"}
+#: 같은 때 기본 답(Enter — [Y/n]은 예)으로 넘기는 등록 자리 — 기본 계속 · 기본 유지 · 기본 켬(판정 기준 §4.2 자동 처리)
+GATE_DEFAULT = {"register.gate_more", "register.interview_prior", "register.rehearsal"}
 TAP = ROOT / "platform" / "backend" / "llm_tap.py"
 #: 게이트웨이 설정 키 — 하위 실행에서 뺀다(시스템 `core/llm/gateway.CONFIG_KEYS`와 같은 목록 · import 하지 않으려고 적어 둔다)
 CONFIG_KEYS = ("LLM_GATEWAY_URL", "LLM_API_KEY", "CHAT_MODEL", "EMBED_MODEL", "EMBED_BACKEND", "EMBED_GATEWAY_URL",
                "CANDIDATE_NARROW", "CHAT_TEMPERATURE", "PROGRESS_EVERY", "LLM_TIMEOUT", "LLM_RETRY", "LLM_CONTEXT_TOKENS",
-               "EMBED_BATCH", "EMBED_SAVE_EVERY", "IMAGE_MAX_EDGE", "IMAGE_QUALITY")
+               "LLM_CONCURRENCY", "EMBED_BATCH", "EMBED_SAVE_EVERY", "IMAGE_MAX_EDGE", "IMAGE_QUALITY",
+               "CHAT_MODEL_BY_POINT", "REASONING_EFFORT", "REASONING_EFFORT_BY_POINT")   # 원본 05b65d8(B247 동시 수 · B252 지점별 모델)
+#: 실호출 탐침의 LLM 동시 수 — 기본 1(요청 차례까지 화면=CLI 대조) · `PROBE_CONCURRENCY`로 바꾼다(병렬 대조 — path_compare --concurrency)
+PROBE_CONCURRENCY = "PROBE_CONCURRENCY"
 
 
 #: 실호출 탐침 — 가짜 게이트웨이 주소 · 모델(`platform/tools/llm_live.py`의 FAKE_URL · FAKE_MODEL · FAKE_EMBED와 같다)
@@ -104,7 +117,8 @@ def probe_env(work, book=None, tape=None):
                CHAT_MODEL="probe-chat", EMBED_MODEL="probe-embed", LLM_RETRY="0", LLM_TIMEOUT="5",
                PYTHONIOENCODING="utf-8", PYTHONUTF8="1", PYTHONDONTWRITEBYTECODE="1",
                ONTO_LIVE_OUT=str(work / "live" / "setup"), ONTO_LIVE_ROOTS=str(work),
-               ONTO_LIVE_ANSWER="replay" if tape else "book", ONTO_LIVE_BOOK=str(book or DEFAULT_BOOK))
+               ONTO_LIVE_ANSWER="replay" if tape else "book", ONTO_LIVE_BOOK=str(book or DEFAULT_BOOK),
+               LLM_CONCURRENCY=os.environ.get(PROBE_CONCURRENCY) or "1")
     if tape:
         env["ONTO_LIVE_TAPE"] = str(tape)
     env["PYTHONPATH"] = os.pathsep.join(filter(None, (str(LIVE_SITE), env.get("PYTHONPATH"))))
@@ -163,6 +177,10 @@ def system(args, env, timeout=300):
     return r.returncode, r.stdout + r.stderr
 
 
+#: 좌표 미해소 처방의 글 — 문서 id | 골격 이름(argv 칸으로만 간다 · 셸 0)
+RELINK = r"^[A-Za-z0-9_.\-가-힣]{1,120}\|[A-Za-z0-9_.\-가-힣 :·()/]{1,80}$"
+
+
 class World:
     """mock 세계 하나와 그 위에서 도는 흐름 하나(명령 줄 여럿) — need · 이벤트 · 화면 줄을 모아 둔다."""
 
@@ -174,6 +192,7 @@ class World:
         self.want_live = False
         self.uploads = Path(tempfile.mkdtemp(prefix="workbench_up_"))   # 올린 파일 — 세계를 새로 떠도 남는다(세계마다 gen/에 사본)
         self.custom = None                                 # 내 파일 흐름(wb_any)의 고른 것 {file, reg_type, layer, start}
+        self.gate = {"auto": False, "hold": False}         # 단계 관문 자동(노코드 작업대) · 멈춤 — 세계를 새로 떠도 남는다
         self.probe = self._probe_of(self.flow)
         self.lock, self.cond = threading.Lock(), threading.Condition(threading.Lock())
         self.proc, self.ver, self.gen = None, 0, 0
@@ -198,13 +217,41 @@ class World:
         self.setup_out.append({"cmd": " ".join(a), "rc": rc, "lines": [ln for ln in lines if ln.strip()][-60:]})
         return (a, rc)
 
-    def fresh(self, flow=None):
+    def keep_from(self):
+        """이 세계를 다음 흐름이 이어 받을 수 있나 — 정보층 흐름(mock 세계)에서만 · 돌고 있지 않을 때."""
+        return bool(getattr(self, "work", None)) and self.probe is None and self.flow.get("stage") == "boot" and not self.running()
+
+    def _carry(self):
+        """정보층 흐름에서 넘길 것 — 그 흐름 · 마지막 bootstrap 명령과 그 줄(원문 그대로) · 그 뒤에 층을 또 고쳤나."""
+        sc, last = self.screen, None
+        for i in range(len(sc) - 1, -1, -1):
+            if sc[i].startswith("$ python run.py bootstrap"):
+                last = i
+                break
+        lines = sc[last + 1:] if last is not None else []
+        return {"from": self.flow["id"], "label": self.flow.get("label"), "boot": sc[last][2:] if last is not None else None,
+                "dry": last is not None and "--dry-run" in sc[last], "lines": [ln for ln in lines if ln.strip()][-120:],
+                "dirty": self.layers_dirty,
+                "rc": next((st["rc"] for st in reversed(self.steps) if st["cmd"][:1] == ["bootstrap"]), None), "steps": [" ".join(s["cmd"]) for s in self.steps if s.get("more")]}
+
+    def fresh(self, flow=None, keep=False):
+        keep = keep and self.keep_from()
+        carried = self._carry() if keep else None
         self.stop()
         self.setup_out = []
         if flow:
             self.flow = flows.BY_ID[flow]
         if self.flow.get("any"):
             self.flow = self._any_flow()
+        if keep and self._probe_of(self.flow) is None:
+            # 같은 세계를 이어 받는다 — 앞 흐름(정보층)이 고친 layers · 다시 세운 그래프 · 등록부가 그대로 남는다(새 세계 0)
+            self.carried = carried
+            self.setup = [(["이어 받음", carried["from"]], 0)]
+            self.setup += [(["준비", json.dumps(x, ensure_ascii=False)], self._pre(x)) for x in self.flow.get("pre", [])]
+            self._reset_run()
+            return
+        self.carried = None
+        self.layers_dirty = False
         self.probe = self._probe_of(self.flow)
         self.work = Path(tempfile.mkdtemp(prefix="workbench_"))
         (self.work / "gen").mkdir()
@@ -225,7 +272,11 @@ class World:
             for dt, layer, doc in PREP_BUILTIN:
                 for a in (["register", "generate", dt, layer, doc], ["register", "confirm", dt, "--by", self.by]):
                     self.setup.append(self._prep(a, drive_auto(a, self.env, self.by)))
+        self.base_layers = layers_edit.snap(self.home())        # 세계를 세운 직후의 층 선언 — 등록 화면의 「바뀐 것」 바닥
         self.setup += [(["준비", json.dumps(x, ensure_ascii=False)], self._pre(x)) for x in self.flow.get("pre", [])]
+        self._reset_run()
+
+    def _reset_run(self):
         self.needs, self.events, self.screen, self.answers, self.rejected = [], [], [], {}, {}
         self.rc, self.cmd = None, None
         self.gen += 1
@@ -354,6 +405,10 @@ class World:
                 for n in range(1, int(x.get("upto", 30)) + 1):
                     shutil.copy(ROOT / (x["src"] + ".py"), fx / "adapters" / f"{x['regen']}_rev{n}.py")
                     shutil.copy(ROOT / (x["src"] + ".json"), fx / "schemas" / f"{x['regen']}_rev{n}.json")
+            elif "hint" in x:                           # mock 힌트 하나(덱 구조 · 쪽 해석 — `<doc_id>@deck.json` 등) — 이 세계의 fixture 사본에만
+                if self.probe is not None:
+                    return 0
+                shutil.copy(ROOT / x["hint"], self.work / "fixtures" / "extract_hints" / Path(x["hint"]).name)
             elif "knobs" in x:
                 home = self.home()
                 home.mkdir(parents=True, exist_ok=True)
@@ -392,6 +447,9 @@ class World:
     MORE = {"instruct": lambda w, text: ["register", "review", w.flow["reg_type"], "--allow-mock", "--instruct", text],
             "confirm": lambda w, text: ["register", "confirm", text or w.flow["reg_type"], "--allow-mock"],
             "ingest": lambda w, text: ["ingest-file", w.doc(), "--doc-type", w.flow["reg_type"], "--allow-mock", "--step"],
+            # 덱 구조 · 쪽 해석 — 원본은 쪽 해석을 시험 운행(--split-only)으로만 돈다(cli/ingest.py · 그래프 쓰기 0)
+            "interpret": lambda w, text: ["ingest-file", w.doc(), "--doc-type", w.flow["reg_type"], "--allow-mock", "--split-only", "--step",
+                                          "--interpret"],
             # ---- 원본 CLI 갈래 중 사람이 고르는 조작(흐름 지도 화면 「없음」 (a) — platform/docs/flow_map/README.md)
             "status": lambda w, text: ["register", "status", text or w.flow["reg_type"]],               # REG-STS-* (글 = 다른 이름 — --as로 만든 것)
             "regen": lambda w, text: w._gen(),                                                          # 등록된 형식 다시 → 헤더로 판단(REG-GEN-03~05)
@@ -406,14 +464,26 @@ class World:
             "ingest_copy_revise": lambda w, text: ["ingest-file", w.doc2(), "--doc-type", w.flow["reg_type"], "--revise",
                                                    "--allow-mock", "--step"],                                  # ING-T-15
             "boot_dry": lambda w, text: ["bootstrap", "--dry-run"],                                     # BOOT-DRY-01
-            "boot": lambda w, text: ["bootstrap"]}                                                      # BOOT-CAT-*
+            "boot": lambda w, text: ["bootstrap"],                                                      # BOOT-CAT-*
+            # 좌표 미해소 — 문서 좌표 기록 + 재연결(cli/ops.py _relink · 원본 처방 줄 그대로 · 글 = "<doc_id>|<골격 이름>")
+            "relink_plan": lambda w, text: ["ops", "relink", "all", "--doc", *w._coord(text), "--actor", w.by],
+            "relink": lambda w, text: ["ops", "relink", "all", "--doc", *w._coord(text), "--actor", w.by, "--apply"],
+            "doc_report": lambda w, text: ["show", "report", text, "--rows"]}                          # 재연결 뒤 판정 대장(읽기만)
     #: 글을 받는 조작과 그 글의 꼴(argv 한 칸으로만 간다 — 셸 0) · 나머지 조작은 글을 받지 않는다
     TEXT = {"instruct": None, "as": r"^[A-Za-z][A-Za-z0-9_]{0,40}$", "status": r"^[A-Za-z][A-Za-z0-9_]{0,40}$",
             "resume": r"^[A-Za-z][A-Za-z0-9_]{0,40}$", "ingest_dt": r"^[A-Za-z][A-Za-z0-9_@.\-가-힣]{0,80}$",
-            "confirm": r"^[A-Za-z][A-Za-z0-9_]{0,40}(@[A-Za-z0-9_.\-가-힣]{1,80})?$"}
+            "confirm": r"^[A-Za-z][A-Za-z0-9_]{0,40}(@[A-Za-z0-9_.\-가-힣]{1,80})?$",
+            "relink_plan": RELINK, "relink": RELINK, "doc_report": r"^[A-Za-z0-9_.\-가-힣]{1,120}$"}
 
     #: 흐름의 형식(reg_type) 없이도 치는 조작 — 문서만 쓴다
-    NO_TYPE = ("ingest_auto", "ingest_dt", "boot_dry", "boot")
+    NO_TYPE = ("ingest_auto", "ingest_dt", "boot_dry", "boot", "relink_plan", "relink", "doc_report")
+    #: 인입이 있는 흐름이면 좌표 미해소 처방(재연결)을 이어 칠 수 있다 — 인입 결과 화면의 「문서 좌표 없음」 줄에서
+    RELINK_AFTER = ("ingest", "ingest_auto", "ingest_dt", "ingest_copy", "ingest_copy_revise")
+
+    @staticmethod
+    def _coord(text):
+        doc, _, coord = str(text).partition("|")
+        return [doc.strip(), "--coord", coord.strip()]
 
     def _gen(self, *extra):
         return ["register", "generate", self.flow["reg_type"], self.flow["layer"], self.doc(), "--allow-mock", *extra]
@@ -426,12 +496,15 @@ class World:
         """등록 격자 조작(헤더 행 · 열 ↔ 필드 클릭)이 지은 지시 글 → `register review <형식> --instruct "<글>"`, 또는 확정 · 인입 한 줄을 이어 돈다."""
         # 사람이 친 글 그대로 보낸다 — 줄은 살리고(시스템의 지시 해석이 줄을 문장 경계로 읽는다) 줄 안의 겹친 빈칸만 하나로
         text = "\n".join(" ".join(ln.split()) for ln in str(text or "").splitlines() if ln.strip())
-        if kind not in self.MORE or kind not in self.flow.get("then", ["instruct"]) \
+        then = list(self.flow.get("then", ["instruct"]) or [])
+        if kind in ("relink_plan", "relink", "doc_report") and (self.flow.get("stage") == "ing" or any(k in then for k in self.RELINK_AFTER)):
+            then = [*then, kind]
+        if kind not in self.MORE or kind not in then \
                 or not (self.flow.get("reg_type") or kind in self.NO_TYPE):
             return False, "이 흐름에는 이어 칠 명령이 없다"
         if kind == "instruct" and not text:
             return False, "보낼 지시 글이 비었다"
-        if kind in ("as", "ingest_dt") and not text:
+        if kind in ("as", "ingest_dt", "relink_plan", "relink", "doc_report") and not text:
             return False, "이름을 적는다"
         if text and kind != "instruct" and not (kind in self.TEXT and re.match(self.TEXT[kind], text)):
             return False, "이 조작은 그 글을 받지 않는다" if kind not in self.TEXT else "이름 꼴이 아니다"
@@ -439,10 +512,14 @@ class World:
             return False, "이 흐름에는 다른 폴더 사본이 없다"
         if kind.startswith("boot") and self.probe is not None:
             return False, "정보층 고치기는 mock 세계에서만"
+        if kind == "relink" and self.probe is not None:
+            return False, "재연결 적용(그래프 쓰기)은 mock 세계에서만 — 계획은 볼 수 있다"
         if not self.cmd:
             return False, "흐름을 먼저 시작한다"
         if self.running():
             return False, "시스템이 아직 돌고 있다"
+        if kind == "boot":
+            self.layers_dirty = False                      # 적용이 고친 것을 읽는다(그 뒤 고치면 다시 참)
         st = {"cmd": self._argv(self.MORE[kind](self, text)), "ask": True, "keep": False, "rc": None, "more": True, "kind": kind}
         with self.lock:
             self.steps.append(st)
@@ -461,9 +538,83 @@ class World:
         if self.running():
             return False, "시스템이 아직 돌고 있다"
         ok, why = layers_edit.edit(self.home(), body)
+        if ok:
+            self.layers_dirty = True
         self.log(layers=body, ok=ok, by=self.by)
         self._bump()
         return ok, why
+
+    def plat_cfg(self):
+        """플랫폼 LLM 설정 — 화면의 실호출 스위치가 켜졌고 서버가 --live를 받았을 때만 · 그 밖은 None(mock 규칙)."""
+        return plat_llm.config(self.live_cfg) if (self.want_live and self.live_cfg) else None
+
+    def boot(self, body):
+        """정보층 초안 — op: fit(양식 맞춤) · check(원본 판정, 임시 세계) · propose(보정 제안 전/후) · apply(작업 세계에 적용).
+        적용은 **바로 앞 원본 판정이 같은 글에서 통과했을 때만**(판정은 원본 · 적용은 사람)."""
+        if "boot" not in self.flow.get("then", []):
+            return False, "이 흐름에서는 정보층을 고치지 않는다", None
+        if self.running():
+            return False, "시스템이 아직 돌고 있다", None
+        op, ly, kind, text = body.get("op"), body.get("layer") or "", body.get("kind"), body.get("text") or ""
+        if kind not in boot_draft.KINDS or ly not in layers_edit.layers(self.home()):
+            return False, "층 · 자리(config · skeleton)를 고른다", None
+        log = self.work / "plat_llm.jsonl"
+        if op == "fit":
+            out = boot_draft.fit(kind, text, ly, self.plat_cfg(), log)
+        elif op == "check":
+            out = boot_draft.check(self.home(), self.env, system, ly, kind, text)
+            out["before"] = boot_draft.current(self.home(), ly, kind)
+            out["diff"] = boot_draft.diff(out["before"], text)
+            if kind == "skeleton":                     # 골격이 줄거나 바뀌면 적용 전에 보이게 — 층 그래프가 세워진 골격과 견준다
+                out["skel"] = boot_draft.skel_change(self.skel_base().get(ly, out["before"]), text)
+            self.boot_checked = {"layer": ly, "kind": kind, "sha": out["sha"], "ok": out["ok"]}
+        elif op == "propose":
+            out = boot_draft.propose(kind, text, ly, body.get("problems") or [], self.plat_cfg(), log)
+        elif op == "apply":
+            last = getattr(self, "boot_checked", None) or {}
+            if last != {"layer": ly, "kind": kind, "sha": boot_draft.sha(text), "ok": True}:
+                return False, "이 글은 원본 판정을 통과하지 않았다 — 다시 판정한 뒤 적용한다", None
+            base = boot_draft.current(self.home(), ly, kind) if kind == "skeleton" else None
+            ok, why = boot_draft.apply(self.home(), ly, kind, text)
+            if ok and kind == "skeleton":              # 층 그래프가 세워진 골격 — 다음 bootstrap까지 첫 판을 붙든다
+                self.skel_base().setdefault(ly, base)
+                self._skel_at = len(self.steps)
+            if not ok:
+                return False, why, None
+            self.layers_dirty = True
+            out = {"applied": True}
+        else:
+            return False, "모르는 조작", None
+        self.log(boot={"op": op, "layer": ly, "kind": kind}, by=self.by)
+        self._bump()
+        return True, None, out
+
+    def skel_base(self):
+        """층마다 「층 그래프가 세워진 골격 글」 — 골격 초안을 적용한 뒤 bootstrap이 돌기 전까지만 있다."""
+        if not isinstance(getattr(self, "_skel_base", None), dict):
+            self._skel_base = {}
+        return self._skel_base
+
+    def skel_pending(self):
+        """적용했지만 아직 층 그래프에 들지 않은 골격 변화 — 층마다 skel_change."""
+        at = getattr(self, "_skel_at", 0)
+        if any(st.get("kind") == "boot" and st.get("rc") == 0 for st in self.steps[at:]):
+            self._skel_base = {}                       # 적용 뒤 bootstrap이 통과했다 — 층 그래프가 새 골격으로 섰다
+        out = {}
+        for ly, base in self.skel_base().items():
+            ch = boot_draft.skel_change(base, boot_draft.current(self.home(), ly, "skeleton"))
+            if ch and (ch["gone"] or ch["added"] or ch["alias_gone"] or ch["alias_added"]):
+                out[ly] = ch
+        return out
+
+    def copilot(self, body):
+        """코파일럿 — 지금 세계의 글(시스템 줄 · 판단 자리 · 되돌린 답 · 명령 · 화면 패널)만 근거로 답한다. 쓰기 0 · 명령 0."""
+        st = self.state()
+        name = next((d.get("name") for d in flows.WB_DOCS if d.get("flow") == self.flow["id"]), None)
+        ctx = copilot.context(st, {**self.flow, "name": name or self.flow.get("name") or self.flow["id"]}, str(body.get("panel") or "")[:4000])
+        out = copilot.answer(ctx, str(body.get("q") or "")[:500], self.plat_cfg(), self.work / "plat_llm.jsonl")
+        self.log(copilot={"q": body.get("q"), "by": out["by"]}, by=self.by)
+        return out
 
     def running(self):
         return self.at >= 0 and self.rc is None
@@ -541,15 +692,20 @@ class World:
                     self.needs.append(msg)
                     if not ask:                        # 준비 단계 — 그 묻는 줄의 기본(Enter · 계속은 c)
                         auto = {"say": "c" if msg.get("kind") == "go" else ""}
+                    elif self._gate_auto(msg):          # 노코드 작업대 — 단계 관문은 기본 답(멈춤이 눌려 있으면 그 자리에 선다)
+                        msg["gate"] = True
+                        auto = {"say": "c" if msg.get("kind") == "go" else ""}
                 elif msg.get("t") == "end":
                     rc = msg.get("rc")
                 else:
                     self.events.append(msg)
-                    if msg.get("ev") == "통로 오류" and msg.get("need") in self.answers:
-                        # 시스템이 그 답을 거부했다 — 같은 need를 다시 묻고 있다(화면에 다시 연다)
-                        self.rejected[msg["need"]] = {"answer": self.answers.pop(msg["need"]), "why": msg.get("why")}
+                    key = (step, msg.get("need"))
+                    if msg.get("ev") == "통로 오류" and key in self.answers:
+                        # 시스템이 그 답을 거부했다 — 같은 need를 다시 묻고 있다(화면에 다시 연다). 답 · 거부 기록의 열쇠는 (단계, need) —
+                        # need만으로 찾으면 늘 빗나가 답이 남고 화면이 「처리 중」에 멈춘다(12-16 고침)
+                        self.rejected[key] = {"answer": self.answers.pop(key), "why": msg.get("why")}
         if auto is not None:
-            self._send(msg, auto, "자동")
+            self._send(msg, auto, "관문 자동" if msg.get("gate") else "자동")
         self._bump()
         return rc
 
@@ -561,9 +717,30 @@ class World:
         except (BrokenPipeError, OSError) as e:
             return False, f"보내지 못했다 — {e}"
         with self.lock:
-            self.answers[(need["step"], need["id"])] = {**ans, **({"auto": True} if by == "자동" else {})}
+            self.answers[(need["step"], need["id"])] = {**ans, **({"auto": True} if by == "자동" else {}),
+                                                        **({"gate": True} if by == "관문 자동" else {})}
             self.rejected.pop((need["step"], need["id"]), None)
         self.log(step=need["step"], need=need["id"], site=need.get("site"), by=by, answer=ans)
+        return True, None
+
+    def _gate_auto(self, msg):
+        if not self.gate["auto"] or self.gate["hold"]:
+            return False
+        return msg.get("site") in GATE_SITES or msg.get("site") in GATE_DEFAULT
+
+    def set_gate(self, body):
+        """노코드 작업대의 관문 — `{auto}` 켜고 끄기 · `{hold}` 멈춤 누름/풂. 풀 때 지금 열린 관문이 있으면 그 기본 답을 보낸다."""
+        if "auto" in body:
+            self.gate["auto"] = bool(body["auto"])
+        if "hold" in body:
+            self.gate["hold"] = bool(body["hold"])
+        self.log(gate=dict(self.gate), by=self.by)
+        n = self.open_need()
+        if n is not None and self._gate_auto(n):
+            with self.lock:
+                n["gate"] = True
+            self._send(n, {"say": "c" if n.get("kind") == "go" else ""}, "관문 자동")
+        self._bump()
         return True, None
 
     def open_need(self):
@@ -600,10 +777,12 @@ class World:
             ver = self.ver
         with self.lock:
             return {"ver": ver, "mode": self.mode(), "live_ready": bool(self.live_cfg), "custom": self.custom, "uploads": self.uploaded(), "notes": self.notes, "flow": self.flow["id"], "doc": self.doc(), "by": self.by, "cmd": self.cmd, "running": self.running(),
-                    "rc": self.rc, "at": self.at, "steps": self.steps, "setup": self.setup, "setup_out": self.setup_out, "needs": self.needs,
+                    "rc": self.rc, "at": self.at, "steps": self.steps, "gate": self.gate, "gen": self.gen, "setup": self.setup, "setup_out": self.setup_out, "needs": self.needs,
                     "answers": {f"{k[0]}:{k[1]}": v for k, v in self.answers.items()},
                     "rejected": {f"{k[0]}:{k[1]}": v for k, v in self.rejected.items()},
-                    "events": self.events, "screen": self.screen[-600:], "home": str(self.home())}
+                    "events": self.events, "screen": self.screen[-600:], "home": str(self.home()),
+                    "carried": ({k: v for k, v in self.carried.items() if k != "lines"} if getattr(self, "carried", None) else None),
+                    "keep_ok": self.keep_from()}
 
     def llm(self):
         """명령 줄마다 LLM 지점에 들어간 것 · 나온 것(tap 기록 — llm_tap.py) — 화면의 「보낸 것 · 받은 것 · 반영」 재료."""
@@ -648,19 +827,25 @@ class World:
             return views.ledger_view(self.home(), self.flow.get("reg_type")) if self.flow.get("reg_type") else {"none": True}
         if what == "schema":
             return views.schema_view(self.home(), self.work, self.flow.get("reg_type")) if self.flow.get("reg_type") else {"none": True}
+        if what == "reg":   # 산문 · PPT 등록 — 고정 어댑터가 원문을 나눈 결과(검수 자리 view.json · state.json)
+            return views.register_view(self.home(), self.flow.get("reg_type")) if self.flow.get("reg_type") else {"none": True}
+        if what == "ppt":   # PPT 격자는 시트가 아니라 슬라이드다
+            return views.ppt_view(self.home(), self.doc_id()) if self.doc_id() else {"none": True}
         if not self.doc_id() or not self.grid().get("sheets"):
             return {"none": True}
         if what == "parsed":
             return views.parsed_view(self.home(), self.doc_id(), self.grid())
         if what == "cells":
             return views.cells_view(self.home(), self.doc_id(), self.grid())
+        if what == "prose":
+            return views.prose_view(self.home(), self.doc_id(), self.grid())
         return {"none": True}
 
     def grid(self):
         if self._grid is None and not self.flow.get("doc"):   # 문서 없는 흐름(골격 확정) — 원본 보기 대신 안내
             self._grid = {"none": True, "note": self.flow.get("hint") or "이 흐름은 문서를 읽지 않는다 — 판단 재료는 오른쪽 카드"}
         if self._grid is None:
-            rc, out = system(["show", "grid", self.doc(), "--json"], self.env)
+            rc, out = system(["show", "grid", self.doc(), "--images", str(self.work / "grid_img"), "--json"], self.env)
             self._grid = next((json.loads(ln) for ln in out.splitlines() if ln.startswith("{")),
                               {"error": f"show grid rc {rc}", "out": out[-2000:]})
         return self._grid
@@ -684,19 +869,42 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         path, _, q = self.path.partition("?")
         qs = dict(p.split("=", 1) for p in q.split("&") if "=" in p)
-        if path in ("/", "/index.html"):
+        if path in ("/", "/wb", "/wb/"):                 # 노코드 작업대(실무자 화면)
+            return self._send(200, (WEB / "wb" / "index.html").read_bytes(), "text/html; charset=utf-8")
+        if path in ("/dev", "/index.html"):              # 개발용 작업대(흐름 · 명령 줄이 보이는 예전 화면)
             return self._send(200, (WEB / "index.html").read_bytes(), "text/html; charset=utf-8")
+        if path.startswith("/wb/") and re.fullmatch(r"/wb/[A-Za-z0-9_\-]+\.(js|css)", path):
+            f = WEB / "wb" / path[4:]
+            if f.is_file():
+                return self._send(200, f.read_bytes(), "text/javascript; charset=utf-8" if f.suffix == ".js" else "text/css; charset=utf-8")
+        if path == "/api/docs":
+            return self._send(200, {"docs": flows.WB_DOCS, "now": self.world.flow["id"]})
         if path == "/api/state":
             since = int(qs.get("since", "0") or 0)
             return self._send(200, self.world.state(since, wait=min(float(qs.get("wait", "0") or 0), 25.0)))
         if path == "/api/grid":
             return self._send(200, self.world.grid())
-        if path in ("/api/ledger", "/api/schema", "/api/parsed", "/api/cells"):
+        if path.startswith("/api/img/") and re.fullmatch(r"/api/img/[A-Za-z0-9_\-]+\.[a-z]{2,4}", path):   # 슬라이드 그림(show grid --images)
+            f = self.world.work / "grid_img" / path[9:]
+            if f.is_file():
+                ct = {"png": "image/png", "jpg": "image/jpeg", "gif": "image/gif", "bmp": "image/bmp", "svg": "image/svg+xml",
+                      "webp": "image/webp"}.get(f.suffix[1:], "application/octet-stream")
+                return self._send(200, f.read_bytes(), ct)
+            return self._send(404, {"error": "없는 그림"})
+        if path in ("/api/ledger", "/api/schema", "/api/parsed", "/api/cells", "/api/prose", "/api/ppt", "/api/reg"):
             return self._send(200, self.world.views(path.rsplit("/", 1)[1]))
         if path == "/api/llm":
             return self._send(200, self.world.llm())
         if path == "/api/layers":
             return self._send(200, layers_edit.view(self.world.home()))
+        if path == "/api/boot":
+            return self._send(200, {**boot_draft.slots(self.world.home()), "llm": "실호출" if self.world.plat_cfg() else "mock 규칙",
+                                    "pending": self.world.skel_pending()})
+        if path == "/api/layers_diff":
+            w = self.world
+            return self._send(200, {**layers_edit.diff(getattr(w, "base_layers", {}) or {}, layers_edit.snap(w.home())),
+                                    "carried": getattr(w, "carried", None), "flow_layer": w.flow.get("layer"),
+                                    "reg_type": w.flow.get("reg_type")})
         if path == "/api/types":
             return self._send(200, self.world.types())
         if path == "/api/flows":
@@ -715,12 +923,25 @@ class Handler(BaseHTTPRequestHandler):
             ok, why = self.world.answer(body)
         elif self.path == "/api/more":
             ok, why = self.world.more(body.get("kind"), body.get("text"))
+        elif self.path == "/api/boot":
+            try:
+                ok, why, out = self.world.boot(body)
+            except Exception as e:                    # noqa: BLE001 — 화면이 「처리 중」에 멈추지 않게 까닭을 돌려준다
+                ok, why, out = False, f"플랫폼 오류 — {type(e).__name__}: {e}", None
+            return self._send(200 if ok else 409, {"ok": ok, "why": why, **(out or {})})
+        elif self.path == "/api/copilot":
+            try:
+                return self._send(200, {"ok": True, **self.world.copilot(body)})
+            except Exception as e:                    # noqa: BLE001
+                return self._send(200, {"ok": False, "why": f"플랫폼 오류 — {type(e).__name__}: {e}"})
         elif self.path == "/api/layers":
             ok, why = self.world.layers(body)
         elif self.path == "/api/upload":
             ok, why = self.world.upload(body)
         elif self.path == "/api/custom":
             ok, why = self.world.set_custom(body)
+        elif self.path == "/api/gates":
+            ok, why = self.world.set_gate(body)
         elif self.path == "/api/mode":
             ok, why = self.world.set_mode(body.get("live"))
         elif self.path == "/api/reset":
@@ -729,7 +950,9 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path == "/api/flow":
             if body.get("flow") not in flows.BY_ID:
                 return self._send(404, {"ok": False, "why": "없는 흐름"})
-            self.world.fresh(body["flow"])
+            if body.get("keep") and not self.world.keep_from():
+                return self._send(409, {"ok": False, "why": "이어 받을 정보층 세계가 없다(정보층 흐름에서만 · 돌고 있지 않을 때)"})
+            self.world.fresh(body["flow"], keep=bool(body.get("keep")))
             ok, why = True, None
         else:
             return self._send(404, {"error": "없는 자리"})

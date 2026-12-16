@@ -1,5 +1,5 @@
 {
- "what": "IPQC01_extra — 새 양식(변형) 이름 · 남는 열 · 검수 좌표 미스 LLM 보조, 실호출 경로에서만 서는 등록 자리 셋(가짜 답 — 녹화 뒤 재확인)",
+ "what": "IPQC01_extra — 새 양식(변형) 이름 · 컬럼 대응표(원본 B250 — 남는 열은 표 안 「안 읽음」) · 검수 좌표 미스 LLM 보조, 실호출 경로에서만 서는 등록 자리 셋(가짜 답 — 녹화 뒤 재확인)",
  "flow": "reg_variant_new",
  "probe": true,
  "book": "platform/precards/books/variant_orphans.json",
@@ -53,7 +53,7 @@
    ],
    "answers": [
     "",
-    "y",
+    "",
     "y"
    ],
    "expect_tags": [
@@ -62,7 +62,6 @@
    ],
    "expect_sites": [
     "register.variant",
-    "register.orphans",
     "register.coord_llm"
    ]
   }

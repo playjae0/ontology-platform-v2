@@ -1,0 +1,155 @@
+{
+ "pages": {
+  "1": {
+   "head": {
+    "title": "분기 운영 회의",
+    "role": "표지",
+    "continues": false,
+    "inherited": []
+   },
+   "detail": [
+    {
+     "text": "총무팀의 3분기 운영 회의 자료다",
+     "boxes": [
+      "S1-T1",
+      "S1-ST1"
+     ],
+     "basis": "보임"
+    }
+   ],
+   "figures": [],
+   "objects": [],
+   "relations": [],
+   "numbers": [],
+   "summary": [],
+   "closer": [],
+   "flags": []
+  },
+  "2": {
+   "head": {
+    "title": "교육 일정",
+    "role": "일정",
+    "continues": false,
+    "inherited": []
+   },
+   "detail": [
+    {
+     "text": "신규 입사자 안전 교육은 매월 첫째 주에 연다",
+     "boxes": [
+      "S2-B1"
+     ],
+     "basis": "보임"
+    },
+    {
+     "text": "과정은 안전 기초 4시간과 보호구 착용 2시간이다",
+     "boxes": [
+      "S2-TB1"
+     ],
+     "basis": "보임"
+    }
+   ],
+   "figures": [],
+   "objects": [
+    {
+     "name": "안전 교육",
+     "surface": "안전 교육",
+     "what": "신규 입사자 교육",
+     "split_from": null,
+     "belongs": [],
+     "aliases": [],
+     "boxes": [
+      "S2-B1"
+     ]
+    }
+   ],
+   "relations": [],
+   "numbers": [
+    {
+     "item": "안전 기초 시간",
+     "value": "4",
+     "unit": "시간",
+     "target": "안전 교육",
+     "quote": "4시간",
+     "nature": "계획값",
+     "boxes": [
+      "S2-TB1"
+     ]
+    }
+   ],
+   "summary": [
+    {
+     "text": "안전 교육 두 과정과 시간을 정한다.",
+     "boxes": []
+    }
+   ],
+   "closer": [],
+   "flags": []
+  },
+  "3": {
+   "head": {
+    "title": "사무 공간 배치",
+    "role": "계획",
+    "continues": false,
+    "inherited": []
+   },
+   "detail": [
+    {
+     "text": "회의실 두 곳을 3층으로 옮기고 휴게 공간을 넓힌다",
+     "boxes": [
+      "S3-B1"
+     ],
+     "basis": "보임"
+    },
+    {
+     "text": "배치도 그림은 바뀐 층 배치를 보여 준다",
+     "boxes": [
+      "S3-P1"
+     ],
+     "basis": "추론"
+    }
+   ],
+   "figures": [
+    {
+     "boxes": [
+      "S3-P1"
+     ],
+     "what": "바뀐 층 배치도",
+     "seen": [],
+     "unreadable": null
+    }
+   ],
+   "objects": [],
+   "relations": [],
+   "numbers": [],
+   "summary": [
+    {
+     "text": "회의실을 옮기고 휴게 공간을 넓히는 계획이다.",
+     "boxes": []
+    }
+   ],
+   "closer": [],
+   "flags": []
+  }
+ },
+ "file": {
+  "text": "총무팀 분기 운영 회의 — 교육 일정과 사무 공간 배치.",
+  "flow": [
+   {
+    "pages": [
+     1
+    ],
+    "what": "표지"
+   },
+   {
+    "pages": [
+     2,
+     3
+    ],
+    "what": "안건 둘"
+   }
+  ],
+  "objects": [
+   "안전 교육"
+  ]
+ }
+}

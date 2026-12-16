@@ -1,0 +1,16 @@
+{
+ "what": "정보층 패널 — 새 층 equip(Unit 정의 → 옛 모양 멈춤 → 정의 빼고 uses) · 새 카테고리 Tool · 평평한 골격 · 미리 보기 · 적용 → CP01 인입 · mock",
+ "flow": "wb_boot",
+ "stages": [
+  {"name": "시작(미리 보기)", "screen": {"start": true}, "cli": ["bootstrap", "--dry-run"]},
+  {"name": "새 층 equip · Unit 정의 · 미리 보기(옛 모양 멈춤)", "screen": {"more": "boot_dry"}, "cli": ["bootstrap", "--dry-run"], "may_fail": true,
+   "layers": [{"op": "new_layer", "name": "equip"}, {"op": "add", "layer": "equip", "name": "Unit", "text": "설비 기종"}]},
+  {"name": "Unit 정의 빼고 가져다 쓰기 · Tool 더하기 · 골격 · 미리 보기", "screen": {"more": "boot_dry"}, "cli": ["bootstrap", "--dry-run"],
+   "layers": [{"op": "remove", "layer": "equip", "name": "Unit"}, {"op": "uses", "layer": "equip", "uses": ["Unit"]},
+              {"op": "add", "layer": "equip", "name": "Tool", "text": "설비에 다는 공구 · 지그의 기종 이름."},
+              {"op": "skeleton", "layer": "equip", "name": "Tool", "data": ["금형", "지그"]}]},
+  {"name": "적용", "screen": {"more": "boot"}, "cli": ["bootstrap"]},
+  {"name": "CP01 인입", "screen": {"more": "ingest"},
+   "cli": ["ingest-file", "tests/fixtures/raw/CP01.xlsx", "--doc-type", "cp", "--allow-mock", "--step"], "expect_tags": ["judge"]}
+ ]
+}

@@ -8,11 +8,11 @@ LLM에 무엇을 보내고 무엇을 받는지, mock에서는 무엇이 대신 �
 | 항목 | 수 | 근거 |
 |---|---|---|
 | 공식 LLM 지점 (`gateway.POINTS`) | **12** | extract · judge · embed · image_summary · generate · link · struct_map · answer · coord_tag · sheet_role · outline · reinforce |
-| 호출 태그 (지점 12 + 별칭 `CALL_TAGS` 8) | **20** | 별칭: interview→generate · structure·deck→outline · reading·interpret→image_summary · alias_review·gate_judge·gate_say→judge |
+| 호출 태그 (지점 12 + 별칭 `CALL_TAGS` 9) | **21** | 별칭: interview→generate · column_map→generate(원본 05b65d8 B250) · structure·deck→outline · reading·interpret→image_summary · alias_review·gate_judge·gate_say→judge |
 | 태그 없는 LLM 역할 | **1** | 등록 지시 해석(`told`) — 실호출은 generate 답의 `told.json`, mock은 `variant.mock_told` 규칙 |
-| **표의 LLM 줄** | **21** | 호출 태그 20 + 지시 해석 1 |
-| 지시문 파일 (`prompts/*.md`) | **20** | 모두 코드에서 쓰임 · 없는 파일 0 |
-| 실호출 자리 | chat 16 · ask 4 · embed 1 · 넘겨 부름 1 | `platform/docs/llm_points.json` |
+| **표의 LLM 줄** | **22** | 호출 태그 21 + 지시 해석 1 |
+| 지시문 파일 (`prompts/*.md`) | **21** | 모두 코드에서 쓰임 · 없는 파일 0 |
+| 실호출 자리 | chat 16 · ask 5 · embed 0(B247 ⑤부터 판정 좁히기 벡터는 `core/query/vectors` 저장 벡터 — `embeddings.embed_many` 동시 N개) · 넘겨 부름 1 | `platform/docs/llm_points.json` |
 | 판단 자리 (`cli/_io.py SITES`) | **33** | 준비 1 · 등록 11 · 인입 19 · 정리 2 |
 | mock에서 실제로 도는 LLM 줄 | **11 / 21** | io 시나리오 20개를 LLM 관측으로 돌려 셈(`llm_reach.json`) · 작업대 동치 시나리오 4개도 이 11 안에서만 돎 |
 | mock에서 한 번도 안 도는 LLM 줄 | **10 / 21** | gate_say · alias_review · embed · image_summary · coord_tag · sheet_role · struct_map · reinforce · link · answer |
@@ -33,7 +33,7 @@ LLM에 무엇을 보내고 무엇을 받는지, mock에서는 무엇이 대신 �
 화면은 이 기록을 「상세 보기 → LLM — 보낸 것 · 받은 것 · 반영」에 보인다.
 이전 판까지는 21줄 모두 화면 자리가 **없었다**.
 
-## 1. LLM 줄 21 — 단계 순서
+## 1. LLM 줄 22 — 단계 순서
 
 열 설명:
 - **보내는 것 / 받는 것**: 실호출 기준.
@@ -47,6 +47,7 @@ LLM에 무엇을 보내고 무엇을 받는지, mock에서는 무엇이 대신 �
 |---|---|---|---|---|---|---|---|---|---|
 | R1 | interview → generate | cli/interview.py:336 · 474 (mock 304 · 435) | 1.3_interview | 표본 요약 · 어휘 발췌 · 지난 문답 | 질문 · 선택지 · 이해 요약(JSON) | 고정 로직 | 문답 카드 상세 보기 | register_interview 외 2(mock 표시) | 실LLM 답 녹화 → 재생 대조 |
 | R2 | generate | cli/register/draft.py:398 (mock 47) | 1.4_generate | 입력 꾸러미(표본 · 문답 결정 · 재생성 지시)로 조립한 지시문 | 어댑터 코드 + 매칭 스키마(파일 2개) | 미리 넣은 정답(fixture `ipqc.py` 등) | 등록 「지시」 칸 아래 LLM 상자 · 지시문 전문 | path_compare wb_reg 생성 · 지시 · io 3개 | 재생성 지시가 지시문에 실렸는지 조립 대조 · 녹화 재생 |
+| R2b | column_map → generate | cli/register/colmap.py:134 `build` (mock: fixture `<작업>@colmap.json` · 없으면 빈 답) | 1.4_column_map | 이름이 다른 기존 열(정의 · 역할 · 값 예) · 이번 열(값 예) · 이름 같은 열 확인 | 열마다 field ↔ header · 확신 · 까닭 | 미리 넣은 답 또는 빈 답(남은 열은 사람) | 컬럼 대응표(2단계 화면) | path probe_reg_variant_new · probe_variant_confirm | 녹화 재생 대조 |
 | R3 | (태그 없음) 지시 해석 | cli/register/variant.py:265 `told_of` (mock 244 `mock_told`) | 1.4_generate의 told 절 | 사람 지시 글 · 헤더 목록 | 키별 해석(header_row · columns.<필드> · role.<열> · unlock · decision)과 근거 문구 | 고정 로직(문장 쪼개 정규식) | 「보낼 지시」 문장마다 ✔/✗ · 상세 보기 | path_compare wb_reg 지시 · io 7개 | 실LLM `told.json` 녹화 → 같은 글에 같은 해석인지 |
 | R4 | coord_tag | core/llm/points.py:82 → matcher.decide | (judge 지시문 공유) | 좌표 못 맞춘 표기 | 골격 노드 하나 | 꺼짐(`register.coord_llm`이 mock이면 묻지도 않음) | 없음 | 없음 | 사내 소량 실호출 회차 |
 | R5 | sheet_role | core/llm/points.py:112 | 3.8_sheet_role | 시트 머리 · 크기 | 시트 역할(read · ref · skip) | 꺼짐 — 시트 역할은 규칙(`sheet_gate`)이 제안 | 시트 역할 카드(규칙 제안만) | 없음(규칙 쪽은 register_roles · ingest_sheet_roles) | 녹화 재생 |
@@ -64,7 +65,7 @@ LLM에 무엇을 보내고 무엇을 받는지, mock에서는 무엇이 대신 �
 | I7 | struct_map | core/llm/struct_map_pass.py:96 | 2.4_struct_map | 문서 구조 | 구조 대응 | 꺼짐 | 없음 | 없음 | 사내 소량 실호출 |
 | I8 | extract | core/build/extract.py:321 (mock 310) | 3.3_extract · 3.3_extract_reading | system = 추출 지시문 + 층 힌트(판독 표시 조각이면 판독 절 덧붙임) · user JSON = 카테고리(겸용 포함) · 관계 · 값 카테고리 · 소속 후보(attach) · 부모 후보 · 제목 후보 · 구조 사슬 · 조각(맥락 줄 + 조각 글) · 캡처가 있으면 그림 한 장 (extract.py:315~351 · 13 회차 보완) | 후보 노드 · 관계(JSON) | 고정 로직(문형 규칙) | 추출 · 사람 후보 카드 상세 보기 | io 5개 · path_compare deck | 녹화 재생 · 같은 조각에 같은 후보 |
 | I9 | judge | core/matcher.py:436 match (mock) · 652 judge_page | 3.4_judge · 3.4_judge_page | 표기 · 후보 노드 | match · new · uncertain | 고정 로직(문자열 유사도) | 판정 예고 · 쓰기 전 판정 카드 · 셀 판정 색 | io 5개 · path_compare cp01 · wb_reg 인입 | 녹화 재생(판정 대장 비교) |
-| I10 | embed | core/matcher.py:189 (mock embeddings.py:166) | (없음) | 표기 글 | 벡터 | 고정 로직(sha256) — 시험에서 안 닿음 | 없음 | 없음 | 후보 좁히기 수 대조 |
+| I10 | embed | core/matcher.py `_vec` → core/query/vectors.py `vectors("판정")` → embeddings.embed_many(동시 N개 · B247 ⑤) (mock embeddings.py) | (없음) | 표기 글 | 벡터(저장 — 같은 판이면 다음 실행에서 다시 만들지 않음) | 고정 로직(sha256) — 시험에서 안 닿음 | 없음 | 없음 | 후보 좁히기 수 대조 |
 | I11 | gate_judge → judge | core/state/gate_judge.py:190 (mock 178) | 0.3_gate_judge | 골격 칸 처분 재료 | 추천 처분 · 까닭 | 고정 로직 | 골격 칸 처분 카드(추천) · 상세 보기 | io 4개 · path_compare cp01 | 녹화 재생 |
 | I12 | gate_say → judge | core/state/gate_say.py:79 (mock 72) | 0.3_gate_say | 사람이 친 처분 말 | 구조 처분 | 고정 로직 — 시험에서 안 닿음(사람이 말로 답할 때만) | 처분 카드 「글로 답」 | 없음 | 「글로 답」 시나리오 추가 |
 | I13 | reinforce | core/build/reinforce.py:166 | 3.4_reinforce | uncertain 표기 | 보강 판정 | 꺼짐(mock이면 고를 것 0) | 없음 | 없음 | 녹화 재생 |
@@ -99,7 +100,7 @@ LLM에 무엇을 보내고 무엇을 받는지, mock에서는 무엇이 대신 �
 |---|---|---|---|---|---|---|---|---|
 | register.form | cli/register/draft.py:538 | 표인가 산문인가 | table · prose | 없음(형태 판정 규칙) | 닿음 | reg_form | io register_form | path 추가 |
 | register.basic | cli/register/generate.py:391 | 고정 어댑터로 갈까 | 예 · 아니오 | 없음 | 닿음 | reg_basic · reg_roles | io register_basic · prose · roles | path 추가 |
-| register.variant | cli/register/generate.py:280 | 같은 종류의 다른 양식인가 | 예 · 이름 · 아니오 | 없음 | **안 닿음** | 카드만 | 없음 | mock 흐름 필요 |
+| register.variant | cli/register/generate.py:280 · colmap.py(컬럼 대응 · 담을 수 없음 · 예외 길 — 원본 B250) | 같은 종류의 다른 양식인가 · 컬럼 대응표 확정 | 예 · 이름 · 아니오 · 대응표(엔터 · 고칠 줄 · n) | R5 column_map | 닿음(실호출 탐침 · 한 번 대조 5길) | reg_variant · reg_variant_new | path probe_reg_variant_new · probe_variant_confirm | 컬럼 대응표 화면(2단계) |
 | register.sheet_roles | cli/sheet_screen.py:123 | 시트마다 역할 | 번호:역할 | R5 sheet_role(mock 꺼짐 → 규칙) | 닿음 | reg_roles | io register_roles · prose | path 추가 |
 | register.interview | cli/interview.py:27 | 문답 질문 | 고르기 · 글 · 진행 | R1 interview | 닿음(고정 로직) | reg_interview · reg_prior · reg_gate_more | io register_interview 외 2 | 녹화 재생 |
 | register.interview_prior | cli/register/interview.py:131 | 지난 문답을 넣을까 | 예 · 아니오 | 없음 | 닿음 | reg_prior | io register_interview_prior | — |

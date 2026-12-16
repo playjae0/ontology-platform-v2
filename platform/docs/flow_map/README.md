@@ -1,7 +1,7 @@
 # 원본 흐름 지도 — 줄 양식 (v2)
 
 지도 한 줄 = JSON 객체 하나. 한 줄에서 시험 하나를 바로 만들 수 있어야 한다.
-코드 기준 = v2 레포 루트(원본 ontology_system e37fedc와 코드 트리 동일).
+코드 기준 = v2 레포 루트(원본 ontology_system 05b65d8과 core · parser · kit · run.py 동일, cli/는 S2를 얹음).
 구조도·명세 기준 = 원본 최신 HEAD 96978e9 (docs/구조도 · docs/spec).
 
 {

@@ -1,20 +1,21 @@
 {
  "count": {
   "official_points": 12,
-  "call_tags": 8,
-  "tags_in_code": 20,
+  "call_tags": 9,
+  "tags_in_code": 21,
   "chat_calls": 16,
-  "ask_calls": 4,
+  "ask_calls": 5,
   "mock_marks": 11,
-  "embed_calls": 1,
+  "embed_calls": 0,
   "forward_calls": 1,
-  "use_mock_checks": 60,
-  "prompt_files": 20,
+  "use_mock_checks": 61,
+  "prompt_files": 21,
   "sites": 33
  },
  "tags_in_code": [
   "alias_review",
   "answer",
+  "column_map",
   "coord_tag",
   "deck",
   "embed",
@@ -53,6 +54,7 @@
   "0.3_gate_judge",
   "0.3_gate_say",
   "1.3_interview",
+  "1.4_column_map",
   "1.4_generate",
   "2.4_deck",
   "2.4_interpret",
@@ -73,6 +75,7 @@
  "prompt_used": [
   "alias_review",
   "answer",
+  "column_map",
   "deck",
   "extract",
   "extract_reading",
@@ -235,13 +238,6 @@
    "file": "core/llm/struct_map_pass.py"
   },
   {
-   "kind": "embed",
-   "tag": "embed",
-   "point": "embed",
-   "func": "_vec",
-   "file": "core/matcher.py"
-  },
-  {
    "kind": "mock",
    "tag": "judge",
    "point": "judge",
@@ -345,6 +341,13 @@
    "point": "answer",
    "func": "generate",
    "file": "cli/query.py"
+  },
+  {
+   "kind": "ask",
+   "tag": "column_map",
+   "point": "generate",
+   "func": "build",
+   "file": "cli/register/colmap.py"
   },
   {
    "kind": "mock",
