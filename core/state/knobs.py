@@ -55,9 +55,9 @@ KNOBS = {
                        "등록 관문 공정 짝 문턱(%) — 상위·하위가 둘 다 골격에 맞은 표본 행 중 상위 어긋남이 이 비율 "
                        "이상이면 FAIL(열이 뒤바뀌었거나 매핑이 틀렸다)",
                        "등록 관문 화면 G4I 줄 — 둘 다 골격에 맞은 m행 중 어긋남 k행 · 인입 공정 짝 표"),
-    "memory_blank_gap": ("cli.interview", ("MEMORY_BLANK_GAP",), "unit",
-                         "열 기억 어긋남 문턱 — 기억과 이번 표본의 빈 칸 비율 차가 이 값 이상이면 그 열을 묻는다(변형 · 개정 문답)",
-                         "변형 · 개정 문답 첫 라운드 — 열 확인 줄(⚠ 어긋남)"),
+    "blank_rate_gap": ("parser.table_read", ("BLANK_RATE_GAP",), "unit",
+                       "표 인입 안전망 — 필드마다 빈 칸 비율이 대응표의 등록 때보다 이 값 이상 늘면 그 문서를 멈추고 보고한다 · 줄면 참고 한 줄(B266)",
+                       "인입 화면 「빈 칸 비율 어긋남」 줄 — 필드마다 등록 때 · 이번 비율"),
     "collect_limit": ("core.query.query", ("COLLECT_LIMIT",), "int",
                       "근거 수집 상한(청크)", "python run.py show dist evidence"),
     "ref_limit": ("core.query.query", ("REF_LIMIT",), "int0",
@@ -126,6 +126,10 @@ KNOBS = {
                         "같다고 받는 기준 — 같은지 판단의 「같다」 확실도가 이 값 아래면 애매(골격 칸 · 닫힌 분류 · 개체 "
                         "공통 · 옛 층 config 키는 bootstrap이 옮긴다)",
                         "인입 끝 「판단 수치」 곳별 줄(확실도 구간 · 기준 근처 짝) · python run.py show report <doc_id>"),
+    "judge_batch_size": ("core.build.batch_judge", ("BATCH",), "int",
+                         "개체 묶음 판정 한 호출의 언급 수 — 같은 카테고리 · 같은 부모 범위의 언급을 이만큼씩 한 번에 묻는다(호출 수 "
+                         "≈ 언급 ÷ 이 값 + 묶음 사이 확인)",
+                         "인입 [4/7] 판정 예고 「언급 n · 묶음 m」 · 끝 줄 「판정 — 묶음」"),
     "candidate_top_n": ("core.matcher", ("CANDIDATE_TOP_N",), "int",
                         "판정 후보 상한 — 개체 판정에 올리는 후보 수(같은 이름은 자르지 않는다 · 넘으면 임베딩 · 겹침으로 좁힌다)",
                         "인입 판정 끝 줄 「후보 평균 n(상한 N)」 · python run.py show report <doc_id>"),

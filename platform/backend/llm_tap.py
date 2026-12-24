@@ -6,7 +6,7 @@
 
 왜 이 자리인가:
 - `core`·`parser`는 고치지 않는다(SYSTEM_BASE.md 규칙 1). 그래서 시스템 안에 기록 줄을 넣지 않고, **자식 프로세스 안에서**
-  게이트웨이 함수(`chat` · `ask` · `mock`)와 등록 지시 해석(`variant.mock_told`)을 감싼 뒤 `run.py`를 `__main__`으로 돈다.
+  게이트웨이 함수(`chat` · `ask` · `mock`)를 감싼 뒤 `run.py`를 `__main__`으로 돈다.
 - 감싼 함수는 원래 함수를 그대로 부르고 그 값을 그대로 돌려준다. 바뀌는 것은 **tap 파일 한 개가 생기는 것뿐**이다.
   이것이 참인지는 `platform/tools/path_compare.py`가 잰다(tap 없이 돈 CLI 경로와 산출물이 같아야 통과).
 - 서버(`system_server.py`)는 여전히 시스템을 import하지 않는다. import는 이 자식 프로세스 안에서만 일어난다.
@@ -88,7 +88,7 @@ _GW_FILE = ""
 
 
 def install():
-    """게이트웨이와 지시 해석을 감싼다 — 원래 함수를 부르고 그 값을 그대로 돌려준다."""
+    """게이트웨이를 감싼다 — 원래 함수를 부르고 그 값을 그대로 돌려준다."""
     global _GW_FILE
     from core.llm import gateway as gw
     _GW_FILE = gw.__file__
@@ -113,52 +113,6 @@ def install():
         return mock0(point, detail)
 
     gw.chat, gw.ask, gw.mock = chat, ask, mock
-
-    from cli.register import variant
-    told0 = variant.mock_told
-
-    def mock_told(text, *a, **kw):
-        out = told0(text, *a, **kw)
-        _rec("told", "instruct", _where(), sent=_short(text), heads=_short(kw.get("heads", a[1] if len(a) > 1 else ()), 1500),
-             got=_short(out), mock=True)
-        return out
-
-    variant.mock_told = mock_told
-
-    # 등록 생성(generate) — mock은 지시문을 조립하지 않고 fixture를 돌려준다. 화면이 「LLM에 보냈을 지시문」을 보이려면
-    # 실호출 갈래와 같은 조립 함수(`_render_template`)로 **읽기만** 해서 지시문을 만든다(파일 쓰기 0 — ONTO_DUMP_PROMPT와 달리
-    # 상태 루트에 아무것도 남기지 않는다). 받은 것 = 돌려준 어댑터 · 스키마 파일.
-    from cli.register import draft as dm
-    draft0 = dm.draft
-
-    def draft(doc_type, revision=0, *, instruction=None, history=None):
-        at = _where()
-        sent = None
-        if gw.use_mock():
-            try:
-                pkg = dm.REVIEW / doc_type / "input_package.json"
-                if pkg.exists():
-                    # 실호출과 같은 두 메시지(cli/register/draft.py — system: 조립 지시문 · user: 패키지 JSON 원문 그대로) · 패키지가 커서 칸을 넓게(120000자)
-                    raw_pkg = pkg.read_text(encoding="utf-8")
-                    sent = [{"role": "system", "content": dm._render_template(dm.generate_template(), json.loads(raw_pkg),
-                                                                              regeneration=dm.instruction_items(instruction, history))},
-                            {"role": "user", "content": raw_pkg}]
-            except Exception as e:                   # noqa: BLE001 — 조립을 못 해도 생성은 그대로 돈다
-                sent = f"(지시문 조립 실패 — {e})"
-        out = draft0(doc_type, revision, instruction=instruction, history=history)
-        got = None
-        try:
-            ad, sc = out
-            got = {"adapter": str(ad) if ad else None, "schema": str(sc) if sc else None,
-                   "adapter_text": _short(Path(ad).read_text(encoding="utf-8"), 4000) if ad and Path(ad).exists() else None,
-                   "schema_text": _short(Path(sc).read_text(encoding="utf-8"), 4000) if sc and Path(sc).exists() else None}
-        except Exception:                            # noqa: BLE001
-            got = _short(out)
-        _rec("draft", "generate", at, doc_type=doc_type, revision=revision, instruction=_short(instruction, 2000),
-             history=_short(history, 2000), sent=_short(sent, 120000) if sent else None, got=got, mock=gw.use_mock())
-        return out
-
-    dm.draft = draft
 
     # 힌트 파일로 답하는 mock(덱 · 쪽 해석 · 쪽 판독 · 시트 구조 · 목차) — 게이트웨이를 거치지 않으므로 그 함수를 감싼다.
     # 받은 것 = 힌트 파일(사람이 미리 적어 둔 답) 내용. 실호출이면 이 함수들은 불리지 않는다.

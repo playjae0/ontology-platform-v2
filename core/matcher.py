@@ -17,7 +17,6 @@ USE_MOCK=1에서는 ③이 문자열 정규화 규칙이다(구현문서 §8) �
 """
 from __future__ import annotations
 
-import json
 
 from core.llm import gateway, narrow
 from core.state import log
@@ -81,10 +80,10 @@ def candidate_top_n():
 # **판정의 계측** — 화면이 「어떻게 좁혔고 몇 번 불렀나」를 세는 재료다(B73 ①).
 # 세는 자리가 **그 일을 하는 자리**와 같아야 화면과 실물이 갈리지 않는다.
 STATS = {"판정": 0, "사전": 0, "경로": 0, "스코프": 0, "관문끝": 0, "임베딩": 0, "겹침": 0,
-         "그대로": 0, "후보합": 0, "조립": 0, "2차": 0, "2차바뀜": 0}
+         "그대로": 0, "후보합": 0, "조립": 0, "묶음": 0, "언급": 0, "같다": 0, "새것": 0, "애매": 0, "무리병합": 0, "묶음사이": 0}
 
-#: **2차 판정**(B123 ③) — 1차가 불확실이면 그 표기가 나온 청크의 문장(표기 앞뒤 이 글자 수)을 붙여 같은 후보로 한 번 더
-#: 묻는다 · 0이면 끈다(사내 손잡이 `judge_context_chars` · 창작 기본값). 비용은 불확실 수에 비례한다.
+#: **원문 글자 상한** — 묶음 판정이 언급마다 붙이는 청크 문장(표기 앞뒤 이 글자 수) · 골격 칸 · 닫힌 분류의 2차(`decide`)도
+#: 같은 값 · 0이면 원문을 붙이지 않는다(사내 손잡이 `judge_context_chars` · 창작 기본값).
 JUDGE_CONTEXT_CHARS = 80
 
 
@@ -242,9 +241,9 @@ def _narrow(surface, pool, top_n, *, scoped=False):
 # **생성 경로의 닫힌 값**(B74 ②) — 대장이 적는 `path`가 여기 밖이면 FAIL이다.
 # 코드가 아는 사실만 적는다(LLM 산출이 아니다 — C38의 결).
 PATHS = ("skeleton", "dictionary", "scope+judge", "embedding+judge",
-         "overlap+judge", "self_coord", "memo", "replay", "reinforce",
+         "overlap+judge", "self_coord", "batch+judge", "replay", "reinforce",
          "path_compat", "provisional", "place_guess",
-         "none")  # self_coord — 자기 좌표(B90 ③) · memo — 반복 판정 기억(B100 ⑤) · replay — 판정 재생(B106 ②) · reinforce — 연결 보강(B115 ④ · 지점 ⑫) · path_compat — 경로 호환 같은 이름(B142 ② · LLM 0) · provisional — 잠정 골격 노드에 선 좌표(B182) · place_guess — 자리 추정 — 유일 후보(B183)
+         "none")  # self_coord — 자기 좌표(B90 ③) · batch+judge — 묶음 판정(B257 ①) · replay — 판정 재생(B106 ②) · reinforce — 연결 보강(B115 ④ · 지점 ⑫) · path_compat — 경로 호환 같은 이름(B142 ② · LLM 0) · provisional — 잠정 골격 노드에 선 좌표(B182) · place_guess — 자리 추정 — 유일 후보(B183)
 
 # 좁힌 방법 → 경로 이름. `그대로`(좁힐 것도 없었다)는 **그 실행이 고른 방법**의
 # 이름으로 적는다 — 후보를 무엇으로 고르는 세계였는지가 그 자리의 사실이다(B75 ①).
@@ -436,19 +435,7 @@ def match(surface, candidates, category, cfg=None, *, where=None):
     if not gateway.use_mock():
         return judge(surface, pool, category, cfg, path=path, where=where)
     gateway.mock("judge", f"'{surface}' vs 후보 {len(pool)}")
-
-    best, score = None, 0.0
-    for c in pool:
-        # canonical에는 포함 규칙까지 적용하지만(표기 변형 흡수 — "노칭정밀도" ↔
-        # "노칭::노칭 정밀도"), **alias에는 정확 일치만** 적용한다. alias는 조립 전
-        # 표면형이라("노칭 프레스") 포함 규칙을 걸면 "cathode 노칭 프레스"가 무극성
-        # 노드에 흡수된다 — 다른 실물이 한 노드가 되는 사고다(D-39).
-        s = max([_similarity(surface, c["canonical"])]
-                + [1.0 for a in c.get("aliases") or []
-                   if norm(a) == norm(surface)])
-        if s > score:
-            best, score = c["id"], s
-
+    best, score = mock_pick(surface, pool)
     if score >= threshold():
         return {"type": MATCH, "matched_id": best, "confidence": score, "path": path}
     if score > 0.0:
@@ -458,30 +445,34 @@ def match(surface, candidates, category, cfg=None, *, where=None):
     return {"type": NEW, "matched_id": None, "confidence": 0.0, "path": path}
 
 
+def mock_pick(surface, pool):
+    """**mock 판정 규칙**(문서 7 표 7.1 — mock 답을 만드는 자리 하나 · 개체 묶음 판정의 mock 답 · `match`의 mock 갈래가 쓴다) —
+    `(가장 가까운 후보 id, 점수)`. canonical은 포함 규칙까지(표기 변형 흡수 — "노칭정밀도" ↔ "노칭::노칭 정밀도") · **alias는 정확
+    일치만**(조립 전 표면형이라 포함 규칙을 걸면 "cathode 노칭 프레스"가 무극성 노드에 흡수된다 — D-39)."""
+    best, score = None, 0.0
+    for c in pool:
+        s = max([_similarity(surface, c["canonical"])] + [1.0 for a in c.get("aliases") or [] if norm(a) == norm(surface)])
+        if s > score:
+            best, score = c["id"], s
+    return best, score
+
+
 def _pool(candidates, category):
     """판정이 보는 후보 — 그 카테고리(겸 포함)만(1차 · 2차가 같은 후보를 본다)."""
     return [c for c in candidates
             if c.get("category") == category or category in (c.get("also") or ())]
 
 
-def second(surface, cands, category, cfg, v1, sentence, where=None, *, point="judge", place=None):
-    """**2차 판정**(B123 ③) — 1차 `v1`이 불확실이고 문장이 있을 때만 · 같은 후보 · 같은 계약(후보 밖 id 버림 · 임계)으로 그 표기가 나온 문장 `sentence = {"text", "span"}`을 붙여 한 번 더 묻는다.
-
-    **매칭만 바꾼다** — 2차가 매칭이면 그 노드 · 불확실이거나 새 것이면 1차 그대로(신규 + `uncertain_match` — 사람이
-    본다 · 비대칭 그대로). 돌려주는 판정에 `second {was, now, span}`이 실린다(대장의 단계 · 근거 문장 자리).
-    mock은 문장을 읽지 않는다 — 판정 없음(1차 그대로 · 표지 0 · 수에 들지 않는다). 세 곳이 이 함수 하나(B181 ③ — `place`가
-    골격 칸 · 닫힌 분류면 판정 계측 `STATS`에 들지 않는다 · 그 수는 대장 행이 센다)."""
+def second(surface, cands, category, cfg, v1, sentence, where=None, *, point="judge"):
+    """**다시 묻기**(B123 ③ — 골격 칸 · 닫힌 분류 `decide`만 · 개체는 묶음 판정이 원문을 처음부터 싣는다 — B257) — 1차 `v1`이 불확실이고
+    문장이 있을 때만 · 같은 후보 · 같은 계약(후보 밖 id 버림 · 임계)으로 그 표기가 나온 문장 `sentence = {"text", "span"}`을 붙여 한 번 더.
+    **매칭만 바꾼다** — 2차가 매칭이면 그 노드 · 아니면 1차 그대로 · 돌려주는 판정에 `second {was, now, span}`."""
     pool = _pool(cands, category)
     if v1.get("type") != UNCERTAIN or not sentence or not sentence.get("text") or not pool \
             or not context_chars() or gateway.use_mock():
         return v1
-    if place is None:
-        STATS["2차"] += 1
     v2 = judge(surface, pool, category, cfg, path=v1.get("path"), context=sentence["text"], where=where, point=point)
-    got = v2.get("type") == MATCH
-    if got and place is None:
-        STATS["2차바뀜"] += 1
-    out = dict(v2) if got else dict(v1)
+    out = dict(v2) if v2.get("type") == MATCH else dict(v1)
     out["second"] = {"was": v1.get("type"), "now": v2.get("type"), "span": list(sentence.get("span") or [])}
     return out
 
@@ -512,7 +503,7 @@ def judge(surface, pool, category, cfg=None, *, path=None, context=None, where=N
         # **지시문은 파일이 정본이다**(§7.6-B-5). 층 어휘(정의문·비대칭 기준)는
         # config `prompts.judge`가 소유하고 실행 시 조립된다(B9).
         [{"role": "system", "content": gateway.prompt_for("judge", {(cfg or {}).get("layer") or "-": cfg}, "judge")},
-         {"role": "user", "content": json.dumps(body, ensure_ascii=False)}],
+         {"role": "user", "content": gateway.as_json(body)}],
         json_schema=JUDGE_SCHEMA, point=point)
     vtype = out.get("type")
     mid = out.get("matched_id")
@@ -547,12 +538,12 @@ def _definition(category):
 
 def decide(surface, pool, category, cfg=None, *, where=None, sentence=None, point="judge", place=None):
     """**골격 칸 · 닫힌 분류의 판단**(B181 ① ③) — 사전(이름 · 별칭 · 표기 대조)이 답하지 않은 표기를 `judge` 한 번 · 애매면 원문으로
-    한 번 더(`second` — 개체와 같은 함수) · 돌려주는 것은 개체 판정과 같은 꼴 dict(+ `second`). **mock은 None**(부르지 않는다 —
+    한 번 더(`second`) · 돌려주는 것은 개체 판정과 같은 꼴 dict(+ `second`). **mock은 None**(부르지 않는다 —
     두 곳의 mock 갈래는 정확 일치뿐 · 지금 그대로) · 후보 0도 None(다르다로 끝 — LLM 0)."""
     if gateway.use_mock() or not pool:
         return None
     v = judge(surface, pool, category, cfg, where=where, point=point, path="none")
-    v = second(surface, pool, category, cfg, v, sentence, where=where, point=point, place=place)
+    v = second(surface, pool, category, cfg, v, sentence, where=where, point=point)
     if v.get("type") == UNCERTAIN:            # 보류 큐에 실을 후보(이름) — 판단이 가장 가깝다고 한 것이 먼저 · 위 다섯
         near = v.get("nearest_id")
         v["candidates"] = ([c["canonical"] for c in pool if c["id"] == near]
@@ -589,31 +580,9 @@ def _evidence(v, cands):
                                 for i, cn, s in top]}
 
 
-def second_at(surface, category, layer, graph, dictionary, v1, *, scoped=True, parent=None, sentence=None,
-              place=None, pre=None):
-    """**재생의 불확실에 2차만 한 번**(B127 ① — 지난 대장에 2차 기록이 없는 불확실 행) — 지금 후보 · 같은 계약(`second`) ·
-    돌려주는 것은 `resolve`와 같은 튜플(경로는 `replay` 그대로 · `second.replay`) 또는 None(부르지 않았다 — 재생 그대로)."""
-    if not sentence or not sentence.get("text") or not context_chars() or gateway.use_mock():
-        return None
-    from core.state.bootstrap import load_config
-    cfg = load_config(layer)
-    LAST_NARROW.clear()
-    cands = candidates(surface, category, layer, graph, dictionary,
-                       scoped=scoped, parent=parent, cfg=cfg, place=place, pre=pre)
-    v0 = {"type": UNCERTAIN, "matched_id": None, "confidence": v1.get("confidence") or 0.0,
-          "path": v1.get("replayed_path") or "replay"}
-    v = second(surface, cands, category, cfg, v0, sentence, where=place.names() if place else None)
-    if "second" not in v:
-        return None
-    _evidence(v, cands)
-    v["second"]["replay"] = True
-    v.update(path="replay", replayed_path=v1.get("replayed_path"), candidates_n=len(cands))
-    return v["type"], v["matched_id"], v["confidence"], v
-
-
 def resolve(surface, category, layer, graph, dictionary, *, scoped=True,
-            parent=None, sentence=None, place=None, pre=None, where=None):
-    """후보 조립 + 판정의 2단을 한 번에 — Pass 1 entity 경로의 편의 형태다.
+            parent=None, place=None):
+    """후보 조립 + 판정의 2단을 한 번에 — 골격 단의 문(`also_gate`)이 부른다(개체 판정은 묶음 판정 표 — B257 · B262).
 
     돌려주는 것은 `(분기, node_id 또는 None, 점수, 판정 dict)` 튜플이다 — 네 번째는
     `match`의 반환 그대로이고, 대장이 적을 사실(경로·후보 수)이 거기 있다(B74 ②). **계약의 정본은
@@ -624,10 +593,8 @@ def resolve(surface, category, layer, graph, dictionary, *, scoped=True,
     cfg = load_config(layer)
     LAST_NARROW.clear()
     cands = candidates(surface, category, layer, graph, dictionary,
-                       scoped=scoped, parent=parent, cfg=cfg, place=place, pre=pre)
-    where = place.names() if place else where     # 값의 경로 — 판정 입력(B142 ② · 이름 규칙 밖은 호출부의 경로 — B181 ②)
-    v = second(surface, cands, category, cfg, match(surface, cands, category, cfg, where=where), sentence,
-               where=where)                       # 불확실만 2차 (B123 ③)
+                       scoped=scoped, parent=parent, cfg=cfg, place=place)
+    v = match(surface, cands, category, cfg, where=place.names() if place else None)     # 값의 경로 — 판정 입력(B142 ②)
     _evidence(v, cands)
     if place is not None:                         # 견준 사실 — 대장 행이 옮긴다(화면 줄 · B142 ⑥)
         v["apart"] = sorted(set(place.apart))[:5] or None

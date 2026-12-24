@@ -30,7 +30,7 @@ SCHEMA = {"type": "object", "properties": {
     "field": {"type": ["string", "null"], "enum": list(FIELDS) + [None]}, "value": {"type": ["string", "null"]},
     "confidence": {"type": "number"}, "why": {"type": "string"}},
     "required": ["kind", "disposition", "target", "under", "side", "reason", "field", "value", "confidence", "why"],
-    "additionalProperties": False}                     # 엄격 규칙(B200 ⓪ — 쓰지 않는 칸은 null · `gateway.strict_issues`)
+    "additionalProperties": False}                     # 엄격 규칙(B200 ⓪ — 쓰지 않는 칸은 null · `shape.strict_issues`)
 CALLS = {"말 해석": 0}
 
 
@@ -70,13 +70,25 @@ def _mock(text):
     from core.llm import gateway
     from core.state import fixtures
     gateway.mock(TAG, text)
-    return fixtures.answers("gate_say").get(text.strip()) or {"kind": UNKNOWN, "confidence": 0.0, "why": "mock — 창작 답 없음"}
+    return fixtures.answers("gate_say").get(text.strip()) or {**dict.fromkeys(SCHEMA["required"]), "kind": UNKNOWN, "confidence": 0.0, "why": "mock — 창작 답 없음"}
 
 
 def _ask(text, row, cats, up_list):
     from core.llm import gateway
     CALLS["말 해석"] += 1
     return gateway.ask(TAG, PROMPT, payload(text, row, cats, up_list), SCHEMA, mock=lambda: _mock(text))
+
+
+def pick(text, lst, what=""):
+    """**사람이 친 이름 → 목록의 canonical 하나**(B254 ④ — 합칠 이름 · 부모 이름 · 문서 좌표 이름) — 정확히 하나면 `(그것, None)`(LLM 0) ·
+    아니면 같은 지시문이 목록에서 고른다(「같은 것으로」 · 대상 · 까닭) · 코드는 대상이 목록 안 하나인지만 잰다 → `(canonical | None, 까닭)`."""
+    from core.state import gate_judge as GJ
+    hit = GJ.find(text, lst)
+    if len(hit) == 1:
+        return hit[0], None
+    a = _ask(text, {"kind": "gate", "surface": what or text, "skeleton": lst}, [], []) or {}
+    hit = GJ.find(a.get("target"), lst) if a.get("kind") == LINK and KEYS.get(a.get("disposition") or "") == "m" else []
+    return (hit[0] if len(hit) == 1 else None), str(a.get("why") or "목록에서 고르지 못했다")[:200]
 
 
 def read(text, row):

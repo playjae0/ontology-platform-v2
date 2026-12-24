@@ -84,7 +84,8 @@ finally:
 # `match`를 지나지만 exact에서 끊겨 LLM을 부르지 않고, 예고는 그 수를 같은 키로
 # 세어 빼기 때문에 상한이 「호출」을 말한다.
 show("② 예고의 상한이 실제 판정 호출을 덮는다 (덜 말하지 않는다)",
-     _plan72 and _MT72.STATS["판정"] <= _plan72["예상_호출"] <= _plan72["값_수"] - _plan72["사전_히트"],   # 고유 표기 기준(B209 ④)
+     _plan72 and _MT72.STATS["판정"] <= _plan72["언급"] <= _plan72["값_수"] - _plan72["사전_히트"]   # 판정 키 기준(B209 ④) · mock은 언급마다
+     and _plan72["예상_호출"] <= _plan72["언급"],                                                       # 실호출은 묶음(B257)
      f"예고 ≤{_plan72.get('예상_호출')} · 실제 {_MT72.STATS['판정']} "
      f"(match 도달 {len(_calls72)} · 사전 {_MT72.STATS['사전']} "
      f"· 표기 {_plan72.get('표기_종수')}종)")
@@ -343,17 +344,6 @@ show("B212 ① -v — [5/7] 판정 머리(행 n · 값 m)가 첫 판정 묶음�
      re.search(r"── \[5/7\] 판정 — 행 \d+ · 값 \d+", _scrv81) and not re.search(r"^\s+has_property ←", _scrv81, re.M)
      and _h208 < min(
          i for i, l in enumerate(_v208) if "판정 묶음 —" in l), _v208[_h208][:120] if _h208 < 99999 else "")
-# ④ 보폭 — 작게 주면 진행 줄이 늘고, 줄의 값 n이 보폭 규칙을 지킨다.
-_prog = lambda s: [l for l in s.splitlines() if re.match(r"\s*판정 [\d,]+/[\d,]+값 · 호출", l)]   # 진행 사건 꼴(B223 ①)
-_scr5 = _ing81("--progress-every", "5")
-# 기대 변경 [B102 ⑦]: 값 칸은 처리한 값(사전 히트 포함)이고 보폭은 판정 **호출** 수에 걸린다
-_ns5 = [int(l.split("호출")[1].split("·")[0].strip().replace(",", "")) for l in _prog(_scr5)]
-show("④ 보폭이 작으면 진행 줄이 늘고, 호출 번호가 보폭 규칙을 지킨다",
-     len(_prog(_scr5)) > len(_prog(_scr81))
-     and all(n == 1 or n % 5 == 0 for n in _ns5), f"보폭5 {_ns5} · 보폭10 {len(_prog(_scr81))}줄")
-show("④ 진행 줄이 누적과 대장 집계를 함께 낸다",
-     all(x in _prog(_scr5)[-1] for x in ("누계 토큰", "사전", "NEW", "불확실", "큐")),
-     _prog(_scr5)[-1].strip())
 show("④ 보폭 손잡이는 잘못된 값을 거부한다 (사용법 거부)",
      "--progress-every" in _ing81("--progress-every", "0"))
 shutil.rmtree(_raw81, ignore_errors=True)

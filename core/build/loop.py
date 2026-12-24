@@ -8,25 +8,19 @@
 """
 from __future__ import annotations
 
-from pathlib import Path
 
-from core.build import extract as extract_mod
-from core import matcher
 from core.build import gate
 from core.state import log, store
-from core.build.build import Builder
-from core.build.ledger import Ledger, judged
-from core.state.bootstrap import COORD_CATEGORY, load_config, open_graph
-from core.build.ingest import IngestResult, ingest, load_schema
-from core.state.status import is_live
-from core.build.retry import retry_orphans
+from core.build.ledger import judged
+from core.state.bootstrap import COORD_CATEGORY, load_config
 from parser.normalizer import ROW_MARKS
 
 # **구조 필드** — role 핸들러를 타지 않고 시스템이 직접 읽는다(문서 2 §2.5 규약 3).
 # `doc_type`은 조각 공통 층의 일원이고(§2.2 계약 ①) 스키마 조회 키다(봉투 값의 반복) —
 # 여기 없으면 조각이 계약대로 달고 온 필드가 `unknown_field` 큐로 간다.
 STRUCTURAL = {"doc_type", "process_group", "process_ref", "process_no",
-              "electrode_type", "source_locator", "section", "context"}
+              "electrode_type", "source_locator", "section", "context", "image_ref",   # 그림 조각 — 표 · 산문 공통(B259 ⑤)
+              "carried"}                                                               # 맥락 표지 — 표 읽기가 단다(B265 · `parser/table_read.MARK`)
 
 # 봉투 `payload_kind`의 **닫힌 2값**(CH2 2.2). 밖의 값은 폴백 대상이 아니라 계약 위반이다.
 PAYLOAD_KINDS = ("table", "prose")
@@ -54,7 +48,7 @@ def _prov(rec, doc_id=None):
     return f"{doc_id}#{loc}" if doc_id else loc
 
 
-def _check_fields(rec, fields, prov, doc_id):
+def _check_fields(rec, fields, prov, doc_id, must=None):
     """③ 필드 검증 (CH2 2.8) — 계약 위반은 조용히 통과하지 않는다.
 
     스키마 밖 필드는 **값을 동봉해** `unknown_field` 큐로 간다(레코드는 어디에도
@@ -77,7 +71,7 @@ def _check_fields(rec, fields, prov, doc_id):
                            {"field": f, "value": v, "provenance": prov},
                            locator=loc)
     for f, spec in fields.items():
-        if spec.get("optional") or f in STRUCTURAL:
+        if (spec.get("optional") if must is None else f not in must) or f in STRUCTURAL:
             continue
         if rec.get(f) in (None, ""):
             store.enqueue_rows("missing_field", f"필수 필드 '{f}' 부재", doc_id, f,

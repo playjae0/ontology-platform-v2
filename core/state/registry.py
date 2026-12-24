@@ -28,7 +28,6 @@ from core.llm import gateway
 from core.state import log, store
 
 ROOT = paths.ROOT                  # 레포 루트는 자리 소유자가 안다 (B78)
-SCHEMA_DIR = paths.schemas()           # **등록된** 스키마의 자리 (②등록 단)
 FIXTURE_SCHEMA_DIR = paths.fixture_schemas()   # **내장(mock)** — 자리로 가른다
 
 BUILTIN = "builtin"
@@ -152,11 +151,6 @@ def schema_of(doc_type):
     """그 doc_type의 매칭 스키마. 등록부가 가리키는 실물을 읽는다."""
     p = schema_path(doc_type)
     return json.loads(p.read_text(encoding="utf-8")) if p and p.exists() else None
-
-
-def variant_adapter(doc_type, name):
-    """변형 어댑터의 등록부 기록 자리(`registry/` 기준) — 기본 변형은 `adapters/{doc_type}.py`."""
-    return f"adapters/{doc_type}.py" if name == BASE_VARIANT else f"adapters/{doc_type}{VARIANT_SEP}{name}.py"
 
 
 def _variants(entry):
@@ -394,6 +388,70 @@ def add_variant(doc_type, name, *, adapter, adapter_version, approved_by, approv
     reg[doc_type] = {**reg[doc_type], "variants": vs}
     store.write(store.DOC_TYPES, reg)
     return vs[name]
+
+
+FORM_MAP = "map"
+
+
+def _fold(doc_type, names, keep):
+    """같은 양식의 자리 여럿 → **`keep` 하나**(B268) — 나머지 자리를 거두고 그 승인을 `keep`에 누적한다(판은 가장 높은 것 ·
+    어댑터 · 대응표 파일은 지우지 않는다)."""
+    reg = _registered()
+    e = reg[doc_type] = {**reg[doc_type], "variants": dict(reg[doc_type].get("variants") or {})}
+    k = e if keep == BASE_VARIANT else e["variants"][keep]
+    hist = []
+    for n in names:
+        v = e if n == BASE_VARIANT else e["variants"][n]
+        hist += [{**a, **({"variant": n} if n != keep else {})} for a in v.get("approvals") or [
+            {"revision": v.get("revision", 0), **{x: v.get(x) for x in ("approved_by", "approved_at", "adapter_version")}}]]
+        k["revision"] = max(int(k.get("revision") or 0), int(v.get("revision") or 0))
+        if n != keep:
+            del e["variants"][n]
+    k["approvals"] = hist
+    store.write(store.DOC_TYPES, reg)
+
+
+def put_map(doc_type, name, *, layer, map_rel, schema_rel, approved_by, approved_at, slots=()):
+    """**대응표 등재**(B265 — 새 doc_type · 같은 종류 다른 양식 · 같은 양식 새 판이 한 함수) — 없는 이름이면 등록 · 그 대응표의 자리와
+    `slots`(헤더 지문이 같은 옛 어댑터의 자리)가 있으면 **그 자리 하나의 새 판**(여럿이면 기본 먼저 하나로 · B268) · 그 밖은 대응표
+    하나를 더한다(변형 자리) · 항목의 대응표가 전부 대응표면 `form: "map"`."""
+    ver = f"map-{name}"
+    reg = _registered()
+    if doc_type not in reg:
+        register(doc_type, layer=layer, adapter=map_rel, schema=schema_rel, adapter_version=ver,
+                 approved_by=approved_by, approved_at=approved_at)
+        return _mark_form(doc_type)
+    at = [n for n, v in _variants(reg[doc_type]) if n in slots or v.get("adapter") == map_rel]
+    keep = at[0] if at else name
+    if len(at) > 1:
+        _fold(doc_type, at, keep)
+    if keep == BASE_VARIANT:
+        revise(doc_type, adapter=map_rel, schema=reg[doc_type].get("schema") or schema_rel, adapter_version=ver,
+               approved_by=approved_by, approved_at=approved_at)
+    else:
+        add_variant(doc_type, keep, adapter=map_rel, adapter_version=ver, approved_by=approved_by, approved_at=approved_at)
+    return _mark_form(doc_type)
+
+
+def switch_to_map(doc_type, variant, map_rel):
+    """**이행**(B265) — 옛 어댑터 자리를 같은 읽기의 대응표로 바꾼다(승인 · 판은 그대로 — 읽기가 같다는 것을 대조가 보였다)."""
+    reg = _registered()
+    e = reg[doc_type]
+    if variant == BASE_VARIANT:
+        e["adapter"] = map_rel
+    else:
+        e["variants"][variant]["adapter"] = map_rel
+    store.write(store.DOC_TYPES, reg)
+    return _mark_form(doc_type)
+
+
+def _mark_form(doc_type):
+    reg = _registered()
+    e = reg[doc_type]
+    if all(str(v.get("adapter") or "").endswith(".json") for _n, v in _variants(e)):
+        e["form"] = FORM_MAP
+    store.write(store.DOC_TYPES, reg)
+    return e
 
 
 def ingested_docs(doc_type):

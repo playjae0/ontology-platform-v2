@@ -90,8 +90,6 @@ def _need(module, pip_name, ext):
             f"`{ext}`를 읽으려면 `{pip_name}`이 필요하다 — pip install {pip_name}") from e
 
 
-
-
 #: 글자색에서 「기본」으로 읽는 값 — 검정(rgb) · 글자 기본 테마(dk1 = 1) · 자동 — 색 표시를 달지 않는다
 _PLAIN_COLORS = ("FF000000", "00000000", "theme1")
 
@@ -205,8 +203,6 @@ def read_xlsx(path):
 # **리더가 안에서 쓰는 종류**다 — 계약으로 나가는 이름이 아니다.
 # 계약 A `meta.shape_kind`의 닫힌 8종은 `parser/validator.py::SHAPE_KINDS`이고,
 # 거기에 `subtitle`은 없다. 부제는 본문에 합쳐져 나가므로 계약에 닿지 않는다.
-READER_KINDS = ("title", "subtitle", "text", "table", "chart",
-                "picture", "smartart")
 
 # id 접두 — `S8-TB1`처럼 **원본에서 다시 열 수 있는 좌표**를 만든다(문서 6 §6.4-5).
 _KIND_TAG = {"title": "T", "subtitle": "ST", "text": "B", "table": "TB",
@@ -574,7 +570,6 @@ def read_pdf(path):
 ENCODINGS = ("utf-8-sig", "cp949", "utf-8")
 
 
-
 DELIMS = (",", "\t", ";", "|")
 
 
@@ -710,6 +705,8 @@ def sheet_of(raw, expects=None):
         for sh in sheets:
             if sh.get("name") == want:
                 return sh, None
+        if (expects or {}).get("lone") and len(sheets) == 1:       # 대응표 — 적힌 이름이 없고 시트가 하나면 그 시트(B267 · 양식은 헤더 지문이 지킨다)
+            return sheets[0], None
         return None, {"reason": f"expects.sheet '{want}'인 시트가 없다",
                       "sheets": names}
     if len(sheets) == 1:

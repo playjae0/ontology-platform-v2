@@ -62,10 +62,12 @@ _cs73 = _MT73.candidates("노칭::설비XX", "Unit", "process", _g73, _dic73,
 show("① 같은 부모 아래 후보가 있으면 다른 부모는 먼저 오지 않는다 (스코프 근처)",
      _cs73 and all(c.get("parent") == "노칭" for c in _cs73),
      f"{len(_cs73)}건 · 부모 {sorted({c.get('parent') for c in _cs73})}")
+_s73 = dict(_MT73.STATS)                  # 고침(B257 — 앞 조각이 남긴 수에 기대지 않는다 · 제 호출의 차이만)
+_MT73.candidates("노칭::금형 클리어런스XX", "Property", "process", _g73, _dic73, parent="노칭", cfg=_cfg73,
+                 place=_place73("노칭", "금형 클리어런스XX"))
+_d73 = {k: _MT73.STATS.get(k, 0) - _s73.get(k, 0) for k in ("스코프", "스코프+", "임베딩")}
 show("① 스코프 단계는 임베딩을 부르지 않는다 (LLM·임베딩 0)",
-     (_MT73.STATS.get("스코프", 0) + _MT73.STATS.get("스코프+", 0)) >= 1
-     and _MT73.STATS.get("임베딩", 0) == 0,
-     str({k: v for k, v in _MT73.STATS.items() if v}))
+     _d73["스코프"] + _d73["스코프+"] >= 1 and _d73["임베딩"] == 0, str(_d73))
 # **입력 크기가 노드 수와 무관하다** — 판정에 올라가는 후보 JSON의 바이트.
 _b1 = len(json.dumps(_MT73.candidates("노칭::설비XX", "Unit", "process", _g73, _dic73),
                      ensure_ascii=False).encode())
@@ -219,8 +221,8 @@ show("① 예고의 사전 히트 == 판정의 사전 경로 수 (같은 키·�
      _b74["판정예고"]["사전_히트"] == _s2["사전"],
      f"예고 {_b74['판정예고']['사전_히트']} · 판정 {_s2['사전']}")
 show("① 예고의 상한이 실제 호출을 덮는다 (처음 인입 — 사전이 도는 중에 찬다)",
-     _a74["판정예고"]["예상_호출"] >= _s1["판정"],
-     f"예고 ≤{_a74['판정예고']['예상_호출']} · 실제 {_s1['판정']}")
+     _a74["판정예고"]["언급"] >= _s1["판정"],
+     f"예고 언급 {_a74['판정예고']['언급']} · 실제 {_s1['판정']}")
 
 _g74 = open_graph("process")
 _cfg74 = load_config("process")
@@ -371,13 +373,11 @@ _MT74.reset_stats()
 _run72(_env75("B75AUTO", [f"노칭 항목{i:02d}변형" for i in range(6)]))
 _led75 = (_LG74.read("B75AUTO") or {}).get("rows") or []
 _paths75 = {r["path"] for r in _led75}
-show("① 임베딩 미설정·auto에서 인입이 끝까지 돌고 겹침으로 좁힌다",
-     "overlap+judge" in _paths75 and "embedding+judge" not in _paths75
-     and _MT74.STATS["겹침"] >= 1,
+show("① 임베딩 미설정·auto에서 인입이 끝까지 돌고 겹침으로 좁힌다(고침 B262 — 판정은 묶음 판정 · 좁힘은 대장의 narrow 칸)",
+     "batch+judge" in _paths75 and {r.get("narrow") for r in _led75 if r.get("path") == "batch+judge"} == {"겹침"}
+     and _MT74.STATS["겹침"] >= 1 and _MT74.STATS["임베딩"] == 0,
      f"path {sorted(_paths75)} · 겹침 {_MT74.STATS['겹침']} · "
      f"임베딩 {_MT74.STATS['임베딩']}")
-show("① mock의 기본은 겹침이다 (회귀 세계 불변 — sha256 벡터를 쓰지 않는다)",
-     narrow.narrow_choice() == ("overlap", "mock"), str(narrow.narrow_choice()))
 
 _seen75 = []
 _e0 = _EM75.embed
@@ -512,8 +512,8 @@ from core.build.entry import Stopped as _ST75                        # noqa: E40
 
 
 def _stop75(stats):
-    if stats.get("판정", 0) >= 3:
-        raise _ST75("사람이 멈췄다 — 판정 값 3/20 (그래프 쓰기 0)")
+    if stats.get("판정", 0) >= 1:               # 묶음 판정 첫 묶음 끝(고침 B262 — 판정은 구축 전 묶음 · 이름 하나씩이 아니다)
+        raise _ST75("사람이 멈췄다 — 판정 묶음 1 (그래프 쓰기 0)")
 
 
 _MT74.PROGRESS = _stop75

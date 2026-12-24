@@ -8,7 +8,7 @@
 파서는 큐 파일을 직접 쓰지 않는다: 파서는 별도 프로그램이고 결합은 JSON뿐이다(D-9).
 
 돌려주는 것: `ParseResult(ok, envelope, failures, report)`.
-`failures`는 `[{kind, reason, detail}]`이고 kind는 **닫힌 20종 안**이다 —
+`failures`는 `[{kind, reason, detail}]`이고 kind는 **닫힌 19종 안**이다 —
 `parse_failure` · `adapter_mismatch` · `hierarchy_unresolved` 셋만 쓴다(신설 0).
 """
 from __future__ import annotations
@@ -16,9 +16,8 @@ from __future__ import annotations
 import logging
 
 import inspect
-import sys
 
-from . import deck as deck_mod, normalizer, preflight, reading as reading_mod, struct_map, struct_rule, tagger, validator
+from . import deck as deck_mod, normalizer, preflight, reading as reading_mod, struct_map, struct_rule, table_read, tagger, validator
 from .reader import head, read
 
 _LOG = logging.getLogger("onto.parser.pipeline")
@@ -318,7 +317,7 @@ def _parse_coord(res, pieces, a, layer, nodes, pick_coord, coord_cap,
 
 
 def drop_skipped(raw, sheet_roles, table=False):
-    """`skip` 시트를 **어댑터가 보기 전에** 뺀다 (B83 ①) · 표 어댑터(`table`)면 시트 둘 이상 중 읽음 시트 하나만 건네고 그 이름을
+    """`skip` 시트를 **어댑터가 보기 전에** 뺀다 (B83 ①) · 표 어댑터(`table`)면 시트 둘 이상 중 읽음 시트만 건네고 하나면 그 이름을
     `read_sheet`로 싣는다(B214 ④ — 문서의 읽음 시트가 표 시트다 · `reader.sheet_of`가 `expects.sheet`보다 앞에 본다).
 
     자르는 자리가 어댑터 안이면 어댑터마다 규칙이 생긴다 — 여기서 한 번 빼면
@@ -328,8 +327,8 @@ def drop_skipped(raw, sheet_roles, table=False):
         return raw
     from parser.form import role_of
     reads = [s for s in raw["sheets"] if role_of(sheet_roles.get(s.get("name"))) == "read"]
-    if table and len(reads) == 1 and len(raw["sheets"]) > 1:
-        return {**raw, "sheets": reads, "read_sheet": reads[0].get("name")}
+    if table and len(raw["sheets"]) > 1:
+        return {**raw, "sheets": reads, **({"read_sheet": reads[0].get("name")} if len(reads) == 1 else {})}
     keep = [s for s in raw["sheets"] if sheet_roles.get(s.get("name")) != "skip"]
     if len(keep) == len(raw["sheets"]):
         return raw
@@ -601,11 +600,6 @@ def parse(adapter, doc_id, path, *, layer=None, revision="R1",
     a = adapter.ADAPTER
     exp = preflight.fill_data_start(a.get("expects") or {})       # 범위 헤더면 데이터 첫 행 = 끝 + 1 (B215 ①)
 
-    if a.get("payload_kind") == "table" and len(raw.get("sheets") or []) > 1:     # 표 어댑터는 표 시트 하나만 본다 (B214 ④)
-        from parser.reader import sheet_of
-        _sh = sheet_of(raw, exp)[0]
-        raw = {**raw, "sheets": [_sh]} if _sh else raw
-
     # 지도와 이미지 요약은 **같은 보존 규칙**을 탄다(문서 6 §6.3) — 매 인입 새로 부르면 text가 흔들려 그 문서의 chunk_id가
     # 전량 이동한다. **원본 파일 바이트 해시**로 재사용을 판정한다 — `doc_hash`는 에이전트 소유라
     # 파싱 시점에는 아직 없다(2A P-D 허브 판정 · §2.7-①).
@@ -615,6 +609,11 @@ def parse(adapter, doc_id, path, *, layer=None, revision="R1",
     made_maps, map_picks = {}, []
 
     ok, detail = preflight.check(adapter, raw)                       # ② preflight
+    fit = detail.pop("fit", None)
+    if ok and fit:                                                   # 표 — 맞춘 시트 하나를 맞춘 자리로 읽는다 (B270)
+        raw = {**raw, "sheets": [sh for sh in raw["sheets"] if sh.get("name") == detail["sheet"]], "read_sheet": detail["sheet"]}
+        adapter = table_read.at(adapter, fit)
+        a, exp = adapter.ADAPTER, adapter.ADAPTER.get("expects") or {}
     if not ok:
         return res.fail("adapter_mismatch",
                         f"양식 표류 — 어댑터 '{a['doc_type']}' v{a.get('adapter_version')}",
@@ -642,7 +641,8 @@ def parse(adapter, doc_id, path, *, layer=None, revision="R1",
         seps=exp.get("multi_value_seps") or (
             [exp["multi_value_sep"]] if exp.get("multi_value_sep") else None),
         groups=exp.get("multi_value_groups") or (), fill=exp.get("fill_down"))   # 짝 묶음(B211 ②) · 빈 칸 이어받기(B217 ②)
-    rep.update({"coord_up": normalizer.coord_up(pieces)} if normalizer.coord_up(pieces) else {})   # 좌표 상위로 붙는 행 (B217 ②)
+    _up = normalizer.coord_up([table_read.seen(p) for p in pieces])     # 좌표 상위로 붙는 행 (B217 ②) — 맥락 값을 본 뒤(B265)
+    rep.update({"coord_up": _up} if _up else {})
     res.report["normalizer"] = rep
     pieces = mark_roles(pieces, sheet_roles)    # `ref` 시트의 조각에 표시를 단다
     pieces = _drop_images(res, pieces, no_images)
@@ -668,6 +668,8 @@ def parse(adapter, doc_id, path, *, layer=None, revision="R1",
     env = tagger.envelope(adapter, doc_id, path, pieces, revision=revision,
                           parsed_at=parsed_at, parser_version=PARSER_VERSION,
                           context=context)
+    if a.get("blank") is not None:
+        env["blank"] = dict(a["blank"])                              # 대응표의 빈 칸의 뜻 — 구축이 결측을 가른다(B265)
     _env_extras(env, res, doc_coord, dk_tally, nodes,
                 preflight.field_labels(raw, exp) if a.get("payload_kind") == "table" else None,
                 reading_mod.boxes(raw), rd_block, lk, interpret=it_block)

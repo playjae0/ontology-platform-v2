@@ -32,7 +32,8 @@ from g1_common import (_P, _re, _shutil2, done, reset, show,     # noqa: F401
                        ROOT, init, store, bootstrap, load_config, open_graph)
 
 from core.build import gate                                     # noqa: E402
-from core.state.ids import is_ulid                              # noqa: E402
+from core.state.ids import _B32                                 # noqa: E402
+is_ulid = lambda s: isinstance(s, str) and len(s) == 26 and set(s) <= set(_B32)   # noqa: E731 — 시험 쪽 잣대(B254 — 제품 함수 지움)
 from core.build.ingest import ingest                            # noqa: E402
 
 
@@ -147,7 +148,7 @@ show("I축 전 연산에 --actor 필수 (§7.1 · 문서 4 §4.7-4)",
          "--canonical", "y").returncode != 0)
 
 _parse = _rc("-m", "cli.parse", "run", "--allow-mock",   # 회귀는 관문 비대상(B48)
-             str(ROOT / "tests/fixtures/adapters/cp.py"), "CP01",
+             str(ROOT / "tests/fixtures/old_adapters/cp.py"), "CP01",
              str(ROOT / "tests/fixtures/raw/CP01.xlsx"))
 show("파싱의 운영 산출 자리가 parsed/{doc_id}.json 이다 (§7.8 — 파일 존재 = 파싱 완료)",
      _parse.returncode == 0 and (_P.parsed() / "CP01.json").exists())

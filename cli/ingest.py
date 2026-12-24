@@ -42,12 +42,12 @@ from __future__ import annotations
 
 import json
 import re
+import shlex
 import sys
 from pathlib import Path
 
-from cli import scan as scan_mod
 from cli._gate import require_live_or_allow    # mock 관문 (B48)
-from cli.parse import CAP_DEFAULT, coord_cap_of, run_parse
+from cli.parse import CAP_DEFAULT, coord_cap_of, load_adapter, run_parse
 from cli import _screen
 from cli import provisional_ask as PA      # 잠정 골격 노드 한 줄의 물음 (B184 ③)
 from cli import ingest_screen as SCR
@@ -67,8 +67,6 @@ _LOG = log.get("cli.ingest")
 # reader가 여는 포맷 — 그 밖은 「지원 밖」으로 목록에만 남긴다.
 # **목록은 리더가 소유한다**(B53) — 여기에 복제하면 리더에 포맷을 더해도 투입이 막는다.
 from parser.reader import GRID_EXT, PROSE_EXT, SUPPORTED   # noqa: E402,F401
-from parser.reader import LEGACY_BINARY, legacy_note         # noqa: E402
-from parser import form as form_mod, reader as reader_mod  # noqa: E402
 from parser.reader import MissingDependency              # noqa: E402
 
 OK, FAIL, SKIP = "성공", "실패", "미선택"
@@ -125,9 +123,13 @@ def _ingest_file_select(doc, sel, row, step, revise=False, dry_run=False):
     print(f"[투입] {Path(doc).name} → doc_id {sel['doc_id']}")
     narrow_notice()
     if sel["status"] != "chosen":
-        print(f"   미선택 — {sel['reason']}")
+        print(f"   {'■' if sel.get('stop') else '미선택 —'} {sel['reason']}")
         for _ln in sel.get("next") or []:          # 일치 0건 — 완성된 등록 줄 (B190 ②)
             print(f"   {_ln}")
+        if sel.get("queue") and not dry_run:       # 양식이 맞지 않는다 — 문서 단위 실패는 큐로 드러난다(C14)
+            store.enqueue("parse_failure", sel["reason"], sel["doc_id"], {"doc_type": sel["doc_type"], "source_path": str(doc), "defects": [sel["reason"], *sel["next"][:-1]]})
+            print("   큐: parse_failure 1건 (같은 내용)")
+        row["status"] = FAIL if sel.get("stop") else row["status"]
         return row, None, step
     print(f"   선택 근거: {row['basis']}")
     if sel.get("basic"):                          # 기본 어댑터 doc_type — 형식으로 고른 기본 어댑터 (B224 ①)
@@ -181,9 +183,7 @@ def _sheet_gate(doc, sel, *, spec=None, dry_run=False, ask=True, coord=None):
     """
     _sc = registry.schema_of(sel.get("doc_type"))
     kind = (_sc.get("payload_kind") or "table") if _sc else None                    # 생략 = 표 (B214 ①)
-    ads = [sel["adapter"]] if sel.get("adapter") else []
-    ads += [a for _n, v in registry.variants_of(sel.get("doc_type")) for a in [registry.at(v["adapter"])] if a not in ads]
-    roles, stop = SG.gate(doc, sel["doc_id"], kind, spec=spec, dry_run=dry_run, ask=ask, adapters=ads)
+    roles, stop = SG.gate(doc, sel["doc_id"], kind, spec=spec, dry_run=dry_run, ask=ask, picked=sel.get("sheet"))
     if stop is None:
         # **문서 좌표**도 이 관문 자리에서 정한다(B102 ② — 한 번 묻는다 · 한 줄)
         from cli import doc_coord as DC
@@ -204,7 +204,41 @@ def _value_count(env, sel):
                          _sc.get("layer") or coord_layer())["값_수"]
 
 
-def _step_stops(res, sel, row, ask=True):
+def _clash(env, sel, row, doc, spent=""):
+    """**속성 값의 부딪침**(B273) — 등록 관문과 같은 셈(`cardinality.measure` · LLM 0)을 이 문서에: 관문의 문턱이면 까닭 · 다음 줄을 찍고
+    `row`에 적고 None(멈춘다 · 쓰기 0) · 그 아래면 판정 예고 앞의 줄."""
+    from cli.register import blocks as BL
+    from core.build import cardinality
+    sc = registry.schema_of(sel["doc_type"]) or {}
+    lay, docs = sc.get("layer") or coord_layer(), [{"doc": sel["doc_id"], "env": env}] if env.get("payload_kind") == "table" else []
+    got = [{**m, **m["every"], "bad": cardinality.fails(m) or cardinality.fails(m["every"])}
+           for m in cardinality.measure(docs, {**sc, "layer": lay}) if m["every"]["split"]]
+    say = lambda m: f"속성 {BL.jo('「' + m['field'] + '」', '이가')} {m['target']} {m['split']}곳에서 부딪친다"      # noqa: E731
+    if not any(m["bad"] for m in got):
+        return [_screen.paint(f"   ? 확인 — {say(m)} — 그래프에 못 들어가는 값 {m['values'] - m['kept']}개(큐에서 사람이 고른다) · 예 {BL.cases(m, 1)[0]}", "확인") for m in got]
+    print(_screen.paint(f"■ 인입 멈춤 — {Path(doc).name} (doc_id {sel['doc_id']}) · {spent or 'LLM 0 · 쓰기 0'}", "막음"))
+    for m in got:
+        print("\n".join([f"   {say(m)} — 이대로면 {m['values']}개 가운데 {m['kept']}개만 그래프에 들어간다", *(f"     예 {x}" for x in BL.cases(m))]))
+    print(f"   ▶ 다음 줄 — 이 문서로 등록을 다시 열고 막음을 번호로 고친다(그 뒤 같은 인입 명령):\n"
+          f"     python -m cli.register generate {sel['doc_type']} {lay} {shlex.quote(str(doc))}" + (" --allow-mock" if gateway.use_mock() else ""))
+    row.update(status=FAIL, reason="멈춤 — " + " · ".join(map(say, got)) + " · 등록에서 역할을 고친다")
+    return None
+
+
+def _clash_first(doc, sel, row, roles, doc_coord):
+    """**LLM을 부르기 전에** — 코드만의 파싱(좌표 태깅 · 그림의 LLM 없이 · 쓰지 않는다)으로 먼저 잰다 · 멈출 문서면 True(B273)."""
+    from parser import pipeline
+    if not any((x or {}).get("role") == "attribute" for x in ((registry.schema_of(sel["doc_type"]) or {}).get("fields") or {}).values()):
+        return False
+    try:
+        res = pipeline.parse(load_adapter(str(sel["adapter"])), sel["doc_id"], str(doc), layer=coord_layer(), sheet_roles=roles, doc_coord=doc_coord, coord_cap=0, no_images=True)
+        return bool(res.ok) and _clash(res.envelope, sel, row, doc) is None
+    except (Exception, SystemExit) as e:       # noqa: BLE001  잴 수 없는 문서 · 설정 — 바로 뒤의 사전 점검 · 파싱이 제 말로 멈춘다
+        _LOG.info("속성 값의 부딪침을 먼저 재지 못했다 — %s: %s", type(e).__name__, e)
+        return False
+
+
+def _step_stops(res, sel, row, ask=True, clash=()):
     """세 단계 머리(파싱·좌표·판정 예고) — `ask`(`--step`)면 묻고, 사람이 멈추면 `row`를 적고 True.
 
     머리와 단계 끝 줄은 `--step`이 아니어도 낸다(B99 ④).
@@ -238,6 +272,7 @@ def _step_stops(res, sel, row, ask=True):
         # 산문의 판정 예고는 **추출 뒤**에 선다(B97 ④) — 표기는 추출이 끝나야 안다.
         # 관문은 추출 예고 · 추출 결과·판정 예고 둘이고 구축 안에서 묻는다(`ingest_screen.build_screen`).
         return False
+    print(*clash, sep="\n", end="\n" if clash else "")
     # **판정 예고에서 멈추면 그래프에 쓴 것이 0이다** — 그 자리가 이 단계다.
     from core.build.entry import _closed_surfaces, _entity_surfaces, decision_plan
     _sc = registry.schema_of(sel["doc_type"]) or {}
@@ -247,8 +282,7 @@ def _step_stops(res, sel, row, ask=True):
          if x.get("process_ref")], _sc.get("layer") or coord_layer(), closed=_closed_surfaces(res.envelope, _sc))
     _pv = _AS.preview(_ab, res.envelope, schema=_sc)              # 쌍별 예고 — 산문 [5/8]과 같은 함수(B197 ③)
     if not SCR._step_gate(3, f"값 {_pl['값_수']}건 · 표기 {_pl['표기_종수']}종 "
-                      f"· 사전 히트 {_pl['사전_히트']}건 → LLM ≤ "
-                      f"{_pl['예상_호출']}회(고유 표기 기준 — 관문으로 끝이 더 줄인다)"
+                      f"· 사전 히트 {_pl['사전_히트']}건 → {SCR.batch_plan(_pl)}"
                       + (f" · 닫힌 분류 판단 ≤ {_pl['닫힌_분류']}회" if _pl.get("닫힌_분류") else ""), ask=ask,
                       body=_ASC.preview_screen(_pv, sel["doc_id"]) if _pv else None):
         row.update(status=SKIP, reason="사람이 멈췄다 — 판정 예고까지 "
@@ -342,7 +376,6 @@ def _extract_only(doc, sel, row, stage):
     """**판정까지**(B155 ① · B167 ①) — 구축이 저장 직전에 멈췄다(그래프 · 사전 · 큐 · 청크 · 문서 대장 쓰기 0 · 판정 대장은 중간 저장) ·
     사용량 줄 · 추출 md(산문 — 표는 추출이 없어 판정 행 `show report --rows`)를 찍고 확정 줄을 낸다(플래그 없는 같은 줄 — 추출 재사용 ·
     판정 재생 LLM 0 · 근거가 바뀐 값만 다시)."""
-    import shlex
     from cli import extract_md
     md = extract_md.write(sel["doc_id"])
     argv = [a for a in sys.argv[1:] if a != "--extract-only"]
@@ -364,7 +397,7 @@ def ingest_file(doc, doc_type=None, dry_run=False, adapter_paths=None,
     던지지 않는다** — 문서 단위 독립(C14)이라 실패는 행에 적힌다. `split_only`(B126 ④)면 파싱 · 좌표 · 구조 확인까지만
     (추출 0 · 그래프 쓰기 0 · `export/split_<doc_id>.md`) · `extract_only`(B167 ①)면 판정까지(쓰기 0 · 판정 대장 중간 저장 · 산문은 `export/extract_<doc_id>.md`)."""
     try:
-        sel = select(doc, doc_type, adapter_paths)
+        sel = select(doc, doc_type, adapter_paths, sheets)
     except MissingDependency as e:
         # 지문 스캔도 문서를 연다 — 여기서 멈춰도 **그 문서만**이다(문서 단위 독립 · B86 ④).
         print(f"[투입] {Path(doc).name} → [상태] {e}")
@@ -388,18 +421,21 @@ def ingest_file(doc, doc_type=None, dry_run=False, adapter_paths=None,
         row["status"] = "선택만"
         print("   (dry-run — 파싱·인입 안 함)")
         return row
-    if not _preflight_once(doc, preflight, no_images, sel.get("doc_type"), no_capture):
-        row.update(status=FAIL, preflight_fail=True,
-                   reason="사전 점검 실패 — 파싱 전에 멈췄다(LLM 추가 0 · 쓰기 0)")
-        return row
     try:
         stage["이름"] = "파싱"
+        if not split_only and _clash_first(doc, sel, row, _roles, _dc):      # 사전 점검의 호출보다도 앞 — LLM 0(B273)
+            return row
+        if not _preflight_once(doc, preflight, no_images, sel.get("doc_type"), no_capture):
+            row.update(status=FAIL, preflight_fail=True,
+                       reason="사전 점검 실패 — 파싱 전에 멈췄다(LLM 추가 0 · 쓰기 0)")
+            return row
         res, out = _parse_doc(doc, sel, row, coord_cap, _roles, no_images, _dc, step, no_capture)
         if res is None:
             return row
         if split_only:
             return _split_only(res, sel, row)
-        if _step_stops(res, sel, row, ask=step):
+        _hit = _clash(res.envelope, sel, row, doc, "판정 LLM 0 · 그래프 쓰기 0")      # 좌표를 다 맞춘 값으로 한 번 더(B273)
+        if _hit is None or _step_stops(res, sel, row, ask=step, clash=_hit):
             return row
         _u0 = gateway.usage_total()["calls"]
         from core import matcher as _mt
