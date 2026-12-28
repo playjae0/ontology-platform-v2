@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""서비스 서버 — 준비, 양식 등록, 문서 인입, 결과 화면(`platform/docs/22_화면_합격기준.md`). 지금은 준비 화면만 있다.
+"""서비스 서버 — 준비, 양식 등록, 문서 인입, 결과 화면(`platform/docs/22_화면_합격기준.md`). 지금은 준비 화면과 온톨로지 맵이 있고, 등록은 표본 보기까지다.
 
     python platform/backend/service.py --project <레포 밖 폴더> [--live <llm.json>] [--port 8770] [--open]
 
@@ -9,19 +9,26 @@
 from __future__ import annotations
 
 import argparse
+import base64
+import binascii
 import json
 import os
 import re
+import subprocess
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from project import Project, Refused  # noqa: E402
 from system_server import CONFIG_KEYS, ROOT, system  # noqa: E402
 
 WEB = ROOT / "platform" / "web" / "app"
+VIEWER = ROOT / "cli" / "viewer" / "static"               # 엔진 뷰어의 그리기 코드(그대로 쓴다)
+PAGES = {"/prepare": "prepare.html", "/register": "register.html", "/map": "map.html"}
+#: 뷰어에서 지도에 필요 없는 것을 가린다(질의, 연결 현황, 동의어는 문서를 넣은 뒤의 일이다)
+VIEWER_CSS = "<style>#tabs,#badge-mode,#head strong,#tier-note{display:none!important}</style>"
 TYPES = {".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8"}
 MAX_BODY = 40 * 1024 * 1024
 
@@ -36,8 +43,34 @@ def env_of(live):
     return make
 
 
+class Map:
+    """지도 재료 — 엔진을 자식 프로세스로 불러 읽는다. 상태가 바뀌지 않았으면 앞의 것을 쓴다."""
+
+    def __init__(self):
+        self.key, self.val = None, None
+
+    def ask(self, P, *a):
+        r = subprocess.run([sys.executable, str(ROOT / "platform/backend/map_dump.py"), *a], cwd=str(ROOT), env=P.env_of(P.state),
+                           capture_output=True, text=True, encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL, timeout=120)
+        if r.returncode:
+            print(r.stderr[-2000:], file=sys.stderr)
+            raise Refused("지도를 그리지 못했습니다. 서버 창의 오류를 담당 개발자에게 전하세요.")
+        return json.loads(r.stdout.strip().splitlines()[-1])
+
+    def all(self, P):
+        with P.lock:
+            if not P.applied():
+                raise Refused("아직 적용한 것이 없습니다. 준비 화면에서 먼저 적용하세요.")
+            files = [*P.state.glob("data/**/*.json"), *P.state.glob("layers/**/*.json"), *P.state.glob("registry/**/*.json")]
+            key = tuple(sorted((str(f), f.stat().st_mtime_ns, f.stat().st_size) for f in files))
+            if key != self.key:
+                self.val, self.key = self.ask(P, "all"), key
+            return self.val
+
+
 class Handler(BaseHTTPRequestHandler):
     project: Project = None
+    maps = Map()
 
     def log_message(self, *a):
         pass
@@ -54,17 +87,45 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def do_GET(self):
-        path = self.path.partition("?")[0]
+        path, _, q = self.path.partition("?")
+        q = {k: v[0] for k, v in parse_qs(q).items()}
+        try:
+            return self._get(path, q)
+        except Refused as e:
+            return self._send(409, {"ok": False, "why": str(e)})
+        except Exception as e:                            # noqa: BLE001
+            print(f"[오류] {path}: {type(e).__name__}: {e}", file=sys.stderr)
+            return self._send(500, {"ok": False, "why": f"처리하지 못했습니다({type(e).__name__})."})
+
+    def _get(self, path, q):
         if path == "/":
             return self._send(302, b"", Location="/prepare")
-        if path == "/prepare":
-            return self._send(200, (WEB / "prepare.html").read_bytes(), "text/html; charset=utf-8")
+        if path in PAGES:
+            return self._send(200, (WEB / PAGES[path]).read_bytes(), "text/html; charset=utf-8")
         m = re.fullmatch(r"/app/([A-Za-z0-9_\-]+\.(?:js|css))", path)
         if m and (WEB / m.group(1)).is_file():
             f = WEB / m.group(1)
             return self._send(200, f.read_bytes(), TYPES[f.suffix])
         if path == "/api/prepare":
             return self._send(200, self.project.view())
+        if path == "/api/llm":
+            return self._send(200, self.project.llm_log())
+        if path == "/api/sample":
+            return self._send(200, self.project.grid(q.get("name")))
+        if path == "/api/map":
+            return self._send(200, {k: v for k, v in self.maps.all(self.project).items() if k != "graph"})
+        if path == "/viewer":
+            return self._send(200, (VIEWER / "index.html").read_text(encoding="utf-8").replace("<body>", VIEWER_CSS + "<body>", 1).encode("utf-8"),
+                              "text/html; charset=utf-8")
+        if path in ("/api/graph", "/api/health"):
+            return self._send(200, self.maps.all(self.project)[path[5:]])
+        m = re.fullmatch(r"/static/((?:vendor/)?[A-Za-z0-9_.\-]+\.(?:js|css))", path)
+        if m and (VIEWER / m.group(1)).is_file():
+            f = VIEWER / m.group(1)
+            return self._send(200, f.read_bytes(), TYPES[f.suffix])
+        m = re.fullmatch(r"/api/(node|neighbors|doc)/([^/]+)", path)
+        if m and not unquote(m.group(2)).startswith("-"):
+            return self._send(200, self.maps.ask(self.project, m.group(1), unquote(m.group(2))))
         return self._send(404, {"ok": False, "why": "없는 주소입니다."})
 
     def do_POST(self):
@@ -81,7 +142,16 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError, AssertionError):
             return self._send(400, {"ok": False, "why": "요청을 읽지 못했습니다."})
         P = self.project
-        acts = {"add": lambda: P.add(b["files"]), "save": lambda: P.save(b["key"], b["text"]), "drop": lambda: P.drop(b["key"]),
+
+        def sample():
+            try:
+                raw = base64.b64decode(b["data"], validate=True)
+            except (binascii.Error, ValueError):
+                raise Refused("파일을 읽지 못했습니다.") from None
+            return P.add_sample(b["name"], raw)
+        acts = {"undo": P.undo, "tree": lambda: P.edit_tree(b["key"], b["op"]), "gather": P.gather, "decline": lambda: P.decline(b["sha"]),
+                "clear": P.clear_chat, "sample": sample, "drop_sample": lambda: P.drop_sample(b["name"]),
+                "add": lambda: P.add(b["files"]), "save": lambda: P.save(b["key"], b["text"]), "drop": lambda: P.drop(b["key"]),
                 "assign": lambda: P.assign(b["layer"]), "revert": P.revert, "check": P.check, "apply": lambda: P.apply(b["sha"]),
                 "ask": lambda: P.ask(b["text"]), "accept": lambda: P.accept(b["sha"], b["after"])}
         name = self.path[len("/api/prepare/"):] if self.path.startswith("/api/prepare/") else None

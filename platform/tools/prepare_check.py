@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "platform" / "backend"))
 import plat_llm  # noqa: E402
 import project as PJ  # noqa: E402
+import service  # noqa: E402
 from service import env_of  # noqa: E402
 from system_server import system  # noqa: E402
 
@@ -178,9 +179,98 @@ def t_ask(root):
         assert json.loads(p.items()["common"])["common_version"] == 1, "묻기만 했는데 바뀌었다"
         p.accept(r["sha"], r["after"])
         assert json.loads(p.items()["common"])["common_version"] == 2
+        c = make(root, live="x").chat()                                   # 대화는 다시 켜도 남는다
+        assert [m["who"] for m in c] == ["me", "ai"] and c[1]["edit"]["state"] == "done"
+        answers.append({"answer": "네", "edits": []})
+        p.ask("고마워")
+        assert [m["content"] for m in sent[-1][1:3]] == ["판을 올려 줘", "바꿀 안입니다"], "앞 대화를 보내지 않았다"
         assert refused(lambda: p.accept(r["sha"], r["after"]))
     finally:
         plat_llm.config, plat_llm.chat = keep
+
+
+def t_gather(root):
+    """공통 설정을 층 설정으로 옮기면 엔진이 같은 뜻으로 다시 만들고, 층 설정을 고치면 공통 설정이 따라간다."""
+    p = make(root)
+    com = json.loads(T["common"])
+    com["null_markers"] = ["-", "없음"]
+    com["categories"]["Failure"]["no_path"] = "공용 분류"
+    com["categories"]["Process"]["also"] = {"Unit": ["sub", "detail"]}
+    put(p, "quality", "process", "skeleton", common=json.dumps(com, ensure_ascii=False, indent=2))
+    p.gather()
+    e = p.chat()[-1]["edit"]
+    assert e["after"]["common"] is None and "common" in p.items(), "보기만 했는데 옮겨졌다"
+    p.accept(e["sha"], e["after"])
+    assert "common" not in p.items() and p.chat()[-1]["edit"]["state"] == "done"
+    c = p.check()
+    assert c["ok"], c["stops"]
+    p.apply(c["sha"])
+    made = json.loads((p.state / "layers/common.json").read_text(encoding="utf-8"))
+    assert PJ._shared(made) == PJ._shared(com), (PJ._shared(made), PJ._shared(com))
+    v = p.view()
+    assert not v["dirty"] and v["made"]["text"] and not v["need"] and v["applied"]["relations_between"] == len(com["parent_pairs"])
+    q = json.loads(p.items()["config:quality"])
+    q["common"]["no_path"] = {}
+    q["common"]["parent_pairs"] = [{"lower": "Unit", "upper": "Process", "rel": "part_of", "src": "lower"}]   # 남의 층 것
+    p.save("config:quality", json.dumps(q, ensure_ascii=False, indent=2))
+    c = p.check()
+    assert not c["ok"] and c["stops"][0]["key"] == "config:quality", c
+    del q["common"]["parent_pairs"]
+    p.save("config:quality", json.dumps(q, ensure_ascii=False, indent=2))
+    c = p.check()
+    assert c["ok"], c
+    p.apply(c["sha"])
+    made = json.loads((p.state / "layers/common.json").read_text(encoding="utf-8"))
+    assert "no_path" not in made["categories"]["Failure"] and made["null_markers"] == ["-", "없음"]
+    put(p, "common")
+    assert any("두 곳" in s["what"] for s in p.check()["stops"])
+
+
+def t_tree(root):
+    """공정 나무 고치기 — 이름을 바꾸거나 옮겨도 다른 표기가 따라가고, 하나씩 되돌린다."""
+    p = make(root)
+    sk = {"seed_format": 3, "AXIS_LABELS": {}, "_note": "남는다", "TREE": [{"갑": [{"을": ["ㄱ", {"@unordered": "ㄴ"}]}, {"병": ["@noflow", "ㄱ", "ㄷ"]}]}],
+          "ALIASES": {"갑": ["A"], "을::ㄱ": ["g1"], "병::ㄱ": ["g2"], "ㄷ": ["d"]}}
+    put(p, "common", "quality", "process", s=json.dumps(sk, ensure_ascii=False, indent=2))
+    k = "skeleton:process"
+    cur = lambda: json.loads(p.items()[k])                                # noqa: E731
+    n0 = len(json.loads((p.root / "undo.json").read_text(encoding="utf-8")))
+    p.edit_tree(k, {"do": "set", "path": "0.0", "name": "을2", "aliases": ["B", " B ", ""]})
+    assert cur()["ALIASES"] == {"갑": ["A"], "을2::ㄱ": ["g1"], "병::ㄱ": ["g2"], "ㄷ": ["d"], "을2": ["B"]} and cur()["_note"] == "남는다", cur()
+    p.edit_tree(k, {"do": "into", "path": "0.1.1", "to": "0.0"})
+    assert cur()["TREE"] == [{"갑": [{"을2": ["ㄱ", {"@unordered": "ㄴ"}, "ㄷ"]}, {"병": ["@noflow", "ㄱ"]}]}] and cur()["ALIASES"]["ㄷ"] == ["d"], cur()
+    p.edit_tree(k, {"do": "add", "path": "0.0.0", "name": "새것"})
+    p.edit_tree(k, {"do": "move", "path": "0.0", "by": 1})
+    p.edit_tree(k, {"do": "del", "path": "0.0"})
+    assert cur()["TREE"] == [{"갑": [{"을2": [{"ㄱ": ["새것"]}, {"@unordered": "ㄴ"}, "ㄷ"]}]}] and "병::ㄱ" not in cur()["ALIASES"], cur()
+    assert p.check()["ok"], p.last
+    for bad in ({"do": "add", "path": "0.0", "name": "ㄴ"}, {"do": "set", "path": "0", "name": "@x"}, {"do": "into", "path": "0", "to": "0.0"},
+                {"do": "del", "path": "9"}, {"do": "add", "path": "", "name": " "}):
+        assert refused(lambda: p.edit_tree(k, bad)), bad
+    for _ in range(5):
+        p.undo()
+    assert cur() == sk and len(json.loads((p.root / "undo.json").read_text(encoding="utf-8"))) == n0
+    for f in ROOT.glob("layers/*/skeleton.json"):
+        d = json.loads(f.read_text(encoding="utf-8"))
+        assert json.loads(PJ.tree_edit.dump(d, *PJ.tree_edit.load(d))) == d, f
+
+
+def t_map(root):
+    """지도와 표본 — 적용한 그래프를 그리고, 엑셀 원문을 그대로 돌려준다."""
+    p, m = make(root), service.Map()
+    assert refused(lambda: m.all(p))
+    put(p, "common", "quality", "process", "skeleton")
+    f = p.apply(p.check()["sha"])
+    d = m.all(p)
+    assert "<svg" in d["svg"] and len(d["graph"]["nodes"]) == sum(f["nodes"].values()) and m.all(p) is d
+    assert {(x["src"], x["rel"], x["dst"]) for x in d["lines"]} and m.ask(p, "node", d["graph"]["nodes"][0]["id"])
+    x = (ROOT / "tests/fixtures/raw/CP01.xlsx").read_bytes()
+    p.add_sample("../../표본.xlsx", x)
+    assert p.samples() == ["표본.xlsx"] and p.grid("표본.xlsx")["sheets"][0]["cells"]["A1"]
+    assert refused(lambda: p.add_sample("가짜.xlsx", b"x")) and refused(lambda: p.add_sample("a.exe", x)) and p.samples() == ["표본.xlsx"]
+    assert refused(lambda: p.grid("../state/data/registry.json"))
+    p.drop_sample("표본.xlsx")
+    assert not p.samples()
 
 
 def main():

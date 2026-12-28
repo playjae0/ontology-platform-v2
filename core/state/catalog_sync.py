@@ -54,6 +54,68 @@ def skeleton_layers(configs=None):
     return out
 
 
+def collect(configs):
+    """**층 config의 `common` 칸을 모은다**(이연대장 12 · 사용자 확정 2026-11-10 · LLM 0) — `(모은 것 | None, [어긋난 줄])`.
+
+    한 층이라도 `common`을 적으면 공통 config에서 사람이 쓰던 네 칸(`also` · `no_path` · `parent_pairs` · `null_markers`)은
+    층 config가 정본이다(`common.json`은 만들어지는 파일). 아무 층도 적지 않으면 `None` — `common.json`에 손으로 쓴 줄이 그대로 정본이다.
+    적는 층: `also` = 골격 층 · `no_path` = 그 카테고리의 home 층 · `parent_pairs` = 아래 카테고리의 home 층 · `null_markers` = 합집합."""
+    secs = {lay: cfg["common"] for lay, cfg in sorted(configs.items()) if isinstance(cfg.get("common"), dict)}
+    if not secs:
+        return None, []
+    sk = skeleton_layers(configs)
+    home = {**{c: lays[0] for c, lays in catalog.declared_by(configs).items() if len(lays) == 1},
+            **{c: lays[0] for c, lays in sk.items() if len(lays) == 1}}
+    out, bad, seen = {"also": {}, "no_path": {}, catalog.PAIRS: [], "null_markers": []}, [], set()
+
+    def owner(lay, what, c):
+        if home.get(c) == lay:
+            return True
+        bad.append(f"layers/{lay}/config.json의 common.{what} '{c}' — "
+                   + (f"{home[c]} 층의 카테고리다 · 그 층 config의 common으로 옮긴다" if home.get(c)
+                      else "home이 정해지지 않은 카테고리다"))
+        return False
+    for lay, sec in secs.items():
+        for c, v in (sec.get("also") or {}).items():
+            if owner(lay, "also", c):
+                out["also"][c] = v
+        for c, v in (sec.get("no_path") or {}).items():
+            if owner(lay, "no_path", c):
+                out["no_path"][c] = v
+        for p in sec.get(catalog.PAIRS) or []:
+            if not isinstance(p, dict) or not owner(lay, catalog.PAIRS, p.get("lower")):
+                continue
+            k = (p.get("lower"), p.get("upper"), p.get("rel"))
+            if k in seen:
+                bad.append(f"layers/{lay}/config.json의 common.{catalog.PAIRS} {' · '.join(map(str, k))} — 같은 쌍이 두 번 있다 · 하나를 지운다")
+                continue
+            seen.add(k)
+            out[catalog.PAIRS].append(p)
+        out["null_markers"] += [x for x in sec.get("null_markers") or [] if x not in out["null_markers"]]
+    return out, bad
+
+
+def _merge_declared(cat, got):
+    """모은 것을 카탈로그에 얹는다 — 바뀐 칸 이름을 돌려준다(차례만 다르면 바뀜이 아니다)."""
+    def key(xs):
+        return sorted(json.dumps(x, ensure_ascii=False, sort_keys=True) for x in xs or [])
+    diff = []
+    for c, v in sorted((cat.get("categories") or {}).items()):
+        for k in ("also", "no_path"):
+            want = got[k].get(c)
+            if v.get(k) != want:
+                diff.append(f"{c}.{k}")
+                if want is None:
+                    v.pop(k)
+                else:
+                    v[k] = want
+    for k in (catalog.PAIRS, "null_markers"):
+        if key(cat.get(k)) != key(got[k]):
+            diff.append(k)
+            cat[k] = got[k]
+    return diff
+
+
 def plan(configs=None, current=None, counter=count_nodes):
     """맞추기 계획 — 쓰지 않는다. `current`가 `None`이면 파일이 없다(처음).
 
@@ -72,7 +134,8 @@ def plan(configs=None, current=None, counter=count_nodes):
     decl = catalog.declared_by(configs)
     sk = skeleton_layers(configs)
     out = {"new": current is None, "add": [], "fill": [], "ask": [], "drop": [], "stuck": [],
-           "moved": [], "sk_dup": [], "sk_home": [], "fix": [], "used": [], "before": current}
+           "moved": [], "sk_dup": [], "sk_home": [], "fix": [], "used": [], "decl": [], "decl_bad": [],
+           "before": current}
     if current is None:                                 # 처음 — 층 선언에서 같은 규칙으로 세운다
         current = catalog.draft(configs)
         current.pop("_빈칸", None)
@@ -130,6 +193,9 @@ def plan(configs=None, current=None, counter=count_nodes):
                 n = counter(lay, c)
                 if n:
                     out["moved"].append((c, home, lay, n))
+    got, out["decl_bad"] = collect(configs)              # 층 config의 `common` 칸 — 적은 층이 있을 때만
+    if got is not None:
+        out["decl"] = _merge_declared(cat, got)
     # **쓰는 층(`used_by`)은 결과 기록이다**(B94 ①) — 위 판정은 이것을 읽지 않는다(낡은 값이
     # 판정을 이기지 않게). 층 config의 home 정의 ∪ `uses`에서 다시 적는다(B174 ②) · 손으로 고친 값도 되돌린다.
     users = catalog.used_by(configs)
@@ -191,17 +257,17 @@ def new_categories(p):
 
 def changed(p):
     """파일에 쓸 변경이 있나 — 처음이거나 더함·채움·빈칸·제거·쓰는 층 변경이 있으면."""
-    return p["new"] or bool(p["add"] or p["fill"] or p["fix"] or p["ask"] or p["drop"] or p["used"])
+    return p["new"] or bool(p["add"] or p["fill"] or p["fix"] or p["ask"] or p["drop"] or p["used"] or p["decl"])
 
 
 def stop_count(p):
     """멈출 것의 건수 — `--dry-run` 끝 줄이 센다(B96 ①)."""
-    return sum(len(p[k]) for k in ("ask", "stuck", "moved", "sk_dup", "sk_home"))
+    return sum(len(p[k]) for k in ("ask", "stuck", "moved", "sk_dup", "sk_home", "decl_bad"))
 
 
 def blocked(p):
     """멈춰야 하나 — 사람이 정할 것(빈칸·노드가 남은 제거·home 변경·골격 모순)이 있으면."""
-    return bool(p["ask"] or p["stuck"] or p["moved"] or p["sk_dup"] or p["sk_home"])
+    return bool(p["ask"] or p["stuck"] or p["moved"] or p["sk_dup"] or p["sk_home"] or p["decl_bad"])
 
 
 def apply(p):

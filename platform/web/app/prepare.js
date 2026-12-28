@@ -1,8 +1,6 @@
 // 준비 화면 — 상태는 모두 서버(/api/prepare)에 있다. 화면이 기억하는 것은 열어 둔 항목과 저장하지 않은 글뿐이다.
 'use strict';
-const $ = id => document.getElementById(id);
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
-let V = null, open = null, mode = 'text', dirty = null, busy = false;
+let V = null, open = null, mode = 'text', dirty = null, busy = false, node = '', guideAt = 0, guideWas = '', waiting = null;
 
 const title = k => k === 'common' ? '공통 설정' : k.startsWith('config:') ? `층 설정 ${k.slice(7)}` :
   k === 'skeleton:?' ? '공정 골격 (층 미정)' : `공정 골격 ${k.slice(9)}`;
@@ -32,9 +30,40 @@ const nums = f => `<dl class="nums">${Object.entries(f.nodes).map(([c, n]) => `<
   <div><dt>카테고리</dt><dd>${f.categories.length}</dd></div><div><dt>허용 관계</dt><dd>${f.relations}</dd></div></dl>
   <p class="sub">층 ${esc(f.layers.join(', '))}. 카테고리 ${esc(f.categories.join(', '))}. 허용 관계는 층 안 ${f.relations_in_layer}개, 층 사이 ${f.relations_between}개입니다.</p>`;
 
-const tree = ns => `<ul class="tree">${ns.filter(n => n.mark !== 'marker').map(n => {
-  const t = esc(n.name) + (n.aliases.length ? ` <span class="sub">${esc(n.aliases.join(', '))}</span>` : '');
-  return `<li>${n.kids.some(k => k.mark !== 'marker') ? `<details open><summary>${t}</summary>${tree(n.kids)}</details>` : t}</li>`; }).join('')}</ul>`;
+const tree = ns => `<ul class="tree">${ns.map(n => {
+  const t = `<button class="n" data-node="${n.path}" aria-pressed="${n.path === node}">${esc(n.name)}</button>${n.un ? ' <span class="sub">순서 없음</span>' : ''}${n.aliases.length ? ` <span class="sub">${esc(n.aliases.join(', '))}</span>` : ''}`;
+  return `<li>${n.kids.length ? `<details ${shut.has(n.path) ? '' : 'open'} data-path="${n.path}"><summary>${t}</summary>${tree(n.kids)}</details>` : t}</li>`; }).join('')}</ul>`;
+const shut = new Set();
+const flat = (ns, pre = '') => ns.flatMap(n => [{...n, full: pre + n.name}, ...flat(n.kids, pre + n.name + ' > ')]);
+function nodeBox(r) {
+  const all = flat(r.tree.kids), n = all.find(x => x.path === node);
+  if (!n) return `<div class="nodebox"><b>고칠 공정을 누르세요.</b><p class="sub">이름, 다른 표기, 순서를 바꾸고 하위 공정을 더하거나 뺄 수 있습니다.</p>
+    <label>맨 위에 공정 더하기<input type="text" id="nadd"></label><button class="mini" data-tree="add">더하기</button></div>`;
+  return `<div class="nodebox"><label>이름<input type="text" id="nname" value="${esc(n.name)}"></label>
+    <label>다른 표기 (한 줄에 하나)<textarea id="nal" rows="${Math.min(8, n.aliases.length + 2)}">${esc(n.aliases.join('\n'))}</textarea></label>
+    <label class="chk"><input type="checkbox" id="nun" ${n.un ? 'checked' : ''}>앞뒤 순서에 넣지 않기</label>
+    ${n.kids.length ? `<label class="chk"><input type="checkbox" id="nnf" ${n.noflow ? 'checked' : ''}>아래 공정끼리 순서 없음</label>` : ''}
+    <div class="row"><button class="go mini" data-tree="set">바꾸기</button><button class="mini" data-tree="up">위로</button><button class="mini" data-tree="down">아래로</button><button class="mini" data-tree="del">빼기</button></div>
+    <hr style="border:0;border-top:1px solid var(--line);margin:14px 0">
+    <label>아래에 공정 더하기<input type="text" id="nadd"></label><button class="mini" data-tree="add">더하기</button>
+    <label style="margin-top:12px">다른 공정 아래로 옮기기<select id="nto"><option value="-">고르세요</option><option value="">맨 위</option>${all.filter(x => x.path !== n.path && !x.path.startsWith(n.path + '.')).map(x => `<option value="${x.path}">${esc(x.full)}</option>`).join('')}</select></label><button class="mini" data-tree="into">옮기기</button></div>`;
+}
+async function treeDo(what) {
+  const box = $('nname'), op = {do: what, path: node};
+  if (what === 'set') Object.assign(op, {name: box.value, aliases: $('nal').value.split('\n'), un: $('nun').checked, noflow: !!$('nnf')?.checked});
+  if (what === 'add') op.name = $('nadd').value;
+  if (what === 'up' || what === 'down') Object.assign(op, {do: 'move', by: what === 'up' ? -1 : 1});
+  if (what === 'into') { op.to = $('nto').value; if (op.to === '-') return; }
+  if (what === 'del') { const n = flat(V.items.find(i => i.key === open).tree.kids).find(x => x.path === node), k = flat(n.kids).length; if (!confirm(`'${n.name}'${k ? `와(과) 그 아래 ${k}개` : ''}를 뺄까요?`)) return; }
+  const d = await post('tree', {key: open, op}, '고치는 중');
+  if (d?.ok) {
+    const p = node.split('.'), i = +p.pop();
+    if (op.do === 'move') node = [...p, i + op.by].join('.');
+    if (what === 'del' || what === 'into') node = '';
+  }
+  const y = document.querySelector('.treebox')?.scrollTop; render(); if (y) document.querySelector('.treebox').scrollTop = y;
+  if (d && !d.ok) document.querySelector('.nodebox').insertAdjacentHTML('afterbegin', `<p class="err" role="alert">${esc(d.why)}</p>`);
+}
 
 function itemHtml(r) {
   const bad = problemsOf(r.key), st = bad.length ? ['bad', `고칠 곳 ${bad.length}`] :
@@ -46,7 +75,7 @@ function itemHtml(r) {
     ${r.key === 'skeleton:?' && V.owners.length > 1 ? `<div class="row" style="margin-top:8px">붙일 층: ${V.owners.map(o => `<button class="mini" data-assign="${esc(o)}">${esc(o)}</button>`).join('')}</div>` : ''}
     ${isOpen ? `<div class="edit">
       ${r.tree ? `<div class="row" style="margin-bottom:8px"><button class="mini" data-mode="tree" aria-pressed="${mode === 'tree'}">공정 나무</button><button class="mini" data-mode="text" aria-pressed="${mode === 'text'}">파일 내용</button></div>` : ''}
-      ${r.tree && mode === 'tree' ? `<div class="treebox">${tree(r.tree) || ''}</div>` :
+      ${r.tree && mode === 'tree' ? `<div class="treewrap"><div class="treebox">${tree(r.tree.kids)}</div>${nodeBox(r)}</div>` :
         `<textarea class="code" id="code" rows="18" spellcheck="false" aria-label="${esc(title(r.key))} 내용"></textarea>
          <div class="row" style="margin-top:8px"><button class="go" id="save">저장</button>
          ${r.key.startsWith('config:') && r.state !== 'new' ? '' : `<button data-drop="${esc(r.key)}">빼기</button>`}</div>`}</div>` : ''}</div>`;
@@ -54,8 +83,10 @@ function itemHtml(r) {
 
 function buttons() {
   if (!V) return;
-  document.querySelectorAll('main button, #askf button').forEach(b => { b.disabled = busy; });
-  $('check').disabled = busy || !V.items.length || !V.dirty;
+  document.querySelectorAll('main button, aside button').forEach(b => { b.disabled = busy; });
+  $('check').hidden = $('apply').hidden = !V.dirty;
+  $('check').disabled = busy || !V.items.length;
+  $('ask').disabled = !V.llm; $('askf').querySelector('button').disabled = busy || !V.llm;
   $('apply').disabled = busy || !V.check?.ok || !V.dirty || !!dirty;
   $('apply').title = dirty ? '저장하지 않은 내용이 있습니다' : '';
 }
@@ -63,14 +94,18 @@ function buttons() {
 function render() {
   const f = $('facts');
   f.hidden = !V.applied;
-  if (V.applied) f.innerHTML = `<h2>지금 적용된 것</h2>${nums(V.applied)}${V.docs ? `<p class="sub">넣은 문서 ${V.docs}건</p>` : ''}`;
-  $('items').innerHTML = V.items.length ? V.items.map(itemHtml).join('') : '<p class="sub">아직 없습니다.</p>';
+  if (V.applied) f.innerHTML = `<h2>지금 적용된 것</h2>${nums(V.applied)}${V.docs ? `<p class="sub">넣은 문서 ${V.docs}건</p>` : ''}
+    <div class="row"><a class="go" href="/register">양식 등록으로</a><a class="ghost" href="/map">온톨로지 맵 보기</a>${V.dirty ? '<span class="sub">고치던 내용은 아직 적용되지 않았습니다.</span>' : ''}</div>`;
+  $('items').innerHTML = V.items.length ? V.items.map(itemHtml).join('') + (V.made ? `<div class="item"><div class="head"><b>공통 설정</b><span class="sub">층 설정의 공통 내용에서 자동으로 만듭니다.</span><span class="st">자동</span><span></span></div>
+    ${V.made.text ? `<details class="more"><summary>만들어진 내용 보기</summary><pre>${esc(V.made.text)}</pre></details>` : ''}</div>` : '') : '<p class="sub">아직 없습니다.</p>';
+  document.querySelectorAll('.treebox details').forEach(d => { d.ontoggle = () => d.open ? shut.delete(d.dataset.path) : shut.add(d.dataset.path); });
   const code = $('code'), it = V.items.find(i => i.key === open);
   if (code && it) {
     code.value = dirty?.key === open ? dirty.text : it.text;
     code.oninput = () => { dirty = code.value === it.text ? null : {key: open, text: code.value}; buttons(); };
   }
   $('revert').hidden = !(V.dirty && V.applied);
+  $('undo').hidden = !V.undo.length; $('undo').title = V.undo[0] || '';
   const c = V.check, out = [];
   if (V.items.length) (c ? c.stops : V.need).forEach(p => out.push(problem(p)));
   (c?.warns || []).forEach(p => out.push(problem(p, 'warn')));
@@ -81,19 +116,7 @@ function render() {
       ${p.docs ? `<div class="problem warn"><b>이미 넣은 문서가 ${p.docs}건 있습니다.</b>${p.impact.map(esc).join('<br>') || '문서를 다시 읽을 필요는 없습니다.'}</div>` : ''}</div>`);
   }
   $('result').innerHTML = out.join('');
-  guide(); buttons();
-}
-
-function guide() {
-  const g = V.guide;
-  $('guide').innerHTML = `<b>${esc(g.now)}</b>${esc(g.todo)}<div><button class="mini" id="where">어디인지 보기</button></div>`;
-  $('where').onclick = () => {
-    document.querySelectorAll('.lit').forEach(x => x.classList.remove('lit'));
-    const el = [...document.querySelectorAll('.item')].find(x => x.dataset.key === g.target) || $(({check: 'check', apply: 'apply', facts: 'facts'})[g.target] || 'drop');
-    el.classList.add('lit'); el.scrollIntoView({block: 'center', behavior: 'smooth'}); setTimeout(() => el.classList.remove('lit'), 3000);
-  };
-  $('ask').disabled = !V.llm; $('askf').querySelector('button').disabled = busy || !V.llm;
-  if (!V.llm) $('ask').placeholder = 'LLM이 연결되어 있지 않습니다. 항목을 눌러 직접 고칠 수 있습니다.';
+  talk(); buttons();
 }
 
 // ---------------------------------------------------------------- 넣기
@@ -145,8 +168,10 @@ const leave = () => !dirty || confirm('저장하지 않은 내용이 있습니�
 async function check() { const d = await post('check', {}, '검사하는 중입니다. 몇 초 걸립니다.'); render(); fail(d); }
 document.querySelector('main').onclick = async e => {
   const b = e.target.closest('button'); if (!b) return;
-  if (b.dataset.open) { if (!leave()) return; dirty = null; open = open === b.dataset.open ? null : b.dataset.open; mode = open?.startsWith('skeleton') ? 'tree' : 'text'; render(); }
-  else if (b.dataset.mode) { mode = b.dataset.mode; render(); }
+  if (b.dataset.open) { if (!leave()) return; dirty = null; node = ''; open = open === b.dataset.open ? null : b.dataset.open; mode = open?.startsWith('skeleton') ? 'tree' : 'text'; render(); }
+  else if (b.dataset.node) { e.preventDefault(); node = node === b.dataset.node ? '' : b.dataset.node; const y = document.querySelector('.treebox').scrollTop; render(); document.querySelector('.treebox').scrollTop = y; }
+  else if (b.dataset.tree) treeDo(b.dataset.tree);
+  else if (b.dataset.mode) { if (!leave()) return; dirty = null; mode = b.dataset.mode; render(); }
   else if (b.dataset.go) { if (dirty && dirty.key !== b.dataset.go && !leave()) return; if (dirty?.key !== b.dataset.go) dirty = null; goLine(b.dataset.go, +b.dataset.line); }
   else if (b.dataset.assign) { const d = await post('assign', {layer: b.dataset.assign}); render(); fail(d); }
   else if (b.dataset.drop) { if (!confirm(`${title(b.dataset.drop)}을(를) 뺄까요?`)) return; dirty = null; const d = await post('drop', {key: b.dataset.drop}); open = null; render(); fail(d); }
@@ -160,35 +185,59 @@ $('apply').onclick = async () => {
   const n = V.check?.preview?.gone?.length;
   if (n && !confirm(`지금 있는 것 ${n}개가 사라집니다. 적용할까요?`)) return;
   const d = await post('apply', {sha: V.check.sha}, '적용하는 중입니다.');
-  if (d?.ok) open = null;
+  if (d?.ok) { open = null; node = ''; }
   render(); if (!fail(d)) $('facts').scrollIntoView({block: 'center'});
 };
 $('revert').onclick = async () => { if (!confirm('고치던 것을 버리고 적용된 내용으로 되돌릴까요?')) return; dirty = null; const d = await post('revert'); render(); fail(d); };
 
-// ---------------------------------------------------------------- 코파일럿
-function say(cls, html) { const e = document.createElement('div'); e.className = cls; e.innerHTML = html; $('talk').append(e); e.scrollIntoView({block: 'nearest'}); return e; }
-$('askf').onsubmit = async e => {
+$('undo').onclick = async () => { if (!leave()) return; dirty = null; node = ''; const d = await post('undo'); render(); fail(d); };
+
+// ---------------------------------------------------------------- 코파일럿 — 대화
+const where = () => {
+  document.querySelectorAll('.lit').forEach(x => x.classList.remove('lit'));
+  const g = V.guide, el = [...document.querySelectorAll('.item')].find(x => x.dataset.key === g.target) || $(({check: 'check', apply: 'apply', facts: 'facts'})[g.target] || 'drop');
+  el.classList.add('lit'); el.scrollIntoView({block: 'center', behavior: 'smooth'}); setTimeout(() => el.classList.remove('lit'), 3000);
+};
+const diffs = d => Object.entries(d).map(([k, ls]) => `<details open><summary>${esc(title(k))}에서 바뀌는 곳</summary><div class="diff">${ls.map(x => `<div class="${x.op === '-' ? 'm' : x.op === '+' ? 'p' : ''}">${esc(x.op + ' ' + x.text)}</div>`).join('')}</div></details>`).join('');
+const bubble = m => `<div class="msg ${m.who === 'me' ? 'me' : ''} ${m.bad ? 'bad' : ''} ${m.edit ? 'wide' : ''}">${esc(m.text)}${m.edit ? diffs(m.edit.diff) + (m.edit.state === 'open' ?
+  (m.edit.sha === V.sha ? `<div class="row"><button class="go mini" data-yes="${m.edit.sha}">이대로 고치기</button><button class="mini" data-no="${m.edit.sha}">그만두기</button></div>` : '<div class="row sub">그 뒤에 내용이 바뀌어 넣을 수 없습니다.</div>')
+  : `<div class="row sub">${m.edit.state === 'done' ? '고쳤습니다.' : '고치지 않았습니다.'}</div>`) : ''}</div>`;
+function talk() {
+  const g = V.guide, now = g.now + g.todo, c = V.chat;
+  if (now !== guideWas) { guideWas = now; guideAt = c.length; }
+  guideAt = Math.min(guideAt, c.length);
+  const gb = `<div class="msg now"><b>${esc(g.now)}</b>${esc(g.todo)}<div class="row">${g.step === 4 ? '<a class="go" href="/register">양식 등록으로</a>' : '<button class="mini" data-where="1">어디인지 보기</button>'}
+    ${V.can_gather ? '<button class="mini" data-gather="1" title="층 설정만 있으면 공통 설정을 자동으로 만들게 합니다">공통 설정을 층 설정에서 만들기</button>' : ''}</div></div>`;
+  const parts = c.map(bubble); parts.splice(guideAt, 0, gb);
+  if (waiting) parts.push(`${waiting.text ? `<div class="msg me">${esc(waiting.text)}</div>` : ''}<div class="msg sub" id="wait">${esc(waiting.say)}</div>`);
+  if (!V.llm) parts.push('<div class="msg">LLM이 연결되어 있지 않아 대화는 할 수 없습니다. 안내와 직접 고치기는 됩니다.</div>');
+  $('log').innerHTML = parts.join(''); $('log').scrollTop = $('log').scrollHeight; $('clear').hidden = !c.length;
+}
+async function talkDo(name, body, w) {
+  waiting = w; talk(); const d = await post(name, body); waiting = null; render();
+  if (d && !d.ok && !V.chat.at(-1)?.bad) { $('log').insertAdjacentHTML('beforeend', `<div class="msg bad" role="alert">${esc(d.why)}</div>`); $('log').scrollTop = $('log').scrollHeight; }
+  llmPanel(); return d;
+}
+$('log').onclick = async e => {
+  const b = e.target.closest('button'); if (!b || busy) return;
+  if (b.dataset.where) where();
+  else if (b.dataset.gather) { if (leave()) { dirty = null; talkDo('gather', {}, {say: '옮긴 결과가 지금과 같은 뜻인지 확인하고 있습니다. 몇 초 걸립니다.'}); } }
+  else if (b.dataset.no) { await post('decline', {sha: b.dataset.no}); render(); }
+  else if (b.dataset.yes) {
+    if (!leave()) return; dirty = null;
+    const m = V.chat.find(x => x.edit?.sha === b.dataset.yes && x.edit.state === 'open'), d = await talkDo('accept', {sha: m.edit.sha, after: m.edit.after}, {say: '고치는 중입니다.'});
+    if (d?.ok && !V.need.length && V.dirty) check();
+  }
+};
+$('askf').onsubmit = e => {
   e.preventDefault();
   const text = $('ask').value.trim(); if (!text || busy) return;
-  if (dirty) { say('ai err', '저장하지 않은 내용이 있습니다. 먼저 저장하거나 닫아 주세요.'); return; }
-  say('me', esc(text)); const w = say('ai', '보고 있습니다.');
-  const d = await post('ask', {text});
-  if (!d?.ok) { w.className = 'ai err'; w.textContent = d?.why || '보내지 못했습니다.'; render(); return; }
-  $('ask').value = '';
-  const o = d.out, ks = Object.keys(o.after);
-  w.innerHTML = esc(o.answer) + ks.map(k => `<div><b>${esc(title(k))}</b><div class="diff">${o.diff[k].map(x => `<div class="${x.op === '-' ? 'm' : x.op === '+' ? 'p' : ''}">${esc(x.op + ' ' + x.text)}</div>`).join('')}</div></div>`).join('');
-  render();
-  if (!ks.length) return;
-  const row = document.createElement('div'); row.className = 'row';
-  row.innerHTML = '<button class="go mini">이대로 고치기</button><button class="mini">그만두기</button>';
-  const [yes, no] = row.children; w.append(row);
-  no.onclick = () => { row.textContent = '고치지 않았습니다.'; };
-  yes.onclick = async () => {
-    const r = await post('accept', {sha: o.sha, after: o.after}, '고치는 중');
-    if (!r?.ok) { row.innerHTML = `<span class="err">${esc(r?.why || '고치지 못했습니다.')}</span>`; return; }
-    row.textContent = '고쳤습니다. 검사하고 적용하면 반영됩니다.'; render(); if (!V.need.length && V.dirty) check();
-  };
+  if (!leave()) return; dirty = null;
+  $('ask').value = ''; $('ask').style.height = ''; talkDo('ask', {text}, {text, say: '보고 있습니다.'});
 };
+$('ask').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('askf').requestSubmit(); } };
+$('ask').oninput = () => { $('ask').style.height = 'auto'; $('ask').style.height = $('ask').scrollHeight + 2 + 'px'; };
+$('clear').onclick = async () => { if (confirm('대화를 지울까요? 고친 내용은 그대로 있습니다.')) { await post('clear'); render(); } };
 
 window.onbeforeunload = e => { if (dirty) e.preventDefault(); };
 (async () => {

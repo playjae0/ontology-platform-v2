@@ -43,10 +43,11 @@ def chat(cfg, point, messages, log=None, json_mode=False):
     req = urllib.request.Request(f"{cfg['url']}/chat/completions", data=json.dumps(payload).encode("utf-8"),
                                  headers={"Content-Type": "application/json",
                                           **({"Authorization": f"Bearer {cfg['key']}"} if cfg["key"] else {})})
-    t0, out, err = time.time(), None, None
+    t0, out, err, usage = time.time(), None, None, None
     try:
         with urllib.request.urlopen(req, timeout=cfg["timeout"]) as r:
-            out = json.loads(r.read().decode("utf-8"))["choices"][0]["message"]["content"]
+            d = json.loads(r.read().decode("utf-8"))
+        usage, out = d.get("usage"), d["choices"][0]["message"]["content"]
         return out
     except Exception as e:                                     # noqa: BLE001 — 화면에 까닭을 그대로
         err = f"{type(e).__name__}: {e}"
@@ -55,6 +56,7 @@ def chat(cfg, point, messages, log=None, json_mode=False):
         if log:
             with open(log, "a", encoding="utf-8") as f:
                 f.write(json.dumps({"point": point, "model": payload["model"], "messages": messages, "out": out, "error": err,
+                                    "at": time.strftime("%Y-%m-%d %H:%M:%S"), "usage": usage,
                                     "secs": round(time.time() - t0, 2)}, ensure_ascii=False) + "\n")
 
 

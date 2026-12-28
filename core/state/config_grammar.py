@@ -28,8 +28,9 @@ TAG_GRAMMAR, TAG_REF = "ⓗ", "ⓘ"
 NEXT = "python run.py bootstrap --dry-run"
 #: 코드가 그 형으로 읽는 칸 — 층 config(`dict` · `list` · `str`)
 LAYER_TYPES = {"categories": dict, "relations": list, "relevance_terms": list, "extract_patterns": list, "prompts": dict,
-               "uses": list, "relation_patterns": list, "skeleton": dict,
+               "uses": list, "relation_patterns": list, "skeleton": dict, "common": dict,
                "query_intents": dict, "query_traverse": dict, "cross_layer_traverse": dict, "fact_templates": dict}
+LAYER_COMMON_TYPES = {"also": dict, "no_path": dict, "parent_pairs": list, "null_markers": list}
 COMMON_TYPES = {"categories": dict, "parent_pairs": list, "sep": str, "null_markers": list}
 #: **지운 층 config 키**(B198 — 극성은 값 · 엣지 · 노드의 한정어 · 노드를 가르지 않는다 · 짝 엣지 없음) — 남아 있으면 거부하고 지울 키를 말한다
 RETIRED_LAYER_KEYS = {"mirrors": "극성 짝 엣지는 없다(B198)",
@@ -160,6 +161,12 @@ def layer_problems(lay, cfg):
     for k, want in LAYER_TYPES.items():
         if k in cfg:
             out += _type(where, k, cfg[k], want)
+    sec = cfg.get("common")
+    if isinstance(sec, dict):                              # 공통 config로 모일 몫 — 키 · 형(쌍의 칸은 모은 뒤 공통 쪽 검사가 본다)
+        out += _keys(f"{where} common", sec, config_scope.LAYER_COMMON_KEYS)
+        for k, want in LAYER_COMMON_TYPES.items():
+            if k in sec:
+                out += _type(where, f"common.{k}", sec[k], want)
     if isinstance(cfg.get("query_traverse"), dict):
         out += _traverse(where, "query_traverse", cfg["query_traverse"], nested=True)
     if isinstance(cfg.get("cross_layer_traverse"), dict):
