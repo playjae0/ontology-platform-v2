@@ -5,7 +5,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '
 
 (() => {
   const h = document.querySelector('header'), here = h.dataset.page;
-  const pages = [['/prepare', '준비'], ['/register', '양식 등록'], [null, '문서 인입'], [null, '결과'], ['/map', '온톨로지 맵']];
+  const pages = [['/prepare', '준비'], ['/register', '양식 등록'], [null, '문서 인입'], [null, '결과']];
   h.innerHTML = `<b class="brand">온톨로지</b><nav aria-label="화면">${pages.map(([p, t]) => p ? `<a href="${p}" ${p === here ? 'aria-current="page"' : ''}>${t}</a>` : `<span title="아직 만들지 않았습니다">${t}</span>`).join('')}</nav>`;
 })();
 

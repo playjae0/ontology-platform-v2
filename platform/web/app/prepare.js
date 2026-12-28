@@ -22,7 +22,8 @@ const fail = d => { if (d && !d.ok) { $('result').innerHTML = `<div class="probl
 // ---------------------------------------------------------------- 그리기
 const problemsOf = k => [...(V.need || []), ...(V.check?.stops || [])].filter((p, i, a) => p.key === k && a.findIndex(q => q.what === p.what && q.key === p.key) === i);
 const problem = (p, cls = '') => `<div class="problem ${cls}"><b>${p.key && p.key !== 'config:' ? esc(title(p.key)) + ': ' : ''}${esc(p.what)}</b>${esc(p.how || '')}
-  ${p.line && V.items.some(i => i.key === p.key) ? `<div><button class="mini" data-go="${esc(p.key)}" data-line="${p.line}">${p.line}번째 줄 보기</button></div>` : ''}
+  <div class="row acts">${V.items.some(i => i.key === p.key) ? `<button class="mini" data-go="${esc(p.key)}" data-line="${p.line || 0}">${p.line ? `${p.line}번째 줄 보기` : '열어 보기'}</button>` : ''}
+    ${V.llm && V.items.length ? `<button class="mini" data-help="${esc((p.key && p.key !== 'config:' ? title(p.key) + ': ' : '') + p.what)}">코파일럿에게 맡기기</button>` : ''}</div>
   ${p.raw ? `<details><summary>자세히</summary><pre>${esc(p.raw)}</pre></details>` : ''}</div>`;
 
 const KO = {Process: '공정', Unit: '설비 유닛', FailureEffect: '고장 영향', FailureMode: '고장 형태', FailureCause: '고장 원인', Property: '항목'};
@@ -31,9 +32,30 @@ const nums = f => `<dl class="nums">${Object.entries(f.nodes).map(([c, n]) => `<
   <p class="sub">층 ${esc(f.layers.join(', '))}. 카테고리 ${esc(f.categories.join(', '))}. 허용 관계는 층 안 ${f.relations_in_layer}개, 층 사이 ${f.relations_between}개입니다.</p>`;
 
 const tree = ns => `<ul class="tree">${ns.map(n => {
-  const t = `<button class="n" data-node="${n.path}" aria-pressed="${n.path === node}">${esc(n.name)}</button>${n.un ? ' <span class="sub">순서 없음</span>' : ''}${n.aliases.length ? ` <span class="sub">${esc(n.aliases.join(', '))}</span>` : ''}`;
-  return `<li>${n.kids.length ? `<details ${shut.has(n.path) ? '' : 'open'} data-path="${n.path}"><summary>${t}</summary>${tree(n.kids)}</details>` : t}</li>`; }).join('')}</ul>`;
+  const t = `<button class="n" data-node="${n.path}" aria-pressed="${n.path === node}">${esc(n.name)}</button>${n.kids.length ? `<span class="cnt">${n.kids.length}</span>` : ''}${n.un ? '<span class="tag">순서 없음</span>' : ''}${n.aliases.length ? `<span class="al">[${esc(n.aliases.join(', '))}]</span>` : ''}`;
+  return `<li data-text="${esc([n.name, ...n.aliases].join('\n').toLowerCase())}">${n.kids.length ? `<details ${shut.has(n.path) ? '' : 'open'} data-path="${n.path}"><summary>${t}</summary>${tree(n.kids)}</details>` : t}</li>`; }).join('')}</ul>`;
 const shut = new Set();
+let find = '';
+// 찾기 — 맞는 공정과 그 위 공정만 남긴다. 접어 둔 것은 찾는 동안만 편다.
+function sift() {
+  const q = find.trim().toLowerCase(), box = document.querySelector('.treebox'); if (!box) return;
+  let hit = 0;
+  const go = li => {
+    const me = !!q && li.dataset.text.includes(q), kids = [...li.querySelectorAll(':scope>details>ul>li')].map(go).some(Boolean), d = li.querySelector(':scope>details');
+    hit += me; li.hidden = !!q && !me && !kids && !li.parentElement.closest('li.hit'); li.classList.toggle('hit', me);
+    if (d) d.open = q ? kids || (me && d.open) : !shut.has(d.dataset.path);
+    return me || kids;
+  };
+  // 위가 맞으면 아래도 보이게, 위의 표시를 먼저 붙인다
+  box.querySelectorAll('li').forEach(li => li.classList.toggle('hit', !!q && li.dataset.text.includes(q)));
+  box.querySelectorAll(':scope>ul>li').forEach(go);
+  $('found').textContent = q ? `${hit}개 찾음` : '';
+}
+function save(name, text) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], {type: 'application/json'})); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+const fileOf = k => k === 'common' ? 'common.json' : k.startsWith('config:') ? `${k.slice(7)}_config.json` : `${k.slice(9).replace('?', '')}_skeleton.json`.replace(/^_/, '');
 const flat = (ns, pre = '') => ns.flatMap(n => [{...n, full: pre + n.name}, ...flat(n.kids, pre + n.name + ' > ')]);
 function nodeBox(r) {
   const all = flat(r.tree.kids), n = all.find(x => x.path === node);
@@ -74,11 +96,23 @@ function itemHtml(r) {
     <span class="row"><button class="mini" data-open="${esc(r.key)}" aria-expanded="${isOpen}">${isOpen ? '닫기' : '보기, 고치기'}</button></span></div>
     ${r.key === 'skeleton:?' && V.owners.length > 1 ? `<div class="row" style="margin-top:8px">붙일 층: ${V.owners.map(o => `<button class="mini" data-assign="${esc(o)}">${esc(o)}</button>`).join('')}</div>` : ''}
     ${isOpen ? `<div class="edit">
-      ${r.tree ? `<div class="row" style="margin-bottom:8px"><button class="mini" data-mode="tree" aria-pressed="${mode === 'tree'}">공정 나무</button><button class="mini" data-mode="text" aria-pressed="${mode === 'text'}">파일 내용</button></div>` : ''}
+      <div class="row bar">${r.tree ? `<div class="tabs"><button class="mini" data-mode="tree" aria-pressed="${mode === 'tree'}">골격</button><button class="mini" data-mode="text" aria-pressed="${mode === 'text'}">JSON</button></div>` : ''}
+        ${r.tree && mode === 'tree' ? `<input type="search" id="find" aria-label="공정 찾기" placeholder="공정 이름이나 다른 표기로 찾기" value="${esc(find)}"><span class="sub" id="found"></span><button class="mini" data-fold="1">모두 접기</button><button class="mini" data-fold="0">모두 펴기</button>` : ''}
+        <button class="mini" data-file="${esc(r.key)}">파일로 내려받기</button></div>
       ${r.tree && mode === 'tree' ? `<div class="treewrap"><div class="treebox">${tree(r.tree.kids)}</div>${nodeBox(r)}</div>` :
-        `<textarea class="code" id="code" rows="18" spellcheck="false" aria-label="${esc(title(r.key))} 내용"></textarea>
+        `<textarea class="code" id="code" rows="18" spellcheck="false" aria-label="${esc(title(r.key))} 내용"></textarea><p class="err" id="live" role="alert"></p>
          <div class="row" style="margin-top:8px"><button class="go" id="save">저장</button>
          ${r.key.startsWith('config:') && r.state !== 'new' ? '' : `<button data-drop="${esc(r.key)}">빼기</button>`}</div>`}</div>` : ''}</div>`;
+}
+
+// 적는 동안 형식이 깨지면 바로 알린다. 뜻이 맞는지는 저장과 검사가 본다.
+function live(t) {
+  let m = '';
+  try { JSON.parse(t); } catch (e) {
+    const p = /position (\d+)/.exec(e.message), n = p ? t.slice(0, +p[1]).split('\n').length : t.split('\n').length;
+    m = `${n}번째 줄 근처에서 형식이 깨졌습니다. 쉼표, 따옴표, 괄호의 짝을 보세요.`;
+  }
+  $('live').textContent = m;
 }
 
 function buttons() {
@@ -95,14 +129,16 @@ function render() {
   const f = $('facts');
   f.hidden = !V.applied;
   if (V.applied) f.innerHTML = `<h2>지금 적용된 것</h2>${nums(V.applied)}${V.docs ? `<p class="sub">넣은 문서 ${V.docs}건</p>` : ''}
-    <div class="row"><a class="go" href="/register">양식 등록으로</a><a class="ghost" href="/map">온톨로지 맵 보기</a>${V.dirty ? '<span class="sub">고치던 내용은 아직 적용되지 않았습니다.</span>' : ''}</div>`;
+    <div class="row"><a class="go" href="/register">양식 등록으로</a><a class="ghost" href="#mapbox">온톨로지 맵 보기</a>${V.dirty ? '<span class="sub">고치던 내용은 아직 적용되지 않았습니다.</span>' : ''}</div>`;
   $('items').innerHTML = V.items.length ? V.items.map(itemHtml).join('') + (V.made ? `<div class="item"><div class="head"><b>공통 설정</b><span class="sub">층 설정의 공통 내용에서 자동으로 만듭니다.</span><span class="st">자동</span><span></span></div>
     ${V.made.text ? `<details class="more"><summary>만들어진 내용 보기</summary><pre>${esc(V.made.text)}</pre></details>` : ''}</div>` : '') : '<p class="sub">아직 없습니다.</p>';
-  document.querySelectorAll('.treebox details').forEach(d => { d.ontoggle = () => d.open ? shut.delete(d.dataset.path) : shut.add(d.dataset.path); });
+  document.querySelectorAll('.treebox details').forEach(d => { d.querySelector('summary').addEventListener('click', e => { if (!find.trim() && !e.target.closest('.n')) d.open ? shut.add(d.dataset.path) : shut.delete(d.dataset.path); }); });
+  if ($('find')) { $('find').oninput = () => { find = $('find').value; sift(); }; if (find) sift(); }
   const code = $('code'), it = V.items.find(i => i.key === open);
   if (code && it) {
     code.value = dirty?.key === open ? dirty.text : it.text;
-    code.oninput = () => { dirty = code.value === it.text ? null : {key: open, text: code.value}; buttons(); };
+    code.oninput = () => { dirty = code.value === it.text ? null : {key: open, text: code.value}; live(code.value); buttons(); };
+    live(code.value);
   }
   $('revert').hidden = !(V.dirty && V.applied);
   $('undo').hidden = !V.undo.length; $('undo').title = V.undo[0] || '';
@@ -117,6 +153,7 @@ function render() {
   }
   $('result').innerHTML = out.join('');
   talk(); buttons();
+  OMap(V.applied ? V.applied_sha : null);
 }
 
 // ---------------------------------------------------------------- 넣기
@@ -159,7 +196,8 @@ $('paste').onsubmit = e => { e.preventDefault(); put([{name: '붙여 넣은 글'
 
 // ---------------------------------------------------------------- 고치기, 검사, 적용
 function goLine(key, line) {
-  open = key; mode = 'text'; render();
+  open = key; mode = line ? 'text' : (V.items.find(i => i.key === key)?.tree ? 'tree' : 'text'); render();
+  if (!line) { document.querySelector('.item .edit').scrollIntoView({block: 'center'}); return; }
   const t = $('code'), ls = t.value.split('\n'), at = ls.slice(0, line - 1).join('\n').length + (line > 1 ? 1 : 0);
   t.focus(); t.setSelectionRange(at, at + (ls[line - 1] || '').length);
   t.scrollTop = Math.max(0, (line - 6) * 19.5); t.scrollIntoView({block: 'center'});
@@ -171,6 +209,9 @@ document.querySelector('main').onclick = async e => {
   if (b.dataset.open) { if (!leave()) return; dirty = null; node = ''; open = open === b.dataset.open ? null : b.dataset.open; mode = open?.startsWith('skeleton') ? 'tree' : 'text'; render(); }
   else if (b.dataset.node) { e.preventDefault(); node = node === b.dataset.node ? '' : b.dataset.node; const y = document.querySelector('.treebox').scrollTop; render(); document.querySelector('.treebox').scrollTop = y; }
   else if (b.dataset.tree) treeDo(b.dataset.tree);
+  else if (b.dataset.fold) { document.querySelectorAll('.treebox details').forEach(d => { d.open = b.dataset.fold === '0'; d.open ? shut.delete(d.dataset.path) : shut.add(d.dataset.path); }); }
+  else if (b.dataset.file) save(fileOf(b.dataset.file), dirty?.key === b.dataset.file ? dirty.text : V.items.find(i => i.key === b.dataset.file).text);
+  else if (b.dataset.help) { if (!leave()) return; dirty = null; const text = `이 문제를 어떻게 고치면 되는지 알려 주고, 고칠 수 있으면 고칠 안을 보여 줘. ${b.dataset.help}`; $('log').scrollIntoView({block: 'nearest'}); talkDo('ask', {text}, {text, say: '걸린 곳을 보고 있습니다.'}); }
   else if (b.dataset.mode) { if (!leave()) return; dirty = null; mode = b.dataset.mode; render(); }
   else if (b.dataset.go) { if (dirty && dirty.key !== b.dataset.go && !leave()) return; if (dirty?.key !== b.dataset.go) dirty = null; goLine(b.dataset.go, +b.dataset.line); }
   else if (b.dataset.assign) { const d = await post('assign', {layer: b.dataset.assign}); render(); fail(d); }
@@ -241,6 +282,11 @@ $('clear').onclick = async () => { if (confirm('대화를 지울까요? 고친 �
 
 window.onbeforeunload = e => { if (dirty) e.preventDefault(); };
 (async () => {
-  try { V = await (await fetch('/api/prepare', {cache: 'no-store'})).json(); render(); }
+  try {
+    V = await (await fetch('/api/prepare', {cache: 'no-store'})).json();
+    const s = V.items.find(i => i.tree); if (s) { open = s.key; mode = 'tree'; }       // 골격은 늘 보이게 펴 둔다
+    render();
+    if (location.hash === '#mapbox' && V.applied) $('mapbox').scrollIntoView();
+  }
   catch { $('result').innerHTML = '<div class="problem"><b>서버에 연결하지 못했습니다.</b>서버가 켜져 있는지 확인하세요.</div>'; }
 })();

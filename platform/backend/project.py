@@ -657,7 +657,7 @@ class Project:
                    "can_gather": bool(COMMON in items and not made and not self.missing(items)), "samples": self.samples(),
                    "items": rows, "need": self.missing(items), "check": chk, "applied": self.facts(app, self.state) if applied else None,
                    "dirty": items != app, "docs": self.docs(), "owners": self._owners(items), "llm": bool(plat_llm.config(self.live)),
-                   "where": str(self.root), "sha": self.sha(items)}
+                   "where": str(self.root), "sha": self.sha(items), "applied_sha": self.sha(app)}
             out["guide"] = guide(out)
             return out
 
@@ -794,7 +794,7 @@ class Project:
             after[k] = cur.replace(old, new)
         for k, t in after.items():
             _d, err, _l = _parse(t)
-            if err and not _parse(items[k])[1]:
+            if err:
                 raise ValueError(f"{k}: {err}")
         return {k: t for k, t in after.items() if t != items[k]}
 

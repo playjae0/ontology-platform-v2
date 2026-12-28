@@ -262,8 +262,8 @@ def t_map(root):
     put(p, "common", "quality", "process", "skeleton")
     f = p.apply(p.check()["sha"])
     d = m.all(p)
-    assert "<svg" in d["svg"] and len(d["graph"]["nodes"]) == sum(f["nodes"].values()) and m.all(p) is d
-    assert {(x["src"], x["rel"], x["dst"]) for x in d["lines"]} and m.ask(p, "node", d["graph"]["nodes"][0]["id"])
+    assert "<svg" in d["svg"] and set(d["homes"]) == set(f["categories"]) and set(d["homes"].values()) <= set(d["layers"]) and m.all(p) is d
+    assert {(x["src"], x["rel"], x["dst"]) for x in d["lines"]}
     x = (ROOT / "tests/fixtures/raw/CP01.xlsx").read_bytes()
     p.add_sample("../../표본.xlsx", x)
     assert p.samples() == ["표본.xlsx"] and p.grid("표본.xlsx")["sheets"][0]["cells"]["A1"]

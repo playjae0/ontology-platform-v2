@@ -56,8 +56,17 @@ pre{white-space:pre-wrap;font:12.5px/1.5 Consolas,monospace;margin:6px 0 0}
 .preview{margin-top:12px}
 .preview h3,#facts h2{font-size:15px;margin:0 0 10px}
 .names{max-height:150px;overflow:auto;margin:4px 0 0;font-size:13.5px}
-ul.tree{list-style:none;margin:0;padding-left:16px}
-.treebox{max-height:380px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:10px 4px}
+ul.tree{list-style:none;margin:0;padding-left:20px}
+.tree .tree{border-left:1px solid var(--line);margin-left:5px;padding-left:16px}
+.tree li.hit>.n,.tree li.hit>details>summary .n{background:var(--mist);font-weight:700}
+.tree .cnt,.tree .tag,.tree .al{color:var(--sub);font-size:12.5px;margin-left:6px}
+.tree .al{font-family:Consolas,ui-monospace,monospace}
+.tree .cnt{background:var(--soft);border-radius:9px;padding:1px 7px;font-variant-numeric:tabular-nums}
+.bar{margin-bottom:8px}.bar .tabs{margin:0}
+#llm .bar{margin:0}
+.bar input{flex:1 1 220px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:4px 10px;min-height:32px;font-size:14px}
+.acts{margin-top:8px}.acts:not(:has(button)){display:none}
+.treebox{max-height:440px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:10px 4px}
 .treebox>ul{padding-left:6px}
 .tree summary{cursor:pointer}
 .chat{display:flex;flex-direction:column;height:calc(100vh - 86px);padding:0;overflow:hidden}
@@ -103,13 +112,15 @@ a.ghost{display:inline-flex;align-items:center;min-height:40px;padding:8px 14px;
 .full{padding:20px 24px;max-width:none}
 .tabs{display:flex;gap:4px;flex-wrap:wrap;margin:12px 0}
 .tabs button[aria-pressed=true]{background:#007a47;border-color:#007a47;color:#fff}
-#omap{border:1px solid var(--line);border-radius:12px;padding:8px;background:#fff;color:#111}
+#omap{border:1px solid var(--line);border-radius:12px;padding:8px;background:#fff;color:#111;--panel:#fff}
 #omap svg{display:block;max-height:72vh;margin:auto}
 #omap text{font:12px "Noto Sans KR","Malgun Gothic",sans-serif;fill:#111}
 #omap .name{font-weight:700;font-size:13px}
 #omap .off{opacity:.12}
 #omap .cat{cursor:pointer}
-iframe.viewer{width:100%;height:calc(100vh - 230px);min-height:480px;border:1px solid var(--line);border-radius:12px;background:#fff}
+#omap .zone{fill-opacity:.1;stroke-opacity:.45}
+#omap .zname{font-weight:700;font-size:15px}
+#mapbox,#facts{scroll-margin-top:64px}
 .key{display:inline-flex;align-items:center;gap:6px;margin-right:16px;font-size:13.5px}
 .key i{width:14px;height:14px;border-radius:50%}.key i.l{height:3px;border-radius:0;width:22px}
 table.list{border-collapse:collapse;width:100%;font-size:14px;margin-top:14px}
