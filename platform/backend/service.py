@@ -183,7 +183,11 @@ def main(argv=None):
     if a.live and not Path(a.live).is_file():
         ap.error(f"LLM 설정 파일이 없다: {a.live}")
     Handler.project = Project(a.project, system, env_of(a.live), live=a.live, repo=ROOT)
-    srv = ThreadingHTTPServer((a.host, a.port), Handler)
+    ThreadingHTTPServer.allow_reuse_address = os.name != "nt"      # 윈도우에서는 켜 두면 서버 둘이 같은 포트를 함께 잡는다
+    try:
+        srv = ThreadingHTTPServer((a.host, a.port), Handler)
+    except OSError:
+        raise SystemExit(f"[서비스] {a.port} 포트를 이미 쓰고 있다. 켜 둔 서버를 끄거나 --port로 다른 번호를 준다") from None
     print(f"[서비스] http://{a.host}:{a.port}/prepare · 프로젝트 {Handler.project.root}", flush=True)
     if a.open:
         import webbrowser
