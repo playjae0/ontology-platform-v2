@@ -85,14 +85,14 @@ function setup() {
   if (!V.applied) { B.innerHTML = '<div class="problem"><b>준비가 끝나지 않았습니다.</b>층 설정과 공정 골격을 먼저 적용해야 합니다.</div><p><a class="go" href="/prepare">준비 화면으로</a></p>'; return; }
   const f = form ??= {sheet: '', layer: '', kind: '', ...(V.form || V.setup)}, g = V.guess, s = V.setup, same = s && ['sheet', 'layer', 'kind'].every(k => s[k] === f[k].trim());
   const cls = k => g?.[k]?.put && g[k].value === f[k] ? 'got' : note && !f[k] ? 'need' : '', off = busy ? 'disabled' : '', opt = (v, t, on, d) => `<option value="${esc(v)}" ${on ? 'selected' : ''} ${d ? 'disabled' : ''}>${esc(t)}</option>`;
-  B.innerHTML = `<form id="sform">
-    <label>표본<select name="sample" ${off}>${V.samples.map(n => opt(n, n, n === V.name)).join('') || '<option>없음</option>'}<option value="+">표본 넣기…</option>${V.name ? '<option value="-">이 표본 빼기…</option>' : ''}</select></label>
-    ${V.sheets ? `<label class="${cls('sheet')}">시트<select name="sheet" ${off}>${opt('', '고르세요', !f.sheet)}${V.sheets.map(x => opt(x.name, x.name + (x.hidden ? ' (숨긴 시트)' : ''), x.name === f.sheet, x.hidden)).join('')}</select></label>
-    <label class="${cls('layer')}">정보층<select name="layer" ${off}>${opt('', '고르세요', !f.layer)}${V.layers.map(x => opt(x.name, `${x.name} (${x.cats.join(', ')})`, x.name === f.layer)).join('')}</select></label>
+  B.innerHTML = `<form id="sform"><div class="line">
+    <label>표본<select name="sample" ${off}>${V.samples.map(n => opt(n, n, n === V.name)).join('') || '<option>없음</option>'}<option value="+">표본 넣기…</option>${V.name ? '<option value="-">이 표본 빼기…</option>' : ''}</select></label>${V.forms.length ? `<button type="button" data-forms="1" class="forms">확정한 양식 ${V.forms.length}</button>` : ''}</div>
+    ${V.sheets ? `<div class="line"><label class="${cls('layer')}">정보층<select name="layer" ${off}>${opt('', '고르세요', !f.layer)}${V.layers.map(x => opt(x.name, `${x.name} (${x.cats.join(', ')})`, x.name === f.layer)).join('')}</select></label>
+    <label class="${cls('sheet')}">시트<select name="sheet" ${off}>${opt('', '고르세요', !f.sheet)}${V.sheets.map(x => opt(x.name, x.name + (x.hidden ? ' (숨긴 시트)' : ''), x.name === f.sheet, x.hidden)).join('')}</select></label>
     <label class="${cls('kind')}">문서 종류<input type="text" name="kind" value="${esc(f.kind)}" placeholder="부르는 이름" maxlength="60" ${off}></label>
     <button type="button" id="guess" ${busy || !V.llm ? 'disabled' : ''} title="비어 있는 칸을 LLM이 채워 봅니다">추천</button>
     <label>LLM 모델<select name="model" ${off} title="추천, 판정, 코파일럿에 모두 씁니다">${V.models.map(m => opt(m, m, m === model())).join('') || '<option>연결 안 됨</option>'}</select></label>
-    <button class="go" id="judge" ${busy || !V.llm ? 'disabled' : ''} title="표본의 내용을 사내 LLM으로 보냅니다">${V.state && same ? '다시 판정' : '판정 시작'}</button>` : ''}${V.forms.length ? `<button type="button" data-forms="1" class="forms">확정한 양식 ${V.forms.length}</button>` : ''}</form>
+    <button class="go" id="judge" ${busy || !V.llm ? 'disabled' : ''} title="표본의 내용을 사내 LLM으로 보냅니다">${V.state && same ? '다시 판정' : '판정 시작'}</button></div>` : ''}</form>
     ${g && !V.state ? `<div class="says" role="status">${['sheet', 'layer', 'kind'].map(k => `<div><b>${FIELD[k]}</b>${g[k].put ? `「${esc(g[k].value)}」을(를) 넣었습니다.` : g[k].value === f[k] ? '고르신 것과 추천이 같습니다.' : g[k].value ? `추천은 「${esc(g[k].value)}」이고, 먼저 고른 것은 그대로 두었습니다.` : '고르지 못했습니다. 직접 정해 주세요.'} <span class="sub">${esc(g[k].why)}</span></div>`).join('')}<div class="sub">아직 판정한 것은 아닙니다. 칸을 확인하고 「판정 시작」을 누르면 header와 열의 역할이 표시됩니다.</div></div>` : ''}`;
 }
 

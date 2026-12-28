@@ -9,7 +9,7 @@
 .gridbox{flex:1;min-height:0;overflow:auto;border:1px solid var(--line);border-radius:8px}
 
 /* 위쪽 줄 */
-#setup form{display:flex;gap:6px 8px;align-items:flex-end;flex-wrap:wrap}
+#setup form{display:grid;gap:8px}#setup .line{display:flex;gap:6px 8px;align-items:flex-end;flex-wrap:wrap}#setup .line:first-child select{max-width:300px}
 #setup label{margin:0;font-size:12.5px}
 #setup select,#setup input[type=text]{display:block;margin-top:2px;min-height:36px;padding:4px 8px;font-size:14px;color:var(--ink);border:1px solid var(--line);border-radius:8px;background:var(--bg);width:auto;max-width:138px;text-overflow:ellipsis}
 #setup input[type=text]{width:120px}
