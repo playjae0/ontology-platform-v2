@@ -1,0 +1,639 @@
+# -*- coding: utf-8 -*-
+"""프로젝트 저장소와 준비 단계 — 층 설정, 공통 설정, 공정 골격을 한 묶음으로 받고 검사하고 적용한다(`22_화면_합격기준.md` P1~P5).
+
+저장소(레포 밖, 서버를 껐다 켜도 남는다):
+    <프로젝트>/state/     엔진의 상태 폴더(ONTO_HOME). 네 화면이 함께 쓴다
+    <프로젝트>/draft/     고치는 중인 입력. 적용하기 전에는 state/를 건드리지 않는다
+    <프로젝트>/history/   적용하기 직전의 layers/와 data/
+    <프로젝트>/log/       LLM에 보낸 것과 받은 것
+
+- 규칙의 판정은 엔진(`run.py bootstrap --dry-run`, `skeleton-status`)이 한다. 여기서 더 보는 것은 「빠진 파일」이다. 엔진은
+  common.json이 없으면 관계 선언이 빈 채로 만들어 넘어가므로 여기서 막는다.
+- 검사는 임시 사본에서 실제로 적용까지 해 본다. 그래서 적용 전에 개수와 사라질 공정을 보일 수 있다.
+"""
+from __future__ import annotations
+
+import collections
+import json
+import re
+import shutil
+import tempfile
+import threading
+import time
+from pathlib import Path
+
+import boot_draft
+import plat_llm
+
+LAYER = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,40}$")
+SOURCE = re.compile(r"^[\w\-]+(?:\.[\w\-]+)*\.json$")
+COMMON = "common"
+MAX_TEXT = 5 * 1024 * 1024
+
+
+class Refused(Exception):
+    """화면에 그대로 보일 거절."""
+
+
+def _read(p):
+    try:
+        return json.loads(Path(p).read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return None
+
+
+def _parse(text):
+    """`(값, 오류 문장, 줄)`. 같은 묶음에 같은 이름이 둘이면 앞의 것이 조용히 사라지므로 오류로 본다."""
+    twice = []
+
+    def pairs(p):
+        n = collections.Counter(k for k, _v in p)
+        twice.extend(k for k, c in n.items() if c > 1)
+        return dict(p)
+    try:
+        d = json.loads(text, object_pairs_hook=pairs)
+        if twice:
+            at = [i for i, ln in enumerate(text.splitlines(), 1) if json.dumps(twice[0], ensure_ascii=False) + ":" in ln.replace('" :', '":')]
+            return None, f"'{twice[0]}' 항목이 두 번 적혀 있습니다. 그대로 두면 앞에 적은 내용이 사라지니 하나로 합치세요.", at[-1] if at else None
+        return d, None, None
+    except json.JSONDecodeError as e:
+        return None, f"JSON 형식이 깨졌습니다. {e.lineno}번째 줄 {e.colno}번째 글자 근처를 보세요.", e.lineno
+
+
+def kind_of(data):
+    """내용으로 종류를 알아본다. 파일 이름은 config.json이 층마다 같아서 믿을 수 없다."""
+    if isinstance(data, dict):
+        if "TREE" in data:
+            return "skeleton"
+        if "layer" in data:
+            return "config"
+        if "parent_pairs" in data or isinstance(data.get("categories"), dict):
+            return COMMON
+    return None
+
+
+def _count_nodes(state):
+    """엔진이 만든 그래프에서 직접 센다. `{(층, 카테고리, 이름)}`은 골격에서 온 것만."""
+    cats, seeds = collections.Counter(), collections.Counter()
+    for g in sorted((Path(state) / "data").glob("*/graph.json")):
+        d = _read(g) or {}
+        for n in (d.get("nodes") or {}).values():
+            cats[n.get("category")] += 1
+            if n.get("status") == "seed":
+                seeds[(n.get("category"), n.get("canonical"))] += 1
+    return dict(cats), seeds
+
+
+def _names(tree):
+    out = []
+    for n in tree:
+        if n.get("mark") != "marker":
+            out += [n["name"], *_names(n["kids"])]
+    return out
+
+
+class Project:
+    def __init__(self, root, run, env_of, live=None, repo=None):
+        """`run(args, env) -> (rc, 출력)`, `env_of(상태 폴더) -> 환경 변수`."""
+        self.root = Path(root).resolve()
+        if repo and (self.root == Path(repo).resolve() or Path(repo).resolve() in self.root.parents):
+            raise SystemExit(f"프로젝트 폴더는 레포 밖에 둔다: {self.root}")
+        self.state, self.draft = self.root / "state", self.root / "draft"
+        self.run, self.env_of, self.live = run, env_of, live
+        self.lock = threading.RLock()
+        self.last = None                                  # 마지막 검사 결과(초안 지문이 같을 때만 유효)
+        for d in (self.state, self.draft):
+            d.mkdir(parents=True, exist_ok=True)
+        self._recover()
+
+    # ------------------------------------------------------------ 초안
+    def _file(self, key):
+        return self.draft / (key.replace(":", "__").replace("?", "-") + ".json")       # 윈도우 파일 이름에 : 와 ? 를 못 쓴다
+
+    def items(self):
+        """초안 전부 `{열쇠: 글}` — common, config:<층>, skeleton:<층>, skeleton:?(붙을 층을 아직 모름)."""
+        out = {}
+        for p in sorted(self.draft.glob("*.json")):
+            key = p.stem.replace("__", ":", 1).replace("-", "?")
+            out[key] = p.read_text(encoding="utf-8")
+        return out
+
+    def applied(self):
+        """적용된 입력 `{열쇠: 글}`."""
+        return self._layers_items(self.state / "layers")
+
+    @staticmethod
+    def _layers_items(root):
+        out = {}
+        if (root / "common.json").is_file():
+            out[COMMON] = (root / "common.json").read_text(encoding="utf-8")
+        for c in sorted(root.glob("*/config.json")):
+            lay = c.parent.name
+            out[f"config:{lay}"] = c.read_text(encoding="utf-8")
+            src = ((_read(c) or {}).get("skeleton") or {}).get("source")
+            if src and SOURCE.match(src) and (c.parent / src).is_file():
+                out[f"skeleton:{lay}"] = (c.parent / src).read_text(encoding="utf-8")
+        return out
+
+    def _write(self, key, text):
+        p = self._file(key)
+        tmp = p.with_suffix(".tmp")
+        tmp.write_text(text, encoding="utf-8", newline="\n")
+        tmp.replace(p)
+
+    def _owners(self, items):
+        """골격 파일을 읽겠다고 선언한 층."""
+        out = []
+        for k, t in items.items():
+            if k.startswith("config:"):
+                d, _e, _l = _parse(t)
+                if isinstance(d, dict) and ((d.get("skeleton") or {}) if isinstance(d.get("skeleton"), dict) else {}).get("source"):
+                    out.append(k[7:])
+        return out
+
+    def _settle(self):
+        """붙을 층을 모르던 골격을 제 층에 붙인다. 선언한 층이 하나일 때만."""
+        items = self.items()
+        own = self._owners(items)
+        if "skeleton:?" in items and len(own) == 1 and f"skeleton:{own[0]}" not in items:
+            self._write(f"skeleton:{own[0]}", items["skeleton:?"])
+            self._file("skeleton:?").unlink()
+
+    def add(self, files):
+        """올린 파일들 → 초안. `files=[{name, text, kind?, layer?}]`. 못 알아본 것은 까닭과 함께 돌려준다."""
+        done, left = [], []
+        with self.lock:
+            for f in files:
+                name, text = str(f.get("name") or "붙여 넣은 글"), str(f.get("text") or "").lstrip("\ufeff")
+                kind, layer = f.get("kind") or None, f.get("layer") or None
+                try:
+                    done.append({"name": name, **self._add(text, kind, layer)})
+                except Refused as e:
+                    left.append({"name": name, "why": str(e), "text": text})
+            self._settle()
+        return {"done": done, "left": left}
+
+    def _add(self, text, kind, layer):
+        if not text.strip():
+            raise Refused("내용이 비어 있습니다.")
+        if len(text) > MAX_TEXT:
+            raise Refused("파일이 너무 큽니다(5MB까지).")
+        text, notes = boot_draft._strip(text) + "\n", []
+        data, err, _line = _parse(text)
+        if kind == "skeleton" and kind_of(data) != "skeleton":           # 들여쓴 공정 목록도 받는다
+            r = boot_draft.fit("skeleton", text, layer or "")
+            text, notes = r["text"], ["적은 목록을 공정 골격으로 바꿨습니다. 「보기, 고치기」에서 확인하세요."] if r["notes"] else []
+            data, err, _line = _parse(text)
+        if err:
+            raise Refused(err)
+        seen = kind_of(data)
+        if seen is None:
+            raise Refused("무엇인지 알아보지 못했습니다. 종류를 골라 주세요. 층 설정에는 layer, 공통 설정에는 parent_pairs, 공정 골격에는 TREE가 있어야 합니다.")
+        if kind and kind != seen:
+            raise Refused(f"고른 종류는 {LABEL[kind]}인데 내용은 {LABEL[seen]}입니다.")
+        if seen == COMMON:
+            key = COMMON
+        elif seen == "config":
+            layer = data.get("layer")
+            if not isinstance(layer, str) or not LAYER.match(layer):
+                raise Refused("층 이름(layer)은 영문자로 시작하고 영문자, 숫자, 밑줄만 쓸 수 있습니다.")
+            key = f"config:{layer}"
+        else:
+            own = self._owners(self.items())
+            layer = layer or (own[0] if len(own) == 1 else None)
+            if layer and not LAYER.match(layer):
+                raise Refused("골격을 붙일 층 이름이 올바르지 않습니다.")
+            key = f"skeleton:{layer or '?'}"
+        replaced = self._file(key).is_file()
+        self._write(key, text)
+        return {"key": key, "replaced": replaced, "notes": notes}
+
+    def save(self, key, text):
+        """편집기에서 고친 글. 깨진 JSON도 저장한다(고치는 중일 수 있다). 검사가 막는다."""
+        with self.lock:
+            if key not in self.items():
+                raise Refused("없는 항목입니다.")
+            if len(text) > MAX_TEXT:
+                raise Refused("파일이 너무 큽니다(5MB까지).")
+            self._write(key, text)
+            self._settle()
+
+    def drop(self, key):
+        with self.lock:
+            if key not in self.items():
+                raise Refused("없는 항목입니다.")
+            if key in self.applied() and key.startswith("config:"):
+                raise Refused("이미 적용한 층은 여기서 뺄 수 없습니다. 그 층으로 만든 결과가 남아 있기 때문입니다.")
+            self._file(key).unlink()
+
+    def assign(self, layer):
+        """붙을 층을 모르던 골격에 층을 정한다."""
+        with self.lock:
+            items = self.items()
+            if "skeleton:?" not in items or layer not in self._owners(items):
+                raise Refused("골격을 붙일 수 없는 층입니다.")
+            self._write(f"skeleton:{layer}", items["skeleton:?"])
+            self._file("skeleton:?").unlink()
+
+    def revert(self):
+        """고치던 것을 버리고 적용된 입력으로 되돌린다."""
+        with self.lock:
+            app = self.applied()
+            if not app:
+                raise Refused("아직 적용한 것이 없어 되돌릴 곳이 없습니다.")
+            self._reset_draft(app)
+
+    def _reset_draft(self, items):
+        for p in self.draft.glob("*.json"):
+            p.unlink()
+        for k, t in items.items():
+            self._write(k, t)
+
+    # ------------------------------------------------------------ 검사
+    def sha(self, items=None):
+        items = self.items() if items is None else items
+        return boot_draft.sha(json.dumps(items, ensure_ascii=False, sort_keys=True))
+
+    def missing(self, items):
+        """빠진 것과 짝이 안 맞는 것. 하나라도 있으면 엔진을 부르지 않는다."""
+        out = []
+
+        def add(key, what, how, line=None):
+            out.append({"key": key, "what": what, "how": how, "line": line, "raw": None})
+        cfgs = {}
+        for k, t in items.items():
+            d, err, line = _parse(t)
+            if err:
+                add(k, err, "그 줄을 고치고 저장하세요. 쉼표가 빠졌거나 따옴표, 괄호의 짝이 안 맞는 경우가 많습니다.", line)
+            elif not isinstance(d, dict):
+                add(k, "맨 바깥이 { }로 싸인 묶음이 아닙니다.", "파일 전체를 복사했는지 확인하세요.")
+            elif k.startswith("config:"):
+                cfgs[k[7:]] = d
+                if d.get("layer") != k[7:]:
+                    add(k, f"층 이름이 '{k[7:]}'에서 '{d.get('layer')}'(으)로 바뀌었습니다.", "이름을 되돌리거나, 새 층이면 파일로 새로 넣으세요.")
+                src = d["skeleton"].get("source") if isinstance(d.get("skeleton"), dict) else None
+                if src is not None and not (isinstance(src, str) and SOURCE.match(src)):
+                    add(k, "골격 파일 이름이 올바르지 않습니다.", "skeleton 안의 source를 skeleton.json처럼 파일 이름만 적으세요.")
+        if not any(k.startswith("config:") for k in items):
+            add("config:", "층 설정이 없습니다.", "층마다 하나씩 있는 config.json을 넣으세요.")
+        if COMMON not in items:
+            add(COMMON, "공통 설정(common.json)이 없습니다.",
+                "층 사이의 관계, 겸하는 카테고리, 빈칸 표시가 여기 있습니다. 없으면 관계가 이어지지 않으므로 넣기 전에는 적용하지 않습니다.")
+        own = self._owners(items)
+        for lay in own:
+            if f"skeleton:{lay}" not in items:
+                add(f"skeleton:{lay}", f"공정 골격이 없습니다. {lay} 층이 골격을 쓴다고 적혀 있습니다.",
+                    "skeleton.json을 넣거나, 공정 이름을 들여쓴 목록으로 붙여 넣으세요.")
+        for k in items:
+            if k == "skeleton:?" and not own and cfgs:
+                add(k, "이 골격을 쓰는 층이 없습니다.", "골격을 쓸 층의 설정에 skeleton 항목이 있어야 합니다. 층 설정 파일이 빠졌는지 보세요.")
+            elif k == "skeleton:?" and len(own) > 1:
+                add(k, "골격을 붙일 층을 정해야 합니다.", "골격을 쓰는 층이 여럿입니다. 아래에서 층을 고르세요.")
+            elif k.startswith("skeleton:") and k != "skeleton:?" and k[9:] in cfgs and k[9:] not in own:
+                add(k, f"{k[9:]} 층의 설정이 이 골격을 가리키지 않습니다.", "층 설정의 skeleton 항목에 골격 파일 이름이 있는지 보세요.")
+            elif k.startswith("skeleton:") and k != "skeleton:?" and f"config:{k[9:]}" not in items:
+                add(k, f"{k[9:]} 층의 설정이 없습니다.", "그 층의 config.json을 넣으세요.")
+        if cfgs and not own and not any(k.startswith("skeleton:") for k in items) \
+                and not any((d.get("skeleton") or {}) for d in cfgs.values()):
+            add("skeleton:?", "골격을 쓰는 층이 하나도 없습니다.", "문서의 공정을 알아보려면 공정 골격이 있어야 합니다. 골격을 가진 층의 설정과 골격 파일을 넣으세요.")
+        return out
+
+    def warnings(self, items):
+        """막지는 않지만 알아야 할 것."""
+        out, com = [], _parse(items.get(COMMON, "null"))[0]
+        if isinstance(com, dict):
+            if not com.get("parent_pairs"):
+                out.append({"key": COMMON, "what": "층 사이의 관계(parent_pairs)가 비어 있습니다.", "how": "의도한 것인지 확인하세요. 비어 있으면 층 사이의 관계가 만들어지지 않습니다."})
+            if "null_markers" not in com:
+                out.append({"key": COMMON, "what": "빈칸 표시(null_markers)가 없습니다.", "how": "문서에서 '-'나 'N/A'가 값이 없다는 뜻이면 적어 두세요."})
+        return out
+
+    @staticmethod
+    def _place(items, home):
+        root = Path(home) / "layers"
+        for k, t in items.items():
+            if k == COMMON:
+                p = root / "common.json"
+            elif k.startswith("config:"):
+                p = root / k[7:] / "config.json"
+            else:
+                src = ((_parse(items[f"config:{k[9:]}"])[0] or {}).get("skeleton") or {}).get("source")
+                p = root / k[9:] / src
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(t, encoding="utf-8", newline="\n")
+
+    def check(self):
+        """한 묶음 검사. `{ok, sha, stops, warns, preview}`"""
+        with self.lock:
+            items = self.items()
+            sha = self.sha(items)
+            stops = self.missing(items)
+            warns = self.warnings(items)
+            preview = None
+            if not stops:
+                stops, preview = self._trial(items)
+            self.last = {"ok": not stops, "sha": sha, "stops": stops, "warns": warns, "preview": preview,
+                         "at": time.strftime("%Y-%m-%d %H:%M:%S")}
+            return self.last
+
+    def _trial(self, items):
+        """임시 사본에서 검사하고, 걸린 것이 없으면 실제로 적용해 개수까지 센다."""
+        tmp = Path(tempfile.mkdtemp(prefix="onto_prepare_"))
+        home = tmp / "state"
+        try:
+            shutil.copytree(self.state, home, ignore=shutil.ignore_patterns("layers", "raw", "work", "logs", "__pycache__"))
+            self._place(items, home)
+            env = self.env_of(home)
+            lines = []
+            for lay in self._owners(items):
+                _rc, out = self.run(["skeleton-status", lay], env)
+                lines += [(f"skeleton:{lay}", x) for x in out.splitlines()]
+            rc, out = self.run(["bootstrap", "--dry-run"], env)
+            lines += [(None, x) for x in out.splitlines()]
+            stops = self._explain(lines, items)
+            if rc and not stops:
+                stops = [{"key": None, "what": "검사가 끝까지 돌지 못했습니다.", "how": "자세히를 열어 담당 개발자에게 전하세요.",
+                          "line": None, "raw": out[-1500:]}]
+            if stops:
+                return stops, None
+            rc, out = self._plant(home)
+            bad = self._verify(items, home) if rc == 0 else ["적용이 끝까지 돌지 못했습니다."]
+            if bad:
+                return [{"key": None, "what": b, "how": "자세히를 열어 담당 개발자에게 전하세요.", "line": None, "raw": out[-1500:]} for b in bad], None
+            return [], self._preview(items, home, out)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def _explain(self, lines, items):
+        """엔진이 낸 줄을 사람 말로. 원래 줄은 raw에 남긴다."""
+        out, seen = [], set()
+        for owner, ln in lines:
+            for p in boot_draft._problems([ln]):
+                if re.search(r"멈출 것 [1-9]", p["line"]) or "⚠" in p["line"]:
+                    continue
+                ident = (p["tag"], p["detail"])
+                if ident in seen:
+                    continue
+                seen.add(ident)
+                key = owner if p["tag"] != "BOOT" else self._place_of(p["line"], items)
+                if key is None and p["tag"] != "BOOT":
+                    own = self._owners(items)
+                    key = f"skeleton:{own[0]}" if own else None
+                what, how = SAY.get(p["tag"], (None, "내용을 보고 그 항목을 고치세요."))
+                detail = re.sub(r"\s*\((?:B|D|J|K)-?\d+[^)]*\)|python run\.py \S+(?: \S+)?|\[상태\]\s*", "", p["detail"]).strip(" —·")
+                out.append({"key": key, "what": f"{what} {detail}" if what else detail, "how": how,
+                            "line": (p["lines"] or [None])[0], "raw": p["line"]})
+        return out
+
+    @staticmethod
+    def _place_of(line, items):
+        m = re.search(r"layers[\\/](?:(\w+)[\\/])?([\w.\-]+\.json)", line)
+        if m:
+            if not m.group(1):
+                return COMMON
+            return f"config:{m.group(1)}" if m.group(2) == "config.json" else f"skeleton:{m.group(1)}"
+        if "공통 config" in line:
+            return COMMON
+        return next((k for k in items if k.startswith("config:") and re.search(rf"\b{re.escape(k[7:])}\b", line)), None)
+
+    def _verify(self, items, home):
+        """「성공」을 산출물로 확인한다 — 골격의 이름이 모두 그래프에 있어야 한다."""
+        short, _over, total = self._split(items, home)
+        if not total and any(k.startswith("skeleton:") for k in items):
+            return ["골격에 공정이 하나도 없습니다."]
+        return [f"골격의 이름 {len(short)}개가 결과에 없습니다: {', '.join(short[:5])}"] if short else []
+
+    def facts(self, items, home):
+        """적용된(또는 시험 적용한) 상태의 수 — 노드는 그래프에서, 관계는 설정에서 센다."""
+        cats, _s = _count_nodes(home)
+        cfgs = {k[7:]: _parse(t)[0] or {} for k, t in items.items() if k.startswith("config:")}
+        com = _parse(items.get(COMMON, "null"))[0] or {}
+        declared = sorted({c for d in cfgs.values() for c in (d.get("categories") or {})} | set(com.get("categories") or {}))
+        return {"nodes": cats, "categories": declared, "layers": sorted(cfgs),
+                "relations": sum(len(d.get("relation_patterns") or []) for d in cfgs.values()) + len(com.get("parent_pairs") or []),
+                "relations_in_layer": sum(len(d.get("relation_patterns") or []) for d in cfgs.values()),
+                "relations_between": len(com.get("parent_pairs") or [])}
+
+    @staticmethod
+    def _docs(home):
+        return len(_read(Path(home) / "data" / "doc_registry.json") or {})
+
+    def docs(self):
+        return self._docs(self.state)
+
+    @staticmethod
+    def _split(items, home):
+        """골격에서 온 노드 가운데 `(골격보다 모자란 이름, 골격에 없는데 남은 이름)`. 엔진은 하위 공정을 「부모::이름」으로 적는다."""
+        sep = (_parse(items.get(COMMON, "null"))[0] or {}).get("sep") or "::"
+        want = collections.Counter()
+        for k, t in items.items():
+            if k.startswith("skeleton:"):
+                want.update(_names(boot_draft.tree(_parse(t)[0])))
+        owned = {((_parse(items[f"config:{k[9:]}"])[0] or {}).get("skeleton") or {}).get("category") for k in items if k.startswith("skeleton:")}
+        have = collections.Counter()
+        for (cat, n), k in _count_nodes(home)[1].items():
+            if cat in owned:
+                have[n.rsplit(sep, 1)[-1]] += k
+        return sorted((want - have).elements()), sorted((have - want).elements()), sum(want.values())
+
+    def _preview(self, items, home, out):
+        _a, old = _count_nodes(self.state)
+        _b, new = _count_nodes(home)
+        sep = (_parse(items.get(COMMON, "null"))[0] or {}).get("sep") or "::"
+
+        def name(c):
+            return [n.replace(sep, " > ") for (_cat, n) in sorted(c, key=str)]
+        impact = [re.sub(r"^\[bootstrap\]\s*", "", x).strip() for x in out.splitlines() if "config 영향" in x]
+        return {**self.facts(items, home), "added": name(new - old), "gone": name(old - new), "docs": self.docs(),
+                "stay": self._split(items, home)[1],
+                "impact": impact if self.docs() else []}
+
+    def _plant(self, home):
+        """골격을 심는다. 엔진의 bootstrap은 더하기만 해서 골격에서 뺀 공정과 옛 순서가 남는다.
+        문서가 없으면 비우고 심는다(등록한 양식은 엔진이 남긴다). 문서가 있으면 지우지 않고, 남는 것을 미리 알린다."""
+        env = self.env_of(home)
+        rc, out = self.run(["init"] if self._docs(home) else ["init", "--fresh"], env)
+        return (rc, out) if rc else self.run(["bootstrap"], env)
+
+    # ------------------------------------------------------------ 적용
+    def _recover(self):
+        """적용 도중에 꺼졌으면 직전 상태로 되돌린다."""
+        mark = self.root / "applying.json"
+        m = _read(mark)
+        if m and (self.root / "history" / m["id"]).is_dir():
+            self._restore(self.root / "history" / m["id"])
+        mark.unlink(missing_ok=True)
+
+    def _restore(self, bak):
+        for d in ("layers", "data"):
+            shutil.rmtree(self.state / d, ignore_errors=True)
+            if (bak / d).is_dir():
+                shutil.copytree(bak / d, self.state / d)
+
+    def apply(self, sha):
+        """사람이 본 그 검사 결과만 적용한다. 실패하면 직전 상태로 되돌린다."""
+        with self.lock:
+            items = self.items()
+            if not self.last or not self.last["ok"] or self.last["sha"] != sha or self.sha(items) != sha:
+                raise Refused("검사한 뒤에 내용이 바뀌었습니다. 다시 검사하고 적용하세요.")
+            hid = time.strftime("%Y%m%dT%H%M%S")
+            bak = self.root / "history" / hid
+            bak.mkdir(parents=True, exist_ok=False)
+            for d in ("layers", "data"):
+                if (self.state / d).is_dir():
+                    shutil.copytree(self.state / d, bak / d)
+            mark = self.root / "applying.json"
+            mark.write_text(json.dumps({"id": hid}), encoding="utf-8")
+            why, out = None, ""
+            try:
+                shutil.rmtree(self.state / "layers", ignore_errors=True)
+                self._place(items, self.state)
+                rc, out = self._plant(self.state)
+                bad = self._verify(items, self.state) if rc == 0 else ["적용이 끝까지 돌지 못했습니다."]
+                why = " ".join(bad) or None
+            except Exception as e:                       # noqa: BLE001 — 어떤 실패든 되돌린 뒤 알린다
+                why = f"{type(e).__name__}: {e}"
+            if why:
+                self._restore(bak)
+                mark.unlink(missing_ok=True)
+                raise Refused(f"적용하지 못해 직전 상태로 되돌렸습니다. {why}")
+            mark.unlink(missing_ok=True)
+            self._reset_draft(self.applied())             # 엔진이 공통 설정을 맞춰 적었을 수 있다
+            self.last = None
+            return self.facts(self.applied(), self.state)
+
+    # ------------------------------------------------------------ 화면
+    def view(self):
+        with self.lock:
+            items, app = self.items(), self.applied()
+            chk = self.last if self.last and self.last["sha"] == self.sha(items) else None
+            rows = []
+            for k, t in items.items():
+                d = _parse(t)[0]
+                row = {"key": k, "text": t, "state": "applied" if app.get(k) == t else ("changed" if k in app else "new"),
+                       "sum": self._sum(k, d)}
+                if k.startswith("skeleton:"):
+                    row["tree"] = boot_draft.tree(d)
+                rows.append(row)
+            order = {COMMON: 1}
+            rows.sort(key=lambda r: (order.get(r["key"], 0 if r["key"].startswith("config") else 2), r["key"]))
+            applied = bool(app) and bool(_count_nodes(self.state)[1])
+            out = {"items": rows, "need": self.missing(items), "check": chk, "applied": self.facts(app, self.state) if applied else None,
+                   "dirty": items != app, "docs": self.docs(), "owners": self._owners(items), "llm": bool(plat_llm.config(self.live)),
+                   "where": str(self.root)}
+            out["guide"] = guide(out)
+            return out
+
+    @staticmethod
+    def _sum(key, d):
+        if not isinstance(d, dict):
+            return "형식 오류"
+        if key == COMMON:
+            return f"층 사이 관계 {len(d.get('parent_pairs') or [])}개, 카테고리 {len(d.get('categories') or {})}개"
+        if key.startswith("config:"):
+            return f"카테고리 {len(d.get('categories') or {})}개, 층 안 관계 {len(d.get('relation_patterns') or [])}개"
+        return f"공정 {len(_names(boot_draft.tree(d)))}개"
+
+    # ------------------------------------------------------------ 말로 고치기
+    def ask(self, text, tries=3):
+        """코파일럿에 한 말 → 답과 고칠 안. 고칠 안은 부분 교체이고, 사람이 눌러야 초안에 들어간다.
+
+        LLM에는 지금 내용 전부와 검사 결과를 함께 보낸다. 교체가 안 맞거나 형식이 깨지면 그 까닭을 돌려주고 다시 시킨다."""
+        cfg = plat_llm.config(self.live)
+        if not cfg:
+            raise Refused("LLM이 연결되어 있지 않아 말로 고치기를 쓸 수 없습니다. 항목을 눌러 직접 고칠 수 있습니다.")
+        if not str(text or "").strip():
+            raise Refused("무엇을 고칠지 적어 주세요.")
+        with self.lock:
+            items = self.items()
+            chk = self.last if self.last and self.last["sha"] == self.sha(items) else None
+        stops = (chk or {}).get("stops") or self.missing(items)
+        (self.root / "log").mkdir(exist_ok=True)
+        log = self.root / "log" / "copilot.jsonl"
+        msgs = [{"role": "system", "content": ASK},
+                {"role": "user", "content": json.dumps({"요청": text, "검사에서 걸린 것": stops, "파일": items}, ensure_ascii=False)}]
+        why = None
+        for _ in range(tries):
+            try:
+                raw = plat_llm.chat(cfg, "copilot", msgs, log, json_mode=True)
+            except Exception as e:                        # noqa: BLE001
+                raise Refused(f"LLM이 답하지 않았습니다({type(e).__name__}). 잠시 뒤 다시 해 보세요.") from None
+            try:
+                d = plat_llm.json_of(raw)
+                after = self._edit(items, d.get("edits") or [])
+                return {"answer": str(d.get("answer") or ""), "sha": self.sha(items),
+                        "after": after, "diff": {k: boot_draft.diff(items[k], t) for k, t in after.items()}}
+            except (ValueError, KeyError, TypeError, AttributeError) as e:
+                why = str(e)
+                msgs += [{"role": "assistant", "content": str(raw)},
+                         {"role": "user", "content": f"이 수정은 넣을 수 없다: {why}\n같은 요청에 대해 고쳐서 JSON 전체를 다시 내라."}]
+        raise Refused(f"고칠 안을 만들지 못했습니다. {why}")
+
+    @staticmethod
+    def _edit(items, edits):
+        after = {}
+        for e in edits:
+            k, old, new = e["file"], e["old"], e["new"]
+            if k not in items:
+                raise ValueError(f"'{k}'라는 파일이 없다")
+            cur = after.get(k, items[k])
+            n = cur.count(old) if old else 0
+            if n != 1:
+                raise ValueError(f"{k}에서 바꿀 글이 {n}번 나온다. 한 번만 나오도록 앞뒤를 더 넣는다")
+            after[k] = cur.replace(old, new)
+        for k, t in after.items():
+            _d, err, _l = _parse(t)
+            if err and not _parse(items[k])[1]:
+                raise ValueError(f"{k}: {err}")
+        return {k: t for k, t in after.items() if t != items[k]}
+
+    def accept(self, sha, after):
+        with self.lock:
+            if self.sha() != sha:
+                raise Refused("그사이 내용이 바뀌었습니다. 다시 말해 주세요.")
+            for k, t in after.items():
+                self.save(k, t)
+
+
+LABEL = {"config": "층 설정", COMMON: "공통 설정", "skeleton": "공정 골격"}
+
+SAY = {"K01": ("골격을 읽지 못했습니다.", "그 줄의 형식을 고치세요."),
+       "K02": ("같은 자리에 같은 이름이 둘 있습니다.", "같은 공정이면 하나로 합치고, 다른 공정이면 이름을 다르게 적으세요."),
+       "K05": ("쓸 수 없는 표시가 있습니다.", "@로 시작하는 표시는 @unordered와 @noflow만 쓸 수 있습니다."),
+       "K09": ("골격의 구조가 맞지 않습니다.", "가리킨 이름의 위치를 확인하세요.")}
+
+ASK = """너는 온톨로지 서비스의 준비 화면을 돕는다. 사용자는 코드를 모르는 실무자다.
+입력은 사용자의 요청, 검사에서 걸린 것, 지금 파일 전부다. 파일은 세 종류다: config:<층>은 층 설정, common은 층 공통 설정, skeleton:<층>은 공정 골격이다.
+골격의 TREE는 공정의 상하 관계와 순서이고 ALIASES는 {"이름": ["다른 표기"]}이다. 같은 이름이 여러 공정 아래 있으면 ALIASES의 열쇠는 "부모::이름"이다.
+
+지킬 것
+- 요청한 것만 고친다. 고칠 필요가 없는 질문이면 edits를 비우고 답만 한다.
+- 파일에 없는 사실을 지어내지 않는다. 정보가 모자라면 고치지 말고 answer에서 묻는다.
+- 검사를 통과하려고 카테고리, 관계, 공정을 지우지 않는다. 사용자가 지우라고 했을 때만 지운다.
+- old는 그 파일에 정확히 한 번만 나오는 글이어야 한다. 줄바꿈과 공백까지 그대로 옮긴다. 고친 뒤에도 올바른 JSON이어야 한다.
+- answer는 쉬운 한국어 존댓말로 짧게 쓴다. 무엇을 왜 바꾸는지 말한다. 바꿨다고 하지 말고 바꿀 안이라고 말한다(사용자가 눌러야 들어간다).
+
+JSON 하나만 답한다: {"answer": "...", "edits": [{"file": "skeleton:<층>", "old": "...", "new": "..."}]}"""
+
+
+def guide(v):
+    """코파일럿의 안내 — 지금 어디이고 무엇을 하면 되는가. `target`은 화면에서 짚을 자리."""
+    chk = v["check"]
+    if not v["items"]:
+        return {"step": 1, "now": "아직 넣은 것이 없습니다.",
+                "todo": "층 설정(config.json), 공통 설정(common.json), 공정 골격(skeleton.json)을 한꺼번에 끌어다 놓으세요. 종류는 내용을 보고 알아봅니다.",
+                "target": "drop"}
+    if v["need"]:
+        n = v["need"][0]
+        more = f" 이것 말고 {len(v['need']) - 1}가지가 더 있습니다." if len(v["need"]) > 1 else ""
+        return {"step": 1, "now": n["what"] + more, "todo": n["how"], "target": n["key"]}
+    if not v["dirty"] and v["applied"]:
+        return {"step": 4, "now": "적용되어 있습니다.", "todo": "준비가 끝났습니다. 고칠 것이 있으면 항목을 누르거나 아래에 말로 적으세요.", "target": "facts"}
+    if not chk:
+        return {"step": 2, "now": "필요한 파일이 모두 있습니다.", "todo": "검사를 누르세요. 임시 사본에서 실제로 적용해 보고 걸리는 것을 알려 드립니다.", "target": "check"}
+    if chk["stops"]:
+        s = chk["stops"][0]
+        return {"step": 2, "now": f"고칠 곳이 {len(chk['stops'])}군데 있습니다. {s['what']}", "todo": s["how"], "target": s["key"]}
+    gone = (chk["preview"] or {}).get("gone") or []
+    return {"step": 3, "now": "검사를 통과했습니다." + (f" 다만 지금 있는 공정 {len(gone)}개가 사라집니다." if gone else ""),
+            "todo": "아래 개수와 달라지는 것을 확인하고 적용을 누르세요.", "target": "apply"}

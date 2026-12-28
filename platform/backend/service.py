@@ -1,0 +1,130 @@
+# -*- coding: utf-8 -*-
+"""서비스 서버 — 준비, 양식 등록, 문서 인입, 결과 화면(`platform/docs/22_화면_합격기준.md`). 지금은 준비 화면만 있다.
+
+    python platform/backend/service.py --project <레포 밖 폴더> [--live <llm.json>] [--port 8770] [--open]
+
+옛 작업대(`system_server.py`)와 따로 돈다. 옛 작업대는 켤 때마다 샘플로 임시 세계를 만들지만, 여기는 프로젝트 폴더 하나를 계속 쓴다.
+`--live`가 없으면 준비 화면의 검사와 적용은 되고, 말로 고치기는 안 된다. 표준 라이브러리만 쓴다.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import sys
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import urlsplit
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from project import Project, Refused  # noqa: E402
+from system_server import CONFIG_KEYS, ROOT, system  # noqa: E402
+
+WEB = ROOT / "platform" / "web" / "app"
+TYPES = {".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8"}
+MAX_BODY = 40 * 1024 * 1024
+
+
+def env_of(live):
+    """상태 폴더 → 엔진의 환경 변수. 언제나 실제 모드(USE_MOCK=0)다. 준비 단계는 LLM을 부르지 않는다."""
+    def make(state):
+        env = {k: v for k, v in os.environ.items() if not k.startswith("ONTO_") and k not in CONFIG_KEYS}
+        env.update(USE_MOCK="0", ONTO_CONFIG=str(Path(live).resolve()) if live else os.devnull, ONTO_HOME=str(state),
+                   PYTHONIOENCODING="utf-8", PYTHONUTF8="1", PYTHONDONTWRITEBYTECODE="1")
+        return env
+    return make
+
+
+class Handler(BaseHTTPRequestHandler):
+    project: Project = None
+
+    def log_message(self, *a):
+        pass
+
+    def _send(self, code, body, ctype="application/json; charset=utf-8", **head):
+        data = body if isinstance(body, bytes) else json.dumps(body, ensure_ascii=False).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        for k, v in head.items():
+            self.send_header(k, v)
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_GET(self):
+        path = self.path.partition("?")[0]
+        if path == "/":
+            return self._send(302, b"", Location="/prepare")
+        if path == "/prepare":
+            return self._send(200, (WEB / "prepare.html").read_bytes(), "text/html; charset=utf-8")
+        m = re.fullmatch(r"/app/([A-Za-z0-9_\-]+\.(?:js|css))", path)
+        if m and (WEB / m.group(1)).is_file():
+            f = WEB / m.group(1)
+            return self._send(200, f.read_bytes(), TYPES[f.suffix])
+        if path == "/api/prepare":
+            return self._send(200, self.project.view())
+        return self._send(404, {"ok": False, "why": "없는 주소입니다."})
+
+    def do_POST(self):
+        origin = self.headers.get("Origin")
+        if origin and urlsplit(origin).netloc != self.headers.get("Host"):      # 다른 사이트가 보낸 요청
+            return self._send(403, {"ok": False, "why": "이 화면에서 보낸 요청이 아닙니다."})
+        n = int(self.headers.get("Content-Length") or 0)
+        if n > MAX_BODY:
+            self.close_connection = True
+            return self._send(413, {"ok": False, "why": "한 번에 올린 양이 너무 큽니다."})
+        try:
+            b = json.loads(self.rfile.read(n) or b"{}")
+            assert isinstance(b, dict)
+        except (ValueError, AssertionError):
+            return self._send(400, {"ok": False, "why": "요청을 읽지 못했습니다."})
+        P = self.project
+        acts = {"add": lambda: P.add(b["files"]), "save": lambda: P.save(b["key"], b["text"]), "drop": lambda: P.drop(b["key"]),
+                "assign": lambda: P.assign(b["layer"]), "revert": P.revert, "check": P.check, "apply": lambda: P.apply(b["sha"]),
+                "ask": lambda: P.ask(b["text"]), "accept": lambda: P.accept(b["sha"], b["after"])}
+        name = self.path[len("/api/prepare/"):] if self.path.startswith("/api/prepare/") else None
+        if name not in acts:
+            return self._send(404, {"ok": False, "why": "없는 주소입니다."})
+        try:
+            out = acts[name]()
+        except Refused as e:
+            return self._send(409, {"ok": False, "why": str(e)})
+        except KeyError as e:
+            return self._send(400, {"ok": False, "why": f"빠진 값이 있습니다: {e}"})
+        except Exception as e:                            # noqa: BLE001 — 화면이 멈추지 않게 까닭을 돌려준다
+            print(f"[오류] {name}: {type(e).__name__}: {e}", file=sys.stderr)
+            return self._send(500, {"ok": False, "why": f"처리하지 못했습니다({type(e).__name__}). 고치던 내용은 남아 있습니다."})
+        return self._send(200, {"ok": True, "out": out, "view": P.view()})
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="서비스 서버")
+    ap.add_argument("--project", required=True, help="프로젝트 폴더(레포 밖). 없으면 만든다")
+    ap.add_argument("--live", metavar="LLM_JSON", help="LLM 설정 파일")
+    ap.add_argument("--port", type=int, default=8770)
+    ap.add_argument("--host", default="127.0.0.1")
+    ap.add_argument("--open", action="store_true", help="브라우저로 연다")
+    a = ap.parse_args(argv)
+    for f in (sys.stdout, sys.stderr):
+        if hasattr(f, "reconfigure"):
+            f.reconfigure(encoding="utf-8", errors="replace")
+    if a.live and not Path(a.live).is_file():
+        ap.error(f"LLM 설정 파일이 없다: {a.live}")
+    Handler.project = Project(a.project, system, env_of(a.live), live=a.live, repo=ROOT)
+    srv = ThreadingHTTPServer((a.host, a.port), Handler)
+    print(f"[서비스] http://{a.host}:{a.port}/prepare · 프로젝트 {Handler.project.root}", flush=True)
+    if a.open:
+        import webbrowser
+        webbrowser.open(f"http://{a.host}:{a.port}/prepare")
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        srv.server_close()
+
+
+if __name__ == "__main__":
+    main()
