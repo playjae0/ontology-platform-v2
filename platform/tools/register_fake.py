@@ -28,8 +28,9 @@ def ask(point, _prompt, data, _schema, **_k):
 
 def chat(messages, **k):
     d = json.loads(F.read_text(encoding="utf-8"))
-    what = {id(W.SHAPE_SCHEMA): "shape", id(W.TALK_SCHEMA): "talk", id(W.GUESS_SCHEMA): "guess"}[id(k["json_schema"])]
+    what = {id(W.SHAPE_SCHEMA): "shape", id(W.TALK_SCHEMA): "talk", id(W.GUESS_SCHEMA): "guess", id(W.PRE_SCHEMA): "pre"}[id(k["json_schema"])]
     note(what, messages[-1]["content"])
+    note("model", [what, json.loads(os.environ.get("CHAT_MODEL_BY_POINT") or "{}").get("table_map")])
     if what != "talk":
         return d[what]
     out = d["talk"].pop(0)

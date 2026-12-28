@@ -58,7 +58,7 @@ def xlsx(rows, extra=None):
 class Case:
     """준비가 끝난 임시 프로젝트 하나와 표본 하나."""
 
-    def __init__(self, root, rows=ROWS, layer=None, **fake):
+    def __init__(self, root, rows=ROWS, layer=None, ready=True, **fake):
         self.f = root / "fake.json"
         self.fake(**fake)
         self.p = PC.PJ.Project(root / "p", PC.system, lambda s: {**PC.env_of(None)(s), "REGISTER_FAKE": str(self.f)}, live="x", repo=PC.ROOT)
@@ -68,7 +68,8 @@ class Case:
         self.r = RG.Register(self.p)
         self.r._need_llm = lambda: None
         self.view()
-        self.r.setup("표본.xlsx", "표", "process", "점검표")
+        if ready:
+            self.r.setup("표본.xlsx", "표", "process", "점검표")
 
     def fake(self, **k):
         self.f.write_text(json.dumps({**copy.deepcopy(FAKE), **k}, ensure_ascii=False), encoding="utf-8")
@@ -169,6 +170,42 @@ def t_talk(root):
     assert c.do("undo") == a
 
 
+def t_before(root):
+    """판정 전: 추천은 빈 칸만 채우고, 물어볼 수 있고, header를 미리 정할 수 있다. 고른 모델이 그대로 쓰인다."""
+    g = {"sheet": {"value": "표지", "quote": "표지", "why": "가"}, "layer": {"value": "Property", "quote": "관리 항목", "why": "나"}, "kind": {"value": "점검표", "quote": "점검표", "why": "다"}}
+    c = Case(root, ready=False, guess=g, pre={"answer": "안입니다.", "sheet": "", "layer": "없는 층", "kind": "바꾼 이름", "header_from": 2, "header_to": 2})
+    live = root / "llm.json"
+    live.write_text(json.dumps({"CHAT_MODEL": "작은 모델", "CHAT_MODEL_BY_POINT": {"generate": "큰 모델"}}, ensure_ascii=False), encoding="utf-8")
+    c.p.live = str(live)
+    assert c.view()["models"] == ["큰 모델", "작은 모델"]
+    c.r.guess("표본.xlsx", {"sheet": "표", "layer": "", "kind": ""}, "작은 모델")
+    v = c.view()
+    assert v["form"] == {"sheet": "표", "layer": "process", "kind": "점검표"}, v["form"]     # 고른 시트는 그대로, 종류 이름으로 답한 층은 그 층으로
+    assert PC.refused(lambda: c.r.guess("표본.xlsx", None, "모르는 모델"))
+    c.r.ask("표본.xlsx", "종류 이름을 바꾸고 2행을 header로")
+    assert c.view()["form"]["kind"] == "점검표", "누르기 전에 바뀌었다"
+    c.r.answer("표본.xlsx", True)
+    v = c.view()
+    assert v["form"]["kind"] == "바꾼 이름" and v["form"]["layer"] == "process" and v["rows"]["header"] == [2, 2], v
+    c.r.setup("표본.xlsx", "표", "process", "점검표")
+    n = c.calls().count("rows")
+    s = c.do("judge", "작은 모델")
+    assert c.calls().count("rows") == n and s["rows"]["lock"], "미리 정한 header를 LLM에 물었다"
+    c.do("judge", "큰 모델")
+    assert [r["model"] for r in c.view()["runs"]] == ["작은 모델", "큰 모델"] and c.view()["runs"][0]["cols"]["B"]["ms"][0]["name"] == "Property"
+    used = [json.loads(x)[1] for x in c.f.with_suffix(".calls").read_text(encoding="utf-8").splitlines() if json.loads(x)[0] == "model"]
+    assert ["guess", "작은 모델"] in used and ["shape", "큰 모델"] in used, used
+
+
+def t_empty(root):
+    """값이 하나도 없고 뜻도 모르는 열은 하나씩 묻지 않고 한 번에 묻는다."""
+    rows = [[*r, h, h] for r, h in zip(copy.deepcopy(ROWS), (None, "빈 열", None, None, None, None))]
+    m = copy.deepcopy(FAKE["map"])
+    m["unread"] += [{"col": c, "state": "모르겠음", "why": "값이 없다"} for c in "EF"]
+    s = Case(root, rows, map=m).do("judge")
+    assert [t["cols"] for t in s["todo"] if t["kind"] == "empty"] == [["E", "F"]] and "unsure" not in kinds(s), s["todo"]
+
+
 def t_parent(root):
     """공통 설정의 부모 쌍(part_of 등)이 이은 관계를 「코드 문제」로 막지 않는다."""
     cf = json.loads(PC.T["process"])
@@ -179,7 +216,7 @@ def t_parent(root):
     assert [e["rel"] for e in s["edges"]] == ["part_of"] and not s["blocks"], (s["edges"], s["blocks"])
 
 
-TESTS = [t_setup, t_judge, t_lock, t_undo, t_carry, t_talk, t_parent]
+TESTS = [t_setup, t_judge, t_lock, t_undo, t_carry, t_talk, t_before, t_empty, t_parent]
 
 
 def main():

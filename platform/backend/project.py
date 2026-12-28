@@ -732,7 +732,7 @@ class Project:
                     continue
         out.sort(key=lambda x: x.get("at") or "")
         u = [x.get("usage") or {} for x in out]
-        return {"calls": len(out), "tokens": sum(int(x.get("total_tokens") or 0) for x in u), "rows": out[-n:][::-1]}
+        return {"calls": len(out), "in": sum(int(x.get("prompt_tokens") or 0) for x in u), "out": sum(int(x.get("completion_tokens") or 0) for x in u), "rows": out[-n:][::-1]}
 
     # ------------------------------------------------------------ 말로 고치기
     def ask(self, text, tries=3):

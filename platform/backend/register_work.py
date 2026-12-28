@@ -69,8 +69,8 @@ GUESS = """엑셀 문서 하나를 등록하려고 한다. 사람이 정할 세 
 입력은 시트마다 앞쪽 행을 적힌 그대로 옮긴 것과, 정보층마다 다루는 종류와 그 정의다.
 
 - sheet.value: 읽을 시트의 이름. 같은 꼴의 행이 이어지는 본 표가 있는 시트다.
-- layer.value: 정보층의 이름. 표가 주로 말하는 것이 그 층의 정의와 맞아야 한다. 정의로 가를 수 없으면 빈 글로 둔다.
-- kind.value: 문서가 스스로 밝힌 종류의 이름(제목 등에 적힌 글자). 적혀 있지 않으면 빈 글로 둔다. 지어내지 않는다.
+- layer.value: 정보층의 이름(입력 「정보층」의 열쇠 가운데 하나). 그 안의 종류 이름을 적지 않는다. 표가 주로 말하는 것이 그 층의 정의와 맞아야 한다. 정의로 가를 수 없으면 빈 글로 둔다.
+- kind.value: 문서가 스스로 밝힌 종류의 이름(제목이나 시트 이름에 적힌 글자). 적혀 있지 않으면 빈 글로 둔다. 지어내지 않는다.
 - quote: 그렇게 본 근거가 되는 칸 하나의 글자를 그대로 옮긴다. 여러 칸을 잇지 않는다. 근거가 없으면 value와 quote를 모두 비운다.
 - why: 까닭을 쉬운 한국어 한 문장으로.
 틀린 제안보다 빈 답이 낫다."""
@@ -122,6 +122,9 @@ class Work:
         self.d = table.Desk(self.dt, self.layer, self.s, Path(self.file), [], None, True, False, None, self.dt, [], {}, [])
         self.d.words = [SAID]
         self.voc = samples.vocab(self.layer)
+        from core import paths
+        from core.state.config_grammar import read_json
+        self.rels = [{"src": p.get("src"), "rel": p.get("rel"), "dst": p.get("dst"), "what": p.get("정의문") or ""} for p in catalog.layer_patterns(read_json(paths.layers(self.layer, "config.json")))]
 
     # ---- 뜻
     def heads(self, ans):
@@ -371,6 +374,9 @@ class Work:
         ans["blank"] = [{**x, "approve": ""} for x in ans["blank"]]
         sc = {**sc, "edges": list(sc.get("edges") or [])}
         self.heads(ans)
+        un = {x["col"] for x in ans["unread"] if x["state"] == self.T.UNSURE}
+        self.raw = {c: {"ms": self.meaning(ans, sc, c), "state": "unsure" if c in un else "read" if any(x["col"] == c for x in ans["columns"]) else "skip"} for c in self.s.cols}
+        self.raw_rows = [ans["header"]["from"], ans["header"]["to"], ans["data"]["start"], ans["data"]["end"]]
         self.replay(ans, sc, dec)
         return ans, sc, self.shape(ans)
 
@@ -411,7 +417,7 @@ class Work:
         bl = {x["field"]: x for x in ans["blank"]}
         left = {x["col"]: x for x in ans["unread"]}
         quote = {x["col"]: x["quote"] for x in ans["columns"] if x["quote"]}
-        edges, cols, todo = self.edges(ans, sc), [], []
+        edges, cols, todo, none = self.edges(ans, sc), [], [], []
         for c in self.s.cols:
             ms, vals = self.meaning(ans, sc, c), [vs[c] for _r, vs in data]
             b = next((bl[x["field"]] for x in ms if x["field"] in bl), None)
@@ -427,7 +433,7 @@ class Work:
             elif c in left and any(vals) and not col["lock"]:              # LLM이 뺀 열은 사람이 알고 있어야 한다
                 todo.append({"kind": "drop", "col": c, "text": left[c]["why"]})
             elif un:
-                todo.append({"kind": "unsure", "col": c, "text": "값이 하나도 없는 열입니다."})
+                none.append(c)
             if b and not col["blank"]["ok"] and empty:
                 todo.append({"kind": "carry", "col": c, "rows": empty[:6], "n": len(empty)})
             if self.cat(ans, sc, c) and not any(c in t for t in edges):
@@ -440,6 +446,8 @@ class Work:
                 "col": self.col_of(ans, b["field"]) or next((x for x in [str(b["field"]).split(" ")[0]] if x in self.s.cols), None),
                 "opts": [{"i": i, "label": self.say(ans, o["label"])} for i, o in enumerate(b["opts"]) if not o.get("no") and not o["patch"].get("out") and not o["patch"].get("drop")]} for b in blocks]
         read = {r for r, _v in data}
+        if none:                                                          # 이 표본에 값이 없어 판단할 거리가 없는 열은 한 번에 묻는다
+            todo.append({"kind": "empty", "col": none[0], "cols": none})
         d = ans["data"]
         unread = [r for r in range(ans["header"]["to"] + 1, self.s.R + 1) if r not in read and self.s.filled(r)]
         ask = [r for r in unread if r not in dec.get("leave", [])]
@@ -452,7 +460,7 @@ class Work:
                          "unread": unread[:200]},
                 "proc": any(m["as"] == "coord" and m["name"] == "process_ref" for c in cols for m in c["ms"]),
                 "cols": cols, "edges": [{"a": a, "rel": r, "b": b, "lock": f"edge:{a}|{r}|{b}" in dec} for a, r, b in edges], "blocks": out, "todo": todo,
-                "choose": {"cats": self.voc["카테고리"], "coords": COORD, "blanks": list(tr.MEANINGS)}}, blocks
+                "choose": {"cats": self.voc["카테고리"], "coords": COORD, "blanks": list(tr.MEANINGS), "rels": self.rels, "process": self.process}}, blocks
 
     def edit(self, ans, sc, dec, ops):
         """고침 여럿을 차례로. `(답, 초안, 정한 것, header가 바뀌었나)`"""
@@ -560,26 +568,57 @@ def sheets(job):
     return [{"name": r["name"], "cells": r.get("values") or 0, "hidden": r.get("state", "visible") != "visible", "main": r["name"] == best} for r in rows]
 
 
-def guess(job):
+def pages(job):
     from cli.register.samples import Sheet
+    from parser.reader import read
+    raw = read(job["file"])
+    return {x["name"]: Sheet({**raw, "sheets": [x]}) for x in raw["sheets"] if "state" not in x}
+
+
+PRE_SCHEMA = _obj(answer=S, sheet=S, layer=S, kind=S, header_from=I, header_to=I)
+PRE = """너는 표 양식을 등록하는 화면을 돕는다. 사용자는 코드를 모르는 실무자다. 아직 판정하기 전이라 사용자는 읽을 시트, 정보층, 문서 종류를 고르고 있다. header 행도 미리 정해 둘 수 있다.
+입력은 시트마다의 원문, 정보층마다 다루는 종류와 정의, 지금 고른 것, 사용자가 짚은 곳, 사용자의 말이다.
+
+- 묻는 말이면 원문과 정의를 근거로 답하고 나머지 칸은 빈 글과 0으로 둔다.
+- 무엇으로 하자는 말이거나 골라 달라는 말이면 그 칸만 채운다. sheet와 layer는 입력에 있는 이름만 쓴다. header_from과 header_to는 행 번호다. 바꾸지 않는 칸은 비운다.
+- 열의 뜻을 정하는 일은 「판정 시작」을 누른 뒤에 한다. 그런 말이면 그렇게 알려 준다.
+- answer는 쉬운 한국어 존댓말로 짧게 쓴다. 채운 칸은 사용자가 눌러야 들어가므로 바꿨다고 하지 말고 안이라고 말한다."""
+
+
+def pretalk(job):
+    from core import paths
     from core.llm import gateway
     from core.state import catalog
     from core.state.config_grammar import read_json
+    all_ = pages(job)
+    lay = {x: catalog.asked(read_json(paths.layers(x, "config.json"))) for x in job["layers"]}
+    data = {"시트들": [{"시트": n, "행": [s.line(r) for r in range(1, s.R + 1) if s.filled(r)][:40 if n == job["now"].get("sheet") else 12]} for n, s in all_.items()],
+            "정보층": lay, "지금 고른 것": job["now"], "짚은 곳": job.get("pick") or "없음", "사용자의 말": job["text"]}
+    out = gateway.chat([{"role": "system", "content": PRE}, *(job.get("past") or []), {"role": "user", "content": json.dumps(data, ensure_ascii=False)}], json_schema=PRE_SCHEMA, point="sheet_role")
+    put = {k: out[k] for k, ok in (("sheet", out["sheet"] in all_), ("layer", out["layer"] in lay), ("kind", bool(out["kind"].strip()))) if ok and out[k] != job["now"].get(k)}
+    s = all_.get(put.get("sheet") or job["now"].get("sheet"))
+    a, z = out["header_from"], out["header_to"] or out["header_from"]
+    if s and 1 <= a <= z < s.R:
+        put["rows"] = {"header": [a, z], "data": {"start": z + 1, "end": s.R, "skip": []}}
+    return {"answer": out["answer"], "put": put}
+
+
+def guess(job):
     from core import paths
-    from parser.reader import read
-    raw = read(job["file"])
-    page, all_ = [], {}
-    for x in raw["sheets"]:
-        if "state" in x:
-            continue
-        s = all_[x["name"]] = Sheet({**raw, "sheets": [x]})
-        page.append({"시트": x["name"], "행": [s.line(r) for r in range(1, s.R + 1) if s.filled(r)][:20]})
+    from core.llm import gateway
+    from core.state import catalog
+    from core.state.config_grammar import read_json
+    all_ = pages(job)
+    page = [{"시트": n, "행": [s.line(r) for r in range(1, s.R + 1) if s.filled(r)][:20]} for n, s in all_.items()]
     lay = {x: catalog.asked(read_json(paths.layers(x, "config.json"))) for x in job["layers"]}
     out = gateway.chat([{"role": "system", "content": GUESS}, {"role": "user", "content": json.dumps({"시트들": page, "정보층": lay}, ensure_ascii=False)}],
                        json_schema=GUESS_SCHEMA, point="sheet_role")
+    home = {c: x for x in lay for c in read_json(paths.layers(x, "config.json")).get("categories") or {}}
+    if out["layer"]["value"] not in lay:                                  # 층 대신 그 안의 종류를 답하기도 한다
+        out["layer"]["value"] = home.get(out["layer"]["value"], "")
     ok = {"sheet": lambda v: v in all_, "layer": lambda v: v in lay, "kind": bool}
     for k, x in out.items():
-        said = k == "sheet" or any(s.has(x["quote"]) for s in all_.values())
+        said = k == "sheet" or any(x["quote"].strip() and (x["quote"].strip() in n or s.has(x["quote"])) for n, s in all_.items())
         if not ok[k](x["value"]) or not said:                             # 목록 밖이거나 근거가 원문에 없으면 제안하지 않는다
             x["value"] = ""
     return out
@@ -591,6 +630,8 @@ def run(job):
         return {"sheets": sheets(job)}
     if act == "guess":
         return {"guess": guess(job)}
+    if act == "pretalk":
+        return {"talk": pretalk(job)}
     w = Work(job)
     dec = dict(job.get("dec") or {})
     notes = job.get("notes")
@@ -602,7 +643,7 @@ def run(job):
         if act == "talk":
             return {"talk": w.talk(ans, sc, dec, job["text"], job.get("pick"), job.get("past") or [])}
         ans, sc, dec = w.edit(ans, sc, dec, job["ops"])
-    return {"draft": {"ans": ans, "sc": sc}, "dec": dec, "notes": notes, "state": w.state(ans, sc, dec)[0]}
+    return {"draft": {"ans": ans, "sc": sc}, "dec": dec, "notes": notes, "state": w.state(ans, sc, dec)[0], "raw": getattr(w, "raw", None), "raw_rows": getattr(w, "raw_rows", None)}
 
 
 def main():

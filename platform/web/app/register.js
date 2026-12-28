@@ -1,208 +1,313 @@
-// 양식 등록 1, 2단계 — 표의 모양과 열의 뜻. 상태는 모두 서버(/api/register)에 있다.
-// 클릭은 고침(op)이 되어 바로 들어가고, 말은 코파일럿이 같은 고침으로 바꿔 전과 후를 보인 뒤 눌러야 들어간다.
+// 양식 등록 1, 2단계 — 문서를 고정해 두고 그 위에서 묻고 고친다. 상태는 서버(/api/register)에 있다.
+// 고른 것은 화면과 온톨로지 그림에 먼저 그리고(L), 검사는 뒤에서 모아 보낸다(Q). 답이 오면 서버의 것으로 바꾼다.
 'use strict';
-let V = null, G = null, busy = '', note = '', pick = null, form = null, waiting = null, gridSig = '';
-const st = () => V?.state, C = c => st()?.cols.find(x => x.col === c), nm = c => c === '공정' ? '공정' : C(c)?.head.replace(/\s+/g, ' ') || `${c}열`;
-const span = a => a[0] === a[1] ? `${a[0]}행` : `${a[0]}~${a[1]}행`;
-const jo = (w, a, b) => { const c = w.charCodeAt(w.length - 1); return w + (c >= 0xac00 && c <= 0xd7a3 ? ((c - 0xac00) % 28 ? a : b) : b); };
-
-// ---------------------------------------------------------------- 뜻을 글로
-const TONE = {coord: 'c1', kind: 'c2', point: 'c2', value: 'c3', text: 'c4', meta: 'c5'};
-const say1 = (m, S = st()) => { const to = c => S.cols.find(x => x.col === c)?.head || (c ? c + '열' : '?');
-  return m.as === 'coord' ? S.choose.coords[m.name] : m.as === 'kind' ? `대상: ${m.name}` : m.as === 'point' ? `골격의 ${m.name}` :
-    m.as === 'value' ? `${to(m.to)}의 값${m.by_model ? '(모델마다)' : ''}` : m.as === 'text' ? `${to(m.to)}의 설명` : m.as === 'meta' ? '문서 정보' : '?'; };
-const says = (c, S = st()) => c.state === 'unsure' ? '모르겠음' : c.ms.length ? c.ms.map(m => say1(m, S)).join(', ') : '읽지 않음';
-const tone = c => c.state === 'unsure' ? 'cu' : c.ms.length ? TONE[c.ms[0].as] || '' : 'c0';
+let V = null, G = null, L = null, Q = [], sending = false, busy = '', note = '', form = null, waiting = null;
+let menu = null, hot = null, tab = 'map', at = -1, seeNote = 0;
+const st = () => L || V?.state, C = c => st()?.cols.find(x => x.col === c), nm = c => c === '공정' ? '공정' : C(c)?.head.replace(/\s+/g, ' ') || `${c}열`;
+const span = a => a[0] === a[1] ? `${a[0]}행` : `${a[0]}~${a[1]}행`, clone = x => JSON.parse(JSON.stringify(x));
 const BLANK = {'윗행과 같음': '윗행과 같음', '상위까지만 앎': '상위 공정까지만 앎', '값 없음': '값이 없는 것이 정상', '있어야 하는데 없음': '있어야 하는데 빠짐'};
+const keep = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem('reg:' + k)); localStorage.setItem('reg:' + k, JSON.stringify(v)); } catch { return null; } };
+const model = () => (V.models.includes(keep('model')) ? keep('model') : V.models[0]) || '';
+
+// ---------------------------------------------------------------- 스키마 이름으로 적기
+const role1 = m => m.as === 'coord' ? m.name : m.as === 'kind' || m.as === 'point' ? `${AS2[m.as]} · ${m.name}` : AS2[m.as];
+const roles = c => c.state === 'unsure' ? '미정' : c.ms.length ? c.ms.map(role1).join(', ') : 'skip';
+const tone = c => c.state === 'unsure' ? 'cu' : c.ms.length ? ROLE[AS2[c.ms[0].as]].cls : 'c0';
+const full = (c, S = st()) => roles(c) + c.ms.filter(m => m.to).map(m => ` → ${m.to} ${S.cols.find(x => x.col === m.to)?.head || ''}${m.by_model ? ' (모델마다)' : ''}`).join('') + (c.multi ? ', 한 칸에 여러 값' : '') + (c.blank && c.empty ? `, 빈칸은 ${BLANK[c.blank.m]}` : '');
 
 // ---------------------------------------------------------------- 서버
-async function post(act, body, say) {
+async function send(act, body) {
+  try { return await (await fetch((['sample', 'drop_sample'].includes(act) ? '/api/prepare/' : '/api/register/') + act, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({name: V.name, ...body})})).json(); }
+  catch { return {ok: false, why: '서버와 연결이 끊겼습니다. 저장된 내용은 남아 있습니다.'}; }
+}
+const got = d => { if (d.ok && d.view && 'rev' in d.view) V = d.view; if (!d.ok) note = d.why; return d; };
+async function act(name, body, say) {                               // 오래 걸리는 일 — 고치던 것을 다 보낸 뒤에 한다
   if (busy) return null;
-  busy = say || '처리하는 중입니다.'; note = ''; render();
-  let d;
-  try { d = await (await fetch((['sample', 'drop_sample'].includes(act) ? '/api/prepare/' : '/api/register/') + act, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({name: V.name, ...body})})).json(); }
-  catch { d = {ok: false, why: '서버와 연결이 끊겼습니다. 저장된 내용은 남아 있습니다.'}; }
-  busy = '';
-  if (d.ok && d.view && 'rev' in d.view) V = d.view;
-  if (!d.ok) note = d.why;
-  return d;
+  busy = say || '처리하는 중입니다.'; note = ''; menu = null; render();
+  while (sending || Q.length) { await flush(); await new Promise(r => setTimeout(r, 60)); }
+  const d = got(await send(name, body)); busy = ''; L = null;
+  if (!d.ok && name === 'ask') await refresh();
+  render(); llmPanel(); return d;
 }
-async function act(name, body, say) { const d = await post(name, body, say); render(); if (['judge', 'guess', 'edit', 'answer', 'ask'].includes(name)) llmPanel(); return d?.ok; }
-const edit = (ops, what) => act('edit', {ops: [].concat(ops), what}, '고치고 다시 검사하는 중입니다.');
+const refresh = async () => { try { const d = await (await fetch(`/api/register?name=${encodeURIComponent(V.name)}`, {cache: 'no-store'})).json(); if (d.rev) V = d; } catch { /* 연결 안내는 이미 보였다 */ } };
 
-// ---------------------------------------------------------------- 위: 표본, 정하기
-function setupBox() {
-  const s = V.setup, f = form ??= {sheet: s?.sheet || V.sheets.find(x => x.main)?.name || '', layer: s?.layer || '', kind: s?.kind || ''}, g = V.guess;
-  const hint = (k, t) => g ? `<p class="sub">${g[k].value ? `제안: <b>${esc(g[k].value)}</b> <button type="button" class="mini" data-take="${k}">이것으로</button><br>` : `제안 없음. `}${esc(g[k].why)}</p>` : '';
-  const same = s && s.sheet === f.sheet && s.layer === f.layer && s.kind === f.kind.trim();
-  return `<form id="setup" class="setup"><div class="three">
-    <div><b>읽을 시트</b><div class="opts">${V.sheets.map(x => `<label class="opt"><input type="radio" name="sheet" value="${esc(x.name)}" ${x.name === f.sheet ? 'checked' : ''} ${x.hidden ? 'disabled' : ''}>${esc(x.name)} <span class="sub">${x.hidden ? '숨긴 시트' : `글자 있는 칸 ${x.cells}`}</span></label>`).join('')}</div>${V.sheets.length > 1 ? hint('sheet') : ''}</div>
-    <div><b>정보층</b><div class="opts">${V.layers.map(x => `<label class="opt"><input type="radio" name="layer" value="${esc(x.name)}" ${x.name === f.layer ? 'checked' : ''}>${esc(x.name)} <span class="sub">${esc(x.cats.join(', '))}</span></label>`).join('')}</div>${hint('layer')}</div>
-    <div><label><b>문서 종류</b><input type="text" name="kind" value="${esc(f.kind)}" placeholder="예: 관리계획서" maxlength="60"></label>${hint('kind')}</div></div>
-    <div class="row"><button class="go" id="judge" ${busy || !V.llm ? 'disabled' : ''}>${st() && same ? '다시 판정' : '판정 시작'}</button>
-      <button type="button" id="guess" ${busy || !V.llm ? 'disabled' : ''}>제안 받기</button>
-      <span class="sub">${V.llm ? '둘 다 표본의 내용을 사내 LLM으로 보냅니다.' : 'LLM이 연결되어 있지 않습니다.'}${st() ? ' 다시 판정해도 직접 정한 것은 남습니다.' : ''}</span></div></form>`;
+function edit(ops, what) {
+  if (busy) return;
+  ops = [].concat(ops); Q.push({ops, what}); note = '';
+  if (V.state) { L = clone(st()); ops.forEach(o => guessOp(L, o)); }
+  else V.rows = {header: ops[0].header, data: ops[0].data};
+  render(); flush();
+}
+async function flush() {
+  if (sending || !Q.length) return;
+  sending = true; tools();
+  let lot = Q.splice(0), d = got(await send('edit', {ops: lot.flatMap(x => x.ops), what: lot.length > 1 ? `${lot[0].what} 외 ${lot.length - 1}건` : lot[0].what}));
+  if (!d.ok && lot.length > 1) { const bad = []; for (const x of lot) { d = got(await send('edit', x)); if (!d.ok) bad.push(`${x.what}: ${d.why}`); } note = bad.join(' / '); }
+  sending = false;
+  if (!d.ok) await refresh();
+  L = null; if (Q.length && V.state) { L = clone(V.state); Q.forEach(x => x.ops.forEach(o => guessOp(L, o))); }
+  render(); if (Q.length) flush(); else llmPanel();
 }
 
-// ---------------------------------------------------------------- 가운데: 정할 것
-function todoBox() {
-  const S = st(), out = [], at = c => c ? `<button class="mini" data-see="${c}">${c}열 보기</button>` : '';
-  for (const b of S.blocks) out.push(`<div class="problem"><b>${esc(b.title)}</b>${esc(b.why)}${b.hit.length ? `<details class="more"><summary>걸린 곳</summary>${b.hit.map(esc).join('<br>')}</details>` : ''}
-    <div class="row acts">${b.opts.map(o => `<button class="mini" data-key="${esc(b.key)}" data-i="${o.i}">${esc(o.label)}</button>`).join('')}${at(b.col)}</div></div>`);
-  for (const t of S.todo) {
-    const c = t.col, n = esc(nm(c));
-    if (t.kind === 'over') out.push(`<div class="ask1"><b>끝 행을 ${t.end}행으로 정했지만, 그 아래 ${t.rows.length}개 행도 읽히고 있습니다.</b>데이터와 모양이 같기 때문입니다. 같은 양식이라도 문서마다 행 수가 달라서 모양으로 가립니다.<br>${t.ex.map(([, x]) => esc(x)).join('<br>')}${t.rows.length > t.ex.length ? '<br>…' : ''}
-      <div class="row acts"><button class="mini" data-over="skip">이 행들은 읽지 않기</button><button class="mini" data-over="read">읽어도 됩니다</button></div></div>`);
-    if (t.kind === 'rows') out.push(`<div class="ask1"><b>글자가 있는데 읽지 않는 행이 ${t.rows.length}개 있습니다. 읽지 않아도 되나요?</b>${t.ex.map(([, x]) => esc(x)).join('<br>')}${t.rows.length > t.ex.length ? '<br>…' : ''}
-      <div class="row acts"><button class="mini" data-leave="${t.rows.join()}">네, 읽지 않아도 됩니다</button><button class="mini" data-seer="${t.rows[0]}">${t.rows[0]}행 보기</button></div></div>`);
-    if (t.kind === 'drop') out.push(`<div class="ask1"><b>${n} 열은 읽지 않으려고 합니다. 괜찮은가요?</b>${esc(t.text)}<div class="row acts"><button class="mini" data-skip="${c}">네, 읽지 않습니다</button><button class="mini" data-see="${c}">뜻 고르기</button></div></div>`);
-    if (t.kind === 'unsure') out.push(`<div class="ask1"><b>${n} 열은 무엇인가요?</b>${esc(t.text)}<div class="row acts"><button class="mini" data-see="${c}">뜻 고르기</button><button class="mini" data-skip="${c}">읽지 않기</button></div></div>`);
-    if (t.kind === 'carry') out.push(`<div class="ask1"><b>${n} 열의 빈칸 ${t.n}개는 윗행과 같다는 뜻인가요?</b>${t.rows.join(', ')}행${t.n > t.rows.length ? ' 등' : ''}이 비어 있습니다. LLM은 그렇게 보았지만, 맞는지는 직접 정해 주세요.
-      <div class="row acts"><button class="mini" data-blank="${c}" data-m="윗행과 같음">네, 윗행과 같습니다</button><button class="mini" data-blank="${c}" data-m="값 없음">아니요, 값이 없는 것입니다</button><button class="mini" data-blank="${c}" data-m="있어야 하는데 없음">빠뜨린 것입니다</button>${at(c)}</div></div>`);
-    if (t.kind === 'loose') out.push(`<div class="ask1"><b>${jo(n, '이', '가')} 아직 어디에도 이어지지 않았습니다.</b>${t.opts.length ? '어떻게 이을지 골라 주세요. 설정에서 허용한 관계만 나옵니다.' : S.proc ? '지금 표의 다른 열과 이을 수 있는 관계가 층 설정에 없습니다.' : '이 표에서 공정을 알려 주는 열을 찾지 못했습니다. 있으면 그 열의 뜻을 「공정」으로 정해 주세요. 공정이 열이 아니라 제목 행이나 시트 이름에 적혀 있으면 다음 단계의 전용 읽기 코드가 필요합니다.'}
-      <div class="row acts">${t.opts.map(o => `<button class="mini" data-edge="${esc(o.join('|'))}">${esc(nm(o[0]))} → ${esc(o[1])} → ${esc(nm(o[2]))}</button>`).join('')}${at(c)}</div></div>`);
-    if (t.kind === 'clash') out.push(`<div class="ask1"><b>${n}: 같은 대상에 값이 둘 이상인 곳이 ${t.n}곳 있습니다.</b>${esc(t.text)}<div class="row acts"><button class="mini" data-keep="${c}">그대로 두기</button>${at(c)}</div></div>`);
+// 고른 것을 서버의 답보다 먼저 그리기 위한 어림. 맞는지는 서버가 다시 정한다.
+const catOf = (S, id) => id === '공정' ? (S.cols.some(c => c.ms.some(m => m.name === 'process_ref' || m.name === 'process_group')) ? S.choose.process : null) : S.cols.find(c => c.col === id)?.ms.find(m => m.as === 'kind' || m.as === 'point')?.name;
+function links(S, c) {
+  const me = catOf(S, c), out = []; if (!me) return out;
+  for (const k of ['공정', ...S.cols.map(x => x.col)]) { const o = k !== c && catOf(S, k); if (o) for (const p of S.choose.rels) { if (p.src === me && p.dst === o) out.push([c, p.rel, k]); if (p.src === o && p.dst === me) out.push([k, p.rel, c]); } }
+  return out.filter(t => !S.edges.some(e => e.a === t[0] && e.rel === t[1] && e.b === t[2]));
+}
+function guessOp(S, o) {
+  const c = S.cols.find(x => x.col === o.col), done = (...k) => { S.todo = S.todo.filter(t => !(k.includes(t.kind) && (t.col === o.col || !o.col))); };
+  if (o.do === 'col') {
+    if (o.as === 'coord') S.cols.forEach(x => { if (x !== c && x.ms.some(m => m.name === o.name && m.as === 'coord')) Object.assign(x, {ms: [], state: 'unsure'}); });
+    c.ms = o.as === 'skip' ? [] : [{as: o.as, name: o.name || '', to: o.to || '', by_model: !!o.by_model, field: o.as === 'coord' ? o.name : c.ms[0]?.as !== 'coord' && c.ms[0]?.field || c.head.replace(/[^\wㄱ-힣]+/g, '_')}];
+    c.state = o.as === 'skip' ? 'skip' : 'read'; c.lock = true; if (o.as === 'skip') c.blank = null;
+    S.edges = S.edges.filter(e => ![e.a, e.b].includes(o.col) || S.choose.rels.some(p => p.rel === e.rel && p.src === catOf(S, e.a) && p.dst === catOf(S, e.b)));
+    if (o.as === 'kind' && !S.edges.some(e => [e.a, e.b].includes(o.col))) { const n = links(S, o.col).filter(t => t.includes('공정')); if (n.length === 1) S.edges.push({a: n[0][0], rel: n[0][1], b: n[0][2]}); }
+    S.blocks = S.blocks.filter(b => b.col !== o.col); done('unsure', 'drop', 'loose', 'carry', 'clash');
+    const e = S.todo.find(t => t.kind === 'empty'); if (e) { e.cols = e.cols.filter(x => x !== o.col); if (!e.cols.length) S.todo.splice(S.todo.indexOf(e), 1); else e.col = e.cols[0]; }
+  } else if (o.do === 'blank') { c.blank = {m: o.meaning, ok: true, lock: true}; done('carry'); }
+  else if (o.do === 'multi') c.multi = o.on;
+  else if (o.do === 'ok') c.lock = true;
+  else if (o.do === 'keep') done('clash');
+  else if (o.do === 'leave') S.todo = S.todo.filter(t => t.kind !== 'rows');
+  else if (o.do === 'edge_add') { S.edges.push({a: o.col, rel: o.rel, b: o.other, lock: true}); S.todo = S.todo.filter(t => !(t.kind === 'loose' && [o.col, o.other].includes(t.col))); }
+  else if (o.do === 'edge_del') S.edges = S.edges.filter(e => !(e.a === o.col && e.rel === o.rel && e.b === o.other));
+  else if (o.do === 'rows') Object.assign(S.rows, {header: o.header, ...o.data, lock: true});
+  else if (o.do === 'opt') S.blocks = S.blocks.filter(b => b.key !== o.key);
+}
+
+// ---------------------------------------------------------------- 위: 정하기
+const FIELD = {sheet: '시트', layer: '정보층', kind: '문서 종류'};
+function setup() {
+  const B = $('setup');
+  if (!V.applied) { B.innerHTML = '<div class="problem"><b>준비가 끝나지 않았습니다.</b>층 설정과 공정 골격을 먼저 적용해야 합니다.</div><p><a class="go" href="/prepare">준비 화면으로</a></p>'; return; }
+  const f = form ??= {sheet: '', layer: '', kind: '', ...(V.form || V.setup)}, g = V.guess, s = V.setup, same = s && ['sheet', 'layer', 'kind'].every(k => s[k] === f[k].trim());
+  const cls = k => g?.[k]?.put && g[k].value === f[k] ? 'got' : note && !f[k] ? 'need' : '', off = busy ? 'disabled' : '', opt = (v, t, on, d) => `<option value="${esc(v)}" ${on ? 'selected' : ''} ${d ? 'disabled' : ''}>${esc(t)}</option>`;
+  B.innerHTML = `<form id="sform">
+    <label>표본<select name="sample" ${off}>${V.samples.map(n => opt(n, n, n === V.name)).join('') || '<option>없음</option>'}<option value="+">표본 넣기…</option>${V.name ? '<option value="-">이 표본 빼기…</option>' : ''}</select></label>
+    ${V.sheets ? `<label class="${cls('sheet')}">시트<select name="sheet" ${off}>${opt('', '고르세요', !f.sheet)}${V.sheets.map(x => opt(x.name, x.name + (x.hidden ? ' (숨긴 시트)' : ''), x.name === f.sheet, x.hidden)).join('')}</select></label>
+    <label class="${cls('layer')}">정보층<select name="layer" ${off}>${opt('', '고르세요', !f.layer)}${V.layers.map(x => opt(x.name, `${x.name} (${x.cats.join(', ')})`, x.name === f.layer)).join('')}</select></label>
+    <label class="${cls('kind')}">문서 종류<input type="text" name="kind" value="${esc(f.kind)}" placeholder="부르는 이름" maxlength="60" ${off}></label>
+    <button type="button" id="guess" ${busy || !V.llm ? 'disabled' : ''} title="비어 있는 칸을 LLM이 채워 봅니다">추천</button>
+    <label>LLM 모델<select name="model" ${off} title="추천, 판정, 코파일럿에 모두 씁니다">${V.models.map(m => opt(m, m, m === model())).join('') || '<option>연결 안 됨</option>'}</select></label>
+    <button class="go" id="judge" ${busy || !V.llm ? 'disabled' : ''} title="표본의 내용을 사내 LLM으로 보냅니다">${V.state && same ? '다시 판정' : '판정 시작'}</button>` : ''}</form>
+    ${g && !V.state ? `<div class="says" role="status">${['sheet', 'layer', 'kind'].map(k => `<div><b>${FIELD[k]}</b>${g[k].put ? `「${esc(g[k].value)}」을(를) 넣었습니다.` : g[k].value === f[k] ? '고르신 것과 추천이 같습니다.' : g[k].value ? `추천은 「${esc(g[k].value)}」이고, 먼저 고른 것은 그대로 두었습니다.` : '고르지 못했습니다. 직접 정해 주세요.'} <span class="sub">${esc(g[k].why)}</span></div>`).join('')}<div class="sub">아직 판정한 것은 아닙니다. 칸을 확인하고 「판정 시작」을 누르면 header와 열의 역할이 표시됩니다.</div></div>` : ''}`;
+}
+
+// ---------------------------------------------------------------- 정할 것: 문서의 자리(열, 행)마다
+const nums = t => [...String(t).matchAll(/(\d+)(?:\s*[~-]\s*(\d+))?/g)].flatMap(m => Array.from({length: Math.min(300, (m[2] || m[1]) - m[1] + 1)}, (_, i) => +m[1] + i));
+function asks() {
+  const S = st(); if (!S) return [];
+  return [...S.todo.filter(t => t.rows && t.kind !== 'carry').map(t => ({...t, r: t.rows[0]})), ...[...S.blocks.map(b => ({...b, kind: 'block'})), ...S.todo.filter(t => t.col)].sort((a, b) => Sheet.idx(a.col || 'A') - Sheet.idx(b.col || 'A'))];
+}
+const B = (d, t, go) => `<button class="mini${go ? ' go' : ''}" ${d}>${t}</button>`;
+function askHtml(t) {
+  const n = esc(nm(t.col)), q = (b, x, acts, c = '') => `<div class="q ${c}"><b>${b}</b>${x}<div class="row">${acts}</div></div>`, ex = t.ex?.map(([, x]) => esc(x)).join('<br>');
+  switch (t.kind) {
+    case 'block': return q(esc(t.title), `${esc(t.why)}${t.hit.length ? `<details class="more"><summary>걸린 곳</summary>${t.hit.map(esc).join('<br>')}</details>` : ''}`, t.opts.map(o => B(`data-key="${esc(t.key)}" data-i="${o.i}"`, esc(o.label))).join(''));
+    case 'unsure': return q('LLM이 정하지 못했습니다. 아래에서 역할을 골라 주세요.', esc(t.text), '');
+    case 'empty': return q(`이 표본에 값이 하나도 없는 열이 ${t.cols.length}개 있습니다.`, `${t.cols.map(c => `${c} ${esc(nm(c))}`).join(', ')}<br>쓸 열이면 역할을 정하고, 아니면 읽지 않아도 됩니다.`, B(`data-skips="${t.cols.join()}"`, '모두 skip으로') + B(`data-skip="${t.col}"`, '이 열만 skip으로'));
+    case 'drop': return q('LLM이 이 열을 읽지 않으려고 합니다. 괜찮은가요?', esc(t.text), B(`data-skip="${t.col}"`, '네, 읽지 않습니다'));
+    case 'carry': return q(`빈칸 ${t.n}개는 윗행과 같다는 뜻인가요?`, `${t.rows.join(', ')}행${t.n > t.rows.length ? ' 등' : ''}이 비어 있습니다. LLM은 그렇게 보았지만 직접 정해 주세요.`, B(`data-blank="${t.col}" data-m="윗행과 같음"`, '네, 윗행과 같습니다') + B(`data-blank="${t.col}" data-m="값 없음"`, '값이 없는 것입니다') + B(`data-blank="${t.col}" data-m="있어야 하는데 없음"`, '빠뜨린 것입니다'));
+    case 'loose': return q('이 대상이 아직 어디에도 이어지지 않았습니다.', t.opts.length ? '설정에서 허용한 관계 가운데 고르세요. 오른쪽 그림의 초록 점선을 눌러도 됩니다.' : st().proc ? '지금 다른 열과 이을 수 있는 관계가 설정에 없습니다.' : '이 표에 <span class="pill c1">process_ref</span>(공정 이름)로 정한 열이 없습니다. 공정이 적힌 열이 있으면 그 역할로 정해 주세요. 공정이 제목 행이나 시트 이름에 적혀 있으면 다음 단계의 전용 읽기 코드가 필요합니다.',
+      t.opts.map(o => B(`data-edge="${esc(o.join('|'))}"`, `${esc(nm(o[0]))} → ${esc(o[1])} → ${esc(nm(o[2]))}`)).join(''));
+    case 'clash': return q(`같은 대상에 값이 둘 이상인 곳이 ${t.n}곳 있습니다.`, esc(t.text), B(`data-keep="${t.col}"`, '그대로 두기'));
+    case 'rows': return q(`글자가 있는데 읽지 않는 행이 ${t.rows.length}개 있습니다. 읽지 않아도 되나요?`, ex, B(`data-leave="${t.rows.join()}"`, '네, 읽지 않아도 됩니다'));
+    case 'over': return q(`끝 행을 ${t.end}행으로 정했지만 그 아래 ${t.rows.length}개 행도 읽히고 있습니다.`, `데이터와 모양이 같기 때문입니다. 같은 양식이라도 문서마다 행 수가 달라서 모양으로 가립니다.<br>${ex}`, B('data-over="skip"', '이 행들은 읽지 않기') + B('data-over="read"', '읽어도 됩니다'));
   }
-  const N = V.notes;
-  return `<section id="todo"><h2>정할 것 ${S.blocks.length + S.todo.length}개</h2>${out.join('') || '<p class="done">남은 것이 없습니다.</p>'}
-    ${N?.length ? `<details class="more" open><summary>참고: 한 행이 한 건이 아닌 곳이 있는 것 같습니다 (${N.length})</summary>${N.map(x => `<p>${esc(x.what)} <span class="sub">${esc(x.rows)}행, 「${esc(x.quote.slice(0, 60))}」</span></p>`).join('')}<p class="sub">LLM이 본 것이라 틀릴 수 있습니다. 이런 곳을 바르게 읽는 일은 다음 단계에서 이 양식 전용 읽기 코드로 처리합니다.</p></details>` : ''}
-    ${N === null ? '<p class="sub">표의 모양을 따로 살피는 일은 LLM이 답하지 않아 건너뛰었습니다.</p>' : ''}</section>`;
-}
-function relBox() {
-  const S = st();
-  return `<details class="more rel"><summary>관계 ${S.edges.length}개</summary>${S.edges.map(e => `<div class="row">${esc(nm(e.a))} → <b>${esc(e.rel)}</b> → ${esc(nm(e.b))}${e.lock ? '<span class="tag">직접 정함</span>' : ''}<button class="mini" data-cut="${esc([e.a, e.rel, e.b].join('|'))}">빼기</button></div>`).join('') || '<p class="sub">없습니다.</p>'}</details>`;
+  return '';
 }
 
-// ---------------------------------------------------------------- 열, 행 고치기
-function pickBox() {
-  if (!pick) return '<div class="pickbox"><span class="sub">표에서 열 머리나 행 번호를 누르면 여기서 바꿀 수 있습니다.</span></div>';
-  const S = st(), H = S.choose;
-  if (pick.r) {
-    const r = pick.r, R = S.rows, b = (k, t, on) => `<button class="mini" data-row="${k}" aria-pressed="${!!on}">${t}</button>`;
-    return `<div class="pickbox"><b>${r}행을 무엇으로 읽을까요?</b><div class="row acts">${b('h1', 'header 첫 행', r === R.header[0])}${b('h2', 'header 끝 행', r === R.header[1])}${b('d1', '데이터 첫 행', r === R.start)}${b('d2', '데이터 끝 행', r === R.end)}
-      ${r >= R.start && r <= R.end ? b('skip', R.skip.includes(r) ? '다시 읽기' : '이 행은 건너뛰기', R.skip.includes(r)) : ''}<button class="mini" data-close="1">닫기</button></div>
-      <p class="sub">header 행을 바꾸면 열 이름이 달라져 LLM이 열의 뜻을 다시 판정합니다. 직접 정한 것은 남습니다.</p></div>`;
+// ---------------------------------------------------------------- 메뉴: 열 머리와 행 번호 아래로 열린다
+const mine = m => asks().filter(t => m.c ? t.col === m.c || t.kind === 'empty' && t.cols.includes(m.c) : m.r ? t.r && t.rows.includes(m.r) : t === asks()[m.q]);
+function menuHtml() {
+  const S = st(), qs = mine(menu).map(askHtml).join('');
+  if (menu.r) {
+    const r = menu.r, R = S?.rows || {header: V.rows?.header || [0, 0], start: V.rows?.data.start, end: V.rows?.data.end, skip: []}, b = (k, t, w, on) => `<button class="r" data-row="${k}" aria-pressed="${!!on}"><span>${t}</span><small>${w}</small></button>`;
+    const ns = (V.notes || []).filter(n => nums(n.rows).includes(r)).map(n => `<div class="q info"><b>참고</b>${esc(n.what)} <span class="sub">LLM이 본 것이라 틀릴 수 있습니다. 이런 행을 바르게 읽는 일은 다음 단계의 전용 읽기 코드가 합니다.</span></div>`).join('');
+    return `<h3>${r}행</h3>${qs}${ns}${b('h', 'header로', '이 한 행이 열 이름', r === R.header[0] && r === R.header[1])}${b('h1', 'header 첫 행', 'header가 여러 줄일 때', r === R.header[0] && R.header[0] !== R.header[1])}${b('h2', 'header 끝 행', '', r === R.header[1] && R.header[0] !== R.header[1])}
+      ${b('d1', '데이터 첫 행', '', r === R.start)}${b('d2', '데이터 끝 행', '', r === R.end)}${S && r >= R.start && r <= R.end ? b('skip', R.skip.includes(r) ? '다시 읽기' : '읽지 않기', '이 행은 데이터가 아님', R.skip.includes(r)) : ''}
+      <div class="foot">${B(`data-hr="${r}"`, '화면에서 숨기기')}<span class="sub">숨겨도 읽는 방법은 바뀌지 않습니다.${S ? ' header를 바꾸면 LLM이 열을 다시 판정합니다.' : ''}</span></div>`;
   }
-  const c = C(pick.c), m = c.ms[0] || {}, f = pick.f ??= {as: c.state === 'unsure' ? '' : m.as || 'skip', name: m.name || '', to: m.to || '', by: !!m.by_model};
-  const tos = S.cols.filter(x => x.col !== c.col && x.ms.some(y => y.as === 'kind' || y.as === 'point')), sel = (id, lab, os, v) => `<label>${lab}<select id="${id}"><option value="">고르세요</option>${os.map(([a, t]) => `<option value="${esc(a)}" ${a === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`;
-  const AS = [['coord', '공정 위치를 알려 주는 열'], ['kind', '값마다 따로 세우는 대상'], ['value', '다른 열에 붙는 값 (비교, 검색할 것)'], ['text', '다른 열에 붙는 설명 글'], ['meta', '문서 정보 (그래프에 넣지 않음)'], ['skip', '읽지 않음']];
-  if (m.as === 'point') AS.splice(2, 0, ['point', '이미 골격에 있는 대상을 가리킴']);
-  const ok = f.as && (!['coord', 'kind', 'point'].includes(f.as) || f.name) && (!['value', 'text'].includes(f.as) || f.to);
-  return `<div class="pickbox"><b>${c.col}열 ${esc(c.head)}</b> <span class="sub">지금: ${esc(says(c))}${c.lock ? ' (직접 정함)' : ''}${c.quote ? `. 근거: 「${esc(c.quote.slice(0, 50))}」` : ''}${c.why ? `. ${esc(c.why)}` : ''}</span>
-    <div class="fields">${sel('fas', '이 열의 뜻', AS, f.as)}
-      ${f.as === 'coord' ? sel('fname', '무엇의 위치', Object.entries(H.coords), f.name) : ''}
-      ${f.as === 'kind' || f.as === 'point' ? sel('fname', '종류', Object.keys(H.cats).map(k => [k, k]), f.name) : ''}
-      ${f.as === 'value' || f.as === 'text' ? sel('fto', '어느 열에 붙나요', tos.map(x => [x.col, `${x.col}열 ${nm(x.col)}`]), f.to) : ''}
-      ${c.ms.length ? sel('fblank', `빈칸의 뜻 (빈칸 ${c.empty}개)`, H.blanks.map(k => [k, BLANK[k] || k]), c.blank?.m) : ''}</div>
-    ${f.as === 'value' ? `<label class="chk"><input type="checkbox" id="fby" ${f.by ? 'checked' : ''}>모델이나 라인에 따라 값이 다릅니다</label>` : ''}
-    ${c.ms.length ? `<label class="chk"><input type="checkbox" id="fmulti" ${c.multi ? 'checked' : ''}>한 칸에 값이 여러 개 들어 있습니다</label>` : ''}
-    ${['kind', 'point'].includes(f.as) && H.cats[f.name] ? `<details class="more"><summary>${esc(f.name)}의 정의</summary>${esc(H.cats[f.name])}</details>` : ''}
-    ${['value', 'text'].includes(f.as) && !tos.length ? '<p class="err">붙일 대상이 되는 열이 없습니다. 대상 열을 먼저 정해 주세요.</p>' : ''}
-    <div class="row acts"><button class="go mini" id="fgo" ${ok ? '' : 'disabled'}>이 뜻으로 정하기</button>${c.lock || c.state === 'unsure' ? '' : '<button class="mini" id="fok">지금 판정이 맞음</button>'}<button class="mini" data-close="1">닫기</button></div></div>`;
+  if (menu.q !== undefined) return qs;
+  const c = C(menu.c);
+  if (!c) return `<h3>${menu.c}열</h3><p>「판정 시작」을 누르면 열마다 역할이 정해지고 여기서 바꿀 수 있습니다. 판정하기 전에는 행 번호를 눌러 header 행을 정해 둘 수 있습니다.</p><div class="foot">${B(`data-hc="${menu.c}"`, '화면에서 숨기기')}</div>`;
+  const m = c.ms[0] || {}, H = S.choose, now = c.state === 'unsure' ? '' : m.as || 'skip';
+  const r = (as, name, to, label, what, dis) => `<button class="r" data-as="${as}" data-name="${esc(name || '')}" data-to="${to || ''}" ${dis ? 'disabled' : ''} aria-pressed="${now === as && (m.name || '') === (name || '') && (m.to || '') === (to || '')}"><span class="pill ${ROLE[AS2[as]].cls}">${esc(label)}</span><small>${esc(what)}</small></button>`;
+  const tos = S.cols.filter(x => x.col !== c.col && x.ms.some(y => y.as === 'kind' || y.as === 'point')), cut = t => t.length > 60 ? t.slice(0, 59) + '…' : t;
+  const es = S.edges.filter(e => e.a === c.col || e.b === c.col), more = now === 'kind' ? links(S, c.col) : [];
+  return `<h3>${c.col} ${esc(c.head)}</h3><p class="sub" style="margin:0">${c.ms[0]?.field ? `필드 이름 <code>${esc(c.ms[0].field)}</code>. ` : ''}${c.ex.length ? `값: ${esc(c.ex.map(x => x.slice(0, 24)).join(', '))}` : '값이 없습니다'}</p>${qs}
+    ${c.why && !qs && !c.lock ? `<p class="sub" style="margin:4px 0">LLM의 까닭: ${esc(c.why)}</p>` : ''}
+    <h4>entity: ${esc(ROLE.entity.what)}</h4>${Object.entries(H.cats).map(([k, w]) => r('kind', k, '', k, cut(w))).join('')}${m.as === 'point' ? r('point', m.name, '', `anchor · ${m.name}`, ROLE.anchor.what) : ''}
+    <h4>attribute: ${esc(ROLE.attribute.what)}</h4>${tos.map(x => r('value', '', x.col, `attribute → ${x.col}`, `${x.head}에 붙는 값`)).join('') || '<small class="sub">붙일 entity 열이 아직 없습니다. entity를 먼저 정해 주세요.</small>'}
+    <h4>content: ${esc(ROLE.content.what)}</h4>${tos.map(x => r('text', '', x.col, `content → ${x.col}`, `${x.head}에 붙는 글`)).join('') || '<small class="sub">위와 같습니다.</small>'}
+    <h4>좌표: ${esc(ROLE.coord.what)}</h4>${Object.entries(COORDS).map(([k, w]) => r('coord', k, '', k, w)).join('')}
+    <h4>그 밖</h4>${r('meta', '', '', 'meta', ROLE.meta.what)}${r('skip', '', '', 'skip', ROLE.skip.what)}
+    ${c.ms.length ? `<label style="margin:10px 0 0">빈칸의 뜻 (빈칸 ${c.empty}개)<select data-set="blank"><option value="">정하지 않음</option>${H.blanks.map(k => `<option value="${esc(k)}" ${c.blank?.m === k ? 'selected' : ''}>${esc(BLANK[k] || k)}</option>`).join('')}</select></label>
+    ${m.as === 'value' ? `<label class="chk"><input type="checkbox" data-set="by" ${m.by_model ? 'checked' : ''}>모델이나 라인(context)마다 값이 다릅니다</label>` : ''}<label class="chk"><input type="checkbox" data-set="multi" ${c.multi ? 'checked' : ''}>한 칸에 값이 여러 개 들어 있습니다</label>` : ''}
+    ${es.length || more.length ? `<h4>관계</h4>${es.map(e => `<div class="row" style="margin:2px 0">${esc(nm(e.a))} → <b>${esc(e.rel)}</b> → ${esc(nm(e.b))} ${B(`data-cut="${esc([e.a, e.rel, e.b].join('|'))}"`, '빼기')}</div>`).join('')}${more.map(t => B(`data-edge="${esc(t.join('|'))}"`, `＋ ${esc(nm(t[0]))} → ${esc(t[1])} → ${esc(nm(t[2]))}`)).join(' ')}` : ''}
+    <div class="foot">${!c.lock && c.state !== 'unsure' ? B('data-okc="1"', '지금 역할이 맞음') : c.lock ? '<span class="tag">직접 정함. 다시 판정해도 남습니다</span>' : ''}${B(`data-hc="${c.col}"`, '화면에서 숨기기')}</div>`;
+}
+function place() {
+  const M = $('menu'); if (!menu || M.hidden) return;
+  const el = menu.c ? document.querySelector(`.grid thead th[data-c="${menu.c}"]`) : menu.r ? document.querySelector(`.grid th.r[data-r="${menu.r}"]`) : $('next'); if (!el) return;
+  const b = el.getBoundingClientRect(), g = document.querySelector('.gridbox').getBoundingClientRect(), y = menu.r ? Math.min(Math.max(b.top, g.top), g.bottom - 60) : b.bottom + 4;
+  const h = innerHeight - 42 - y, up = h < 260; M.style.maxHeight = `${Math.max(220, up ? innerHeight - 60 : h)}px`;
+  M.style.left = `${Math.max(8, Math.min(menu.r ? b.right + 6 : b.left, innerWidth - M.offsetWidth - 8))}px`; M.style.top = `${up ? Math.max(8, innerHeight - 42 - M.offsetHeight) : y}px`;
+}
+function drawMenu() { const M = $('menu'), y = M.scrollTop; M.hidden = !menu || !!busy; if (M.hidden) return; M.innerHTML = menuHtml(); place(); M.scrollTop = M.dataset.k === JSON.stringify(menu) ? y : 0; M.dataset.k = JSON.stringify(menu); }
+function open(m, move) {
+  const hd = hidden(); if (m && (m.c ? hd.c.includes(m.c) : hd.r.includes(m.r))) { setHidden({r: hd.r.filter(x => x !== m.r), c: hd.c.filter(x => x !== m.c)}); tools(); doc(); }   // 숨긴 곳을 가리키면 다시 보인다
+  menu = m; document.querySelectorAll('.grid .on').forEach(x => x.classList.remove('on'));
+  const g = document.querySelector('.gridbox');
+  if (g && m?.c) { const h = g.querySelector(`th[data-c="${m.c}"]`); if (h && (move || h.offsetLeft < g.scrollLeft + 74 || h.offsetLeft + h.offsetWidth > g.scrollLeft + g.clientWidth)) g.scrollLeft = Math.max(0, h.offsetLeft - 160); h?.classList.add('on'); }
+  if (g && m?.r) { const h = g.querySelector(`th.r[data-r="${m.r}"]`); if (h && move) g.scrollTop = Math.max(0, h.offsetTop - 150); h?.parentNode.classList.add('on'); }
+  drawMenu(); talkPick();
 }
 
-// ---------------------------------------------------------------- 원문
-function marks() {
-  const S = st(); if (!S) return {};
-  const R = S.rows, un = new Set(R.unread);
-  return {
-    head: c => { const x = C(c); return `<button aria-pressed="${pick?.c === c}"><span>${c}</span><b>${x ? esc(says(x)) : ''}</b>${x?.lock ? '<i>직접 정함</i>' : ''}</button>`; },
-    col: c => { const x = C(c); return (x ? tone(x) : '') + (pick?.c === c ? ' on' : ''); },
-    row: r => ({cls: (r >= R.header[0] && r <= R.header[1] ? 'hd' : r < R.header[0] ? 'pre' : R.skip.includes(r) || un.has(r) || r > R.end && !un.has(r) ? 'off' : '') + (pick?.r === r ? ' on' : ''),
-      tag: r >= R.header[0] && r <= R.header[1] ? 'header' : r === R.start ? '시작' : r === R.end ? '끝' : R.skip.includes(r) || un.has(r) ? '안 읽음' : '', title: '누르면 바꿀 수 있습니다'}),
-  };
+// ---------------------------------------------------------------- 원문과 그 위의 줄
+const hidden = () => keep('hide:' + V.name + ':' + (st() ? V.setup.sheet : form?.sheet)) || {r: [], c: []}, setHidden = h => keep('hide:' + V.name + ':' + (st() ? V.setup.sheet : form?.sheet), h);
+const blanks = () => st() ? st().cols.filter(c => !c.ex.length).map(c => c.col) : Sheet.empty(sheetNow());
+const sheetNow = () => G?.sheets.find(x => x.name === (st() ? V.setup.sheet : form?.sheet));
+function tools() {
+  const T = $('tools'), S = st(), s = sheetNow(); if (!s) { T.innerHTML = ''; return; }
+  const q = asks(), h = hidden(), n = V.notes || [], e = blanks().filter(c => !h.c.includes(c)), R = S?.rows, un = S ? S.cols.filter(c => c.state === 'unsure').length : 0;
+  T.innerHTML = `${!S ? `<span>${V.rows ? `header를 ${span(V.rows.header)}으로 정해 두었습니다.` : '행 번호를 누르면 header 행을 미리 정해 둘 수 있습니다. 정하지 않으면 LLM이 찾습니다.'}</span>` : `${q.length ? `<button id="next" class="mini q">정할 것 ${q.length}개 · 다음 ▶</button>` : '<span class="ok">✓ 정할 것이 없습니다</span>'}
+    <span class="sub">header ${span(R.header)}, 데이터 ${R.start}~${R.end}행. ${S.cols.length}개 열 가운데 ${S.cols.filter(c => c.state === 'read').length}개 읽음${un ? `, 미정 ${un}개` : ''}</span>${n.length ? B('id="notes"', `참고 ${n.length}`) : ''}`}
+    ${sending ? '<span class="sub">검사하는 중…</span>' : ''}<span class="gap"></span>
+    ${h.r.length || h.c.length ? B('id="showall"', `숨긴 ${[h.r.length && `행 ${h.r.length}`, h.c.length && `열 ${h.c.length}`].filter(Boolean).join(', ')} 다시 보이기`) : ''}${e.length ? B('id="hideempty"', `값 없는 열 ${e.length}개 숨기기`) : ''}
+    ${S ? `${B('id="undo"' + (V.undo.length && !sending ? ` title="${esc(V.undo[0])}"` : ' disabled'), '되돌리기')}${B('id="cmp"' + (V.runs?.length > 1 ? '' : ' disabled title="다른 모델을 골라 한 번 더 판정하면 견주어 볼 수 있습니다"'), '모델 비교')}` : ''}`;
 }
-function grid() {
-  const s = G?.sheets.find(x => x.name === (st() ? V.setup.sheet : form?.sheet)); if (!s) return '';
-  const S = st(), off = S?.cols.filter(c => c.state === 'skip' && c.ex.length) || [];
-  return `<section id="gridsec"><div class="row"><h2>원문</h2>${S ? `<span class="sub">header ${span(S.rows.header)}, 데이터 ${S.rows.start}~${S.rows.end}행. 읽는 행 ${S.rows.read}개${S.rows.unread.length ? `, 읽지 않는 행 ${S.rows.unread.length}개` : ''}${off.length ? `, 읽지 않는 열 ${off.map(c => c.col).join(', ')}` : ''}</span>` : ''}</div>
-    ${S ? `<div class="legend"><span class="c1">공정 위치</span><span class="c2">대상</span><span class="c3">값</span><span class="c4">설명</span><span class="c5">문서 정보</span><span class="cu">모르겠음</span><span class="c0">읽지 않음</span></div>${pickBox()}` : ''}${Sheet.html(s, marks())}</section>`;
+function doc() {
+  const D = $('doc'), s = sheetNow(), S = st();
+  if (!V.samples.length) { D.innerHTML = '<div id="drop" tabindex="0" role="button"><b>표본 엑셀 파일을 놓거나 눌러서 고르세요</b><span>프로젝트 폴더에만 저장됩니다. 넣는 것만으로는 LLM에 보내지 않습니다.</span></div>'; return; }
+  if (!s) { D.innerHTML = V.name ? '<p class="sub">시트를 고르면 원문이 보입니다.</p>' : ''; return; }
+  const box = document.querySelector('.gridbox'), y = box && box.dataset.s === V.name + s.name && [box.scrollLeft, box.scrollTop], h = hidden(), q = asks(), R = S?.rows || (V.rows ? {header: V.rows.header, start: V.rows.data.start, end: V.rows.data.end, skip: V.rows.data.skip, unread: []} : null);
+  const need = new Set(q.flatMap(t => t.kind === 'empty' ? t.cols : t.col || [])), rows = new Set(q.flatMap(t => t.r ? t.rows : [])), ns = new Set((V.notes || []).flatMap(n => nums(n.rows))), un = new Set(R?.unread);
+  D.innerHTML = Sheet.html(s, {hideR: new Set(h.r), hideC: new Set(h.c), min: S ? 132 : 64,
+    head: c => { const x = C(c); return `<span class="let"><span>${c}</span>${need.has(c) ? '<span class="need">?</span>' : x?.lock ? '<span class="lk">✓</span>' : ''}</span>${x ? `<span class="nm">${esc(x.head)}</span><button class="rb" aria-haspopup="true">${esc(roles(x))}</button>${x.ms[0]?.to ? `<span class="to">→ ${x.ms[0].to} ${esc(nm(x.ms[0].to))}</span>` : ''}` : S ? '' : '<button class="rb" hidden></button>'}`; },
+    col: c => { const x = C(c); return x ? tone(x) + (menu?.c === c ? ' on' : '') : ''; },
+    row: r => !R ? {cls: menu?.r === r ? 'on' : ''} : {cls: (r >= R.header[0] && r <= R.header[1] ? 'hd' : r < R.header[0] ? 'pre' : R.skip.includes(r) || un.has(r) ? 'off' : '') + (menu?.r === r ? ' on' : ''),
+      tag: rows.has(r) ? '물음' : r >= R.header[0] && r <= R.header[1] ? 'header' : r === R.start ? '시작' : R.skip.includes(r) || un.has(r) ? '안 읽음' : ns.has(r) ? '참고' : r === R.end ? '끝' : ''}});
+  const nb = document.querySelector('.gridbox'); nb.dataset.s = V.name + s.name; if (y) [nb.scrollLeft, nb.scrollTop] = y; nb.onscroll = place;
 }
 
+// ---------------------------------------------------------------- 오른쪽 위: 이 양식의 온톨로지
+function may(S) { const seen = new Set(), out = []; for (const t of S.todo) if (t.kind === 'loose') for (const x of links(S, t.col)) if (!seen.has(x.join())) { seen.add(x.join()); out.push(x); } return out.slice(0, 6); }
+function onto() {
+  const S = st(), B1 = $('ontobody'); document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === tab)); $('big').hidden = tab !== 'map' || !S;
+  if (tab === 'book') { B1.innerHTML = Form.book(S, V.layers || [], form?.layer || V.setup?.layer); return; }
+  if (!S) { B1.innerHTML = '<p class="sub">판정하면 열의 역할대로 온톨로지가 여기에 그려지고, 역할을 바꾸면 바로 따라 바뀝니다.</p>'; return; }
+  const cs = S.cols.flatMap(c => c.ms.filter(m => m.as === 'coord' && m.name !== 'process_ref').map(m => `<span class="pill c1">${m.name}</span> ${c.col}`)), k = (c, t) => `<span class="pill ${c}">${t}</span>`, p = S.cols.some(c => c.ms.some(m => m.name === 'process_ref'));
+  B1.innerHTML = `<div class="fmap">${Form.svg(S, {hot, may: may(S)})}</div>${p ? '' : `<p class="err">${k('c1', 'process_ref')}(공정 이름)로 정한 열이 없어 공정에 이어지지 않습니다.</p>`}
+    <div class="chips sub">${k('c2', 'entity')}동그라미 ${k('c3', 'attribute')}${k('c4', 'content')}작은 점${cs.length ? ` · 좌표 ${cs.join(' ')}` : ''}</div>`;
+}
+function dialog(title, body, cls = '') { const D = $('dlg'); D.className = cls; D.innerHTML = `<div class="top"><h2>${title}</h2><button class="mini" data-shut="1">닫기</button></div>${body}`; if (!D.open) D.showModal(); }
+function compare() {
+  const rs = V.runs.slice(-3), S = V.state, one = (r, c) => { const x = r.cols[c]; return !x ? '' : x.state === 'unsure' ? '미정' : x.ms.length ? x.ms.map(m => role1(m) + (m.to ? ` → ${m.to}` : '')).join(', ') : 'skip'; };
+  const diff = S.cols.filter(c => new Set(rs.map(r => one(r, c.col))).size > 1);
+  dialog('모델 비교', `<p class="sub">모델마다 마지막 판정입니다. 직접 고친 것은 빼고 LLM이 처음 답한 것만 견줍니다. 어느 쪽이 맞는지는 원문을 보고 정해 주세요. 같은 모델도 다시 돌리면 조금 달라질 수 있습니다.</p>
+    <table class="list"><thead><tr><th></th>${rs.map(r => `<th>${esc(r.model)}</th>`).join('')}</tr></thead><tbody>
+    ${[['걸린 시간', r => `${r.secs}초`], ['입력 토큰', r => num(r.in)], ['출력 토큰', r => num(r.out)], ['header, 데이터', r => `${span(r.rows.slice(0, 2))}, ${r.rows[2]}~${r.rows[3]}행`], ['미정인 열', r => `${Object.values(r.cols).filter(x => x.state === 'unsure').length}개`]].map(([t, f]) => `<tr><td>${t}</td>${rs.map(r => `<td>${f(r)}</td>`).join('')}</tr>`).join('')}
+    <tr><th colspan="${rs.length + 1}">다르게 본 열 ${diff.length}개</th></tr>${diff.map(c => `<tr><td>${c.col} ${esc(c.head)}</td>${rs.map(r => `<td>${esc(one(r, c.col))}</td>`).join('')}</tr>`).join('')}</tbody></table>`);
+}
+
+// ---------------------------------------------------------------- 모두 그리기
 function render() {
-  const B = $('body'), box = document.querySelector('.gridbox'), y = box && [box.scrollLeft, box.scrollTop];
-  if (!V.applied) { B.innerHTML = '<div class="problem"><b>준비가 끝나지 않았습니다.</b>층 설정과 공정 골격을 먼저 적용해야 합니다.</div><p><a class="go" href="/prepare">준비 화면으로</a></p>'; talk(); return; }
-  B.innerHTML = `<div class="row files">${V.samples.map(n => `<button class="mini" data-s="${esc(n)}" aria-pressed="${n === V.name}">${esc(n)}</button>`).join('')}
-      <button class="mini" id="add">표본 넣기</button>${V.name ? '<button class="mini" id="del">이 표본 빼기</button>' : ''}</div><input id="file" type="file" accept=".xlsx,.xlsm" hidden>
-    ${V.samples.length ? '' : '<div id="drop" tabindex="0" role="button"><b>표본 엑셀 파일을 놓거나 눌러서 고르세요</b><span>프로젝트 폴더에만 저장됩니다. 넣는 것만으로는 LLM에 보내지 않습니다.</span></div>'}
-    ${V.name && V.sheets ? setupBox() : ''}
-    <p id="busy" role="status">${esc(busy)}</p>${note ? `<div class="problem" role="alert"><b>${esc(note)}</b></div>` : ''}
-    ${V.stale ? '<div class="problem warn"><b>판정한 뒤에 정보층 설정이 바뀌었습니다.</b>「다시 판정」을 눌러 주세요.</div>' : ''}
-    ${st() ? `<div class="row"><button id="undo" ${V.undo.length ? '' : 'disabled'}>한 번 되돌리기</button>${V.undo.length ? `<span class="sub">마지막에 한 것: ${esc(V.undo[0])}</span>` : ''}</div>${todoBox()}${relBox()}` : ''}
-    ${V.name ? grid() : ''}`;
-  const nb = document.querySelector('.gridbox'); if (y && nb) [nb.scrollLeft, nb.scrollTop] = y;
-  if (busy) B.querySelectorAll('button,input,select').forEach(b => { b.disabled = true; });
-  talk();
+  setup(); $('notice').innerHTML = busy ? `<div class="run">${esc(busy)}</div>` : note ? `<div class="problem" role="alert"><b>${esc(note)}</b></div>` : V.stale ? '<div class="problem warn"><b>판정한 뒤에 정보층 설정이 바뀌었습니다.</b>「다시 판정」을 눌러 주세요.</div>' : '';
+  if (V.applied) { tools(); doc(); onto(); } else $('doc').innerHTML = '';
+  drawMenu(); talk(); if ($('dlg').open && $('dlg').className === 'big') bigMap(); hot = null;
 }
+const bigMap = () => dialog('이 양식의 온톨로지', `<div class="fmap">${Form.svg(st(), {big: true, may: may(st())})}</div><p class="sub">점선 동그라미는 이 층에서 쓸 수 있지만 이 표에는 아직 없는 종류입니다. 회색 점선은 설정이 허용하는 관계입니다. 누르면 그 열로 갑니다.</p>`, 'big');
 
 // ---------------------------------------------------------------- 누르기
 async function put(f) {
   if (!f) return;
   if (f.size > 25e6) { note = '파일이 너무 큽니다(25MB까지).'; render(); return; }
   const data = await new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result.split(',')[1] || ''); r.readAsDataURL(f); });
-  const d = await post('sample', {name: f.name, data}, '여는 중입니다.');
-  if (d?.ok) await show(d.out.name); else render();
+  const d = await act('sample', {name: f.name, data}, '여는 중입니다.'); if (d?.ok) show(d.out.name);
 }
 async function show(n) {
-  busy = '여는 중입니다.'; note = ''; pick = form = G = null; if (V.applied) render();
+  busy = '여는 중입니다.'; note = ''; menu = L = null; at = -1; render();
   try {
     const [a, b] = await Promise.all(['/api/register', '/api/sample'].map(async u => { const r = await fetch(`${u}?name=${encodeURIComponent(n)}`, {cache: 'no-store'}), d = await r.json(); if (!r.ok) throw Error(d.why); return d; }));
-    V = a; G = b; form = null;                                   // 앞 표본에서 고르던 것이 남지 않게
+    V = a; G = b; form = null;                                        // 앞 표본에서 고르던 것이 남지 않게
   } catch (e) { note = e.message; }
   busy = ''; render();
 }
-const goCol = c => { pick = {c}; render(); document.querySelector('.pickbox').scrollIntoView({block: 'center'}); const h = document.querySelector(`.grid th[data-c="${c}"]`), g = document.querySelector('.gridbox'); if (h) g.scrollLeft = Math.max(0, h.offsetLeft - 200); };
-$('body').onclick = async e => {
-  const b = e.target.closest('button,#drop'); if (!b || busy) return;
-  const D = b.dataset, S = st();
-  if (b.id === 'drop' || b.id === 'add') $('file').click();
-  else if (D.s) show(D.s);
-  else if (b.id === 'del') { if (confirm(`${V.name}과(와) 그 등록 초안을 지울까요?`)) { const d = await post('drop_sample', {}); if (d?.ok) boot(); else render(); } }
-  else if (b.id === 'guess') act('guess', {}, 'LLM이 표본을 보고 있습니다.');
-  else if (D.take) { form[D.take] = V.guess[D.take].value; render(); }
-  else if (b.id === 'undo') { pick = null; act('undo'); }
-  else if (D.see) goCol(D.see);
-  else if (D.seer) { pick = {r: +D.seer}; render(); const g = document.querySelector('.gridbox'), h = g.querySelector(`th[data-r="${D.seer}"]`); g.scrollIntoView({block: 'center'}); if (h) g.scrollTop = Math.max(0, h.offsetTop - 120); }
-  else if (D.over) { const t = S.todo.find(x => x.kind === 'over'), R = S.rows; edit({do: 'rows', header: R.header, data: {start: R.start, end: t.rows.at(-1), skip: D.over === 'skip' ? [...R.skip, ...t.rows] : R.skip}}, '끝 행 아래의 행'); }
-  else if (D.leave) edit({do: 'leave', rows: D.leave.split(',').map(Number)}, '읽지 않는 행 확인');
-  else if (D.close) { pick = null; render(); }
-  else if (D.skip) edit({do: 'col', col: D.skip, as: 'skip'}, `${nm(D.skip)}을(를) 읽지 않기로 함`);
+const what = t => `${menu?.c ? menu.c + ' ' + nm(menu.c) + ': ' : ''}${t}`;
+function answer(D, b) {                                               // 메뉴와 그림이 함께 쓰는 답
+  const S = st(), one = (o, w) => { hot = o.col; edit(o, w); };
+  if (D.as) { const c = menu.c; one({do: 'col', col: c, as: D.as, name: D.name, to: D.to, by_model: false}, what(b.querySelector('.pill').textContent)); menu = null; drawMenu(); }
+  else if (D.skip) { menu = null; edit({do: 'col', col: D.skip, as: 'skip'}, `${D.skip}열 skip`); }
+  else if (D.skips) { menu = null; edit(D.skips.split(',').map(c => ({do: 'col', col: c, as: 'skip'})), '값 없는 열 skip'); }
   else if (D.blank) edit({do: 'blank', col: D.blank, meaning: D.m}, `${nm(D.blank)}의 빈칸`);
   else if (D.key) edit({do: 'opt', key: D.key, i: +D.i}, b.textContent);
   else if (D.keep) edit({do: 'keep', col: D.keep}, `${nm(D.keep)} 그대로 두기`);
-  else if (D.edge || D.cut) { const [a, rel, z] = (D.edge || D.cut).split('|'); edit({do: D.edge ? 'edge_add' : 'edge_del', col: a, rel, other: z}, `관계 ${D.edge ? '더하기' : '빼기'}`); }
-  else if (b.id === 'fok') { const c = pick.c; pick = null; edit({do: 'ok', col: c}, `${nm(c)} 확인`); }
-  else if (b.id === 'fgo') { const c = pick.c, f = pick.f; if (await edit({do: 'col', col: c, as: f.as, name: f.name, to: f.to, by_model: f.by}, `${nm(c)}의 뜻`)) { pick = {c}; render(); } }
+  else if (D.edge || D.cut) { const [a, rel, z] = (D.edge || D.cut).split('|'); one({do: D.edge ? 'edge_add' : 'edge_del', col: a, rel, other: z}, `관계 ${rel} ${D.edge ? '더하기' : '빼기'}`); }
+  else if (D.leave) { menu = null; edit({do: 'leave', rows: D.leave.split(',').map(Number)}, '읽지 않는 행 확인'); }
+  else if (D.over) { const t = S.todo.find(x => x.kind === 'over'), R = S.rows; menu = null; edit({do: 'rows', header: R.header, data: {start: R.start, end: t.rows.at(-1), skip: D.over === 'skip' ? [...R.skip, ...t.rows] : R.skip}}, '끝 행 아래의 행'); }
+  else if (D.okc) edit({do: 'ok', col: menu.c}, `${nm(menu.c)} 확인`);
+  else if (D.hr || D.hc) { const h = hidden(); if (D.hr) h.r.push(+D.hr); else h.c.push(D.hc); setHidden(h); menu = null; render(); }
   else if (D.row) {
-    const r = pick.r, R = S.rows, h = [...R.header], d = {start: R.start, end: R.end, skip: [...R.skip]};
-    if (D.row === 'h1') { h[0] = r; h[1] = Math.max(h[1], r); if (r < R.header[0] && R.header[0] - r > 1) h[1] = r; }
+    const r = menu.r, last = sheetNow().max_row, R = S?.rows || {header: V.rows?.header || [r, r], start: V.rows?.data.start || r + 1, end: V.rows?.data.end || last, skip: []}, h = [...R.header], d = {start: R.start, end: R.end, skip: [...R.skip]};
+    if (D.row === 'h') h[0] = h[1] = r;
+    if (D.row === 'h1') { h[0] = r; h[1] = Math.max(h[1], r); }
     if (D.row === 'h2') { h[1] = r; h[0] = Math.min(h[0], r); }
     if (D.row === 'd1') d.start = r;
     if (D.row === 'd2') d.end = r;
     if (D.row === 'skip') d.skip = d.skip.includes(r) ? d.skip.filter(x => x !== r) : [...d.skip, r];
-    if (D.row[0] === 'h' && d.start <= h[1]) d.start = h[1] + 1;
-    pick = null; edit({do: 'rows', header: h, data: d}, `${r}행`);
-  }
-  else if (b.closest('th')) { const t = b.closest('th').dataset; if (!S) return; pick = t.c ? (pick?.c === t.c ? null : {c: t.c}) : t.r ? (pick?.r === +t.r ? null : {r: +t.r}) : null; render(); }
+    if (D.row[0] === 'h' && (d.start <= h[1] || D.row === 'h')) d.start = h[1] + 1;
+    menu = null; edit({do: 'rows', header: h, data: d}, `${r}행`);
+  } else return false;
+  return true;
+}
+$('menu').onclick = e => { const b = e.target.closest('button'); if (b && !busy) answer(b.dataset, b); };
+$('menu').onchange = e => {
+  const t = e.target, k = t.dataset.set, c = menu.c, m = C(c).ms[0];
+  if (k === 'blank' && t.value) edit({do: 'blank', col: c, meaning: t.value}, `${nm(c)}의 빈칸`);
+  if (k === 'multi') edit({do: 'multi', col: c, on: t.checked}, `${nm(c)}의 여러 값`);
+  if (k === 'by') edit({do: 'col', col: c, as: 'value', name: '', to: m.to, by_model: t.checked}, `${nm(c)} 모델마다`);
 };
-$('body').onchange = e => {
-  const t = e.target;
-  if (t.id === 'file') put(t.files[0]);
-  else if (t.name) { form[t.name] = t.value; if (t.name === 'sheet' || t.name === 'layer') render(); }
-  else if (t.id === 'fas') { pick.f = {as: t.value, name: '', to: '', by: false}; render(); }
-  else if (t.id === 'fname') { pick.f.name = t.value; render(); }
-  else if (t.id === 'fto') { pick.f.to = t.value; render(); }
-  else if (t.id === 'fby') pick.f.by = t.checked;
-  else if (t.id === 'fblank' && t.value) edit({do: 'blank', col: pick.c, meaning: t.value}, `${nm(pick.c)}의 빈칸`);
-  else if (t.id === 'fmulti') edit({do: 'multi', col: pick.c, on: t.checked}, `${nm(pick.c)}의 여러 값`);
+$('tools').onclick = e => {
+  const b = e.target.closest('button'); if (!b || busy) return;
+  if (b.id === 'next') { const q = asks(); at = (at + 1) % q.length; const t = q[at]; open(t.r ? {r: t.r} : t.col ? {c: t.col} : {q: at}, true); }
+  else if (b.id === 'notes') { const r = nums(V.notes[seeNote++ % V.notes.length].rows)[0]; if (r) open({r}, true); }
+  else if (b.id === 'showall') { setHidden({r: [], c: []}); render(); }
+  else if (b.id === 'hideempty') { const h = hidden(); h.c.push(...blanks().filter(c => !h.c.includes(c))); setHidden(h); render(); }
+  else if (b.id === 'undo') act('undo', {}, '되돌리는 중입니다.');
+  else if (b.id === 'cmp') compare();
 };
-$('body').onkeydown = e => { if (e.target.id === 'drop' && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); $('file').click(); } };
-$('body').onsubmit = async e => {
+$('doc').onclick = e => {
+  if (e.target.closest('#drop')) { $('file').click(); return; }
+  const th = e.target.closest('th'); if (!th || busy) return;
+  const m = th.dataset.c ? {c: th.dataset.c} : th.dataset.r ? {r: +th.dataset.r} : null; open(m && JSON.stringify(m) !== JSON.stringify(menu) ? m : null);
+};
+$('doc').onkeydown = e => { if (e.target.id === 'drop' && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); $('file').click(); } };
+document.addEventListener('pointerdown', e => { if (menu && !e.target.closest('#menu,.grid th,#next,#notes,aside,#llm')) open(null); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && menu) open(null); });
+addEventListener('resize', place);
+const mapClick = e => { const x = e.target.closest('[data-edge],[data-go]'); if (!x || busy) return; if (x.dataset.edge) answer({edge: x.dataset.edge}, x); else { if ($('dlg').open) $('dlg').close(); open({c: x.dataset.go}, true); } };
+$('ontobody').onclick = mapClick;
+$('dlg').onclick = e => { if (e.target.closest('[data-shut]') || e.target === $('dlg')) $('dlg').close(); else mapClick(e); };
+document.querySelector('.tabs2').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) { tab = b.dataset.tab; onto(); } };
+$('big').onclick = bigMap;
+$('file').onchange = e => { put(e.target.files[0]); e.target.value = ''; };
+
+$('setup').onchange = async e => {
+  const t = e.target, v = t.value;
+  if (t.name === 'sample') { if (v === '+') { t.value = V.name || ''; $('file').click(); } else if (v === '-') { t.value = V.name; if (confirm(`${V.name}과(와) 그 등록 초안을 지울까요?`)) { const d = await act('drop_sample', {}); if (d?.ok) boot(); } } else show(v); }
+  else if (t.name === 'model') { keep('model', v); }
+  else if (t.name) { form[t.name] = v; if (!V.state) render(); else { setup(); if (tab === 'book') onto(); } }
+};
+$('setup').onclick = async e => { if (e.target.id !== 'guess' || busy) return; const f = {...form}; const d = await act('guess', {form: f, model: model()}, 'LLM이 표본을 보고 시트, 층, 문서 종류를 골라 보는 중입니다. 10초쯤 걸립니다.'); if (d?.ok) { form = null; render(); } };
+$('setup').onsubmit = async e => {
   e.preventDefault(); if (busy) return;
-  form.kind = e.target.elements.kind.value; const s = V.setup;
-  if (st() && s && (s.sheet !== form.sheet || s.layer !== form.layer) && !confirm('시트나 정보층을 바꾸면 앞 판정과 직접 정한 것이 사라집니다. 바꿀까요?')) return;
-  pick = null; const f = {...form}, d = await post('setup', f); if (!d?.ok) { render(); return; }
-  form = null; act('judge', {}, 'LLM이 header 행과 열의 뜻을 찾고, 코드가 검사하는 중입니다. 30초쯤 걸립니다.');
+  form.kind = e.target.elements.kind.value; const s = V.setup, f = {...form};
+  if (V.state && s && (s.sheet !== f.sheet || s.layer !== f.layer) && !confirm('시트나 정보층을 바꾸면 앞 판정과 직접 정한 것이 사라집니다. 바꿀까요?')) return;
+  const d = await act('setup', f, '준비하는 중입니다.'); if (!d?.ok) return;
+  form = null; at = -1; await act('judge', {model: model()}, `${model()}이(가) header 행과 열의 역할을 찾고 코드가 검사하는 중입니다. 30초쯤 걸립니다.`);
 };
 const main = document.querySelector('main');
 main.ondragover = e => e.preventDefault();
@@ -210,41 +315,43 @@ main.ondrop = e => { e.preventDefault(); if (V?.applied && !busy) put(e.dataTran
 
 // ---------------------------------------------------------------- 코파일럿
 function changes(a, b) {
-  const out = [];
+  const out = [], d = r => `${r.start}~${r.end}행${r.skip.length ? `, 건너뜀 ${r.skip.join(', ')}` : ''}`;
   if (span(a.rows.header) !== span(b.rows.header)) out.push(['header', span(a.rows.header), span(b.rows.header)]);
-  const d = r => `${r.start}~${r.end}행${r.skip.length ? `, 건너뜀 ${r.skip.join(', ')}` : ''}`; if (d(a.rows) !== d(b.rows)) out.push(['데이터', d(a.rows), d(b.rows)]);
-  a.cols.forEach((x, i) => { const y = b.cols[i], full = (c, S) => says(c, S) + (c.multi ? ', 여러 값' : '') + (c.blank && c.empty ? `, 빈칸은 ${BLANK[c.blank.m]}` : ''), p = full(x, a), q = full(y, b); if (p !== q) out.push([`${x.col}열 ${x.head}`, p, q, x.lock]); });
-  const E = s => new Set(s.edges.map(e => `${s.cols.find(c => c.col === e.a)?.head || e.a} → ${e.rel} → ${s.cols.find(c => c.col === e.b)?.head || e.b}`)), p = E(a), q = E(b);
+  if (d(a.rows) !== d(b.rows)) out.push(['데이터', d(a.rows), d(b.rows)]);
+  a.cols.forEach((x, i) => { const p = full(x, a), q = full(b.cols[i], b); if (p !== q) out.push([`${x.col} ${x.head}`, p, q, x.lock]); });
+  const h = (S, c) => S.cols.find(x => x.col === c)?.head || c, E = s => new Set(s.edges.map(e => `${h(s, e.a)} → ${e.rel} → ${h(s, e.b)}`)), p = E(a), q = E(b);
   p.forEach(x => q.has(x) || out.push(['관계', x, '없음'])); q.forEach(x => p.has(x) || out.push(['관계', '없음', x]));
   const n = b.blocks.length + b.todo.length, m = a.blocks.length + a.todo.length; if (n !== m) out.push(['정할 것', `${m}개`, `${n}개`]);
   return out;
 }
-const bubble = m => { const E = m.edit; return `<div class="msg ${m.who === 'me' ? 'me' : ''} ${m.bad ? 'bad' : ''} ${E?.ops ? 'wide' : ''}">${m.pick ? `<span class="tag">${esc(m.pick)}</span> ` : ''}${esc(m.text)}${!E ? '' : E.state !== 'open' ? `<div class="row sub">${E.state === 'done' ? '고쳤습니다.' : '고치지 않았습니다.'}</div>` :
-  `<table class="ba"><tr><th></th><th>전</th><th>후</th></tr>${E.head ? `<tr><td>header</td><td>${span(E.before.rows.header)}</td><td>${span(E.ops[0].header)}</td></tr>` : changes(E.before, E.after).map(([k, a, b, l]) => `<tr><td>${esc(k)}${l ? '<br><span class="tag">직접 정했던 것</span>' : ''}</td><td>${esc(a)}</td><td>${esc(b)}</td></tr>`).join('')}</table>
-  ${E.head ? '<p class="sub">고치면 LLM이 열의 뜻을 다시 판정합니다.</p>' : ''}<div class="row"><button class="go mini" data-yes="1">이대로 고치기</button><button class="mini" data-yes="0">그만두기</button></div>`}</div>`; };
+const table = (rows, go) => `<table class="ba"><tr><th></th><th>전</th><th>후</th></tr>${rows.map(([k, a, b, l]) => `<tr><td>${esc(k)}${l ? '<br><span class="tag">직접 정했던 것</span>' : ''}</td><td>${esc(a)}</td><td>${esc(b)}</td></tr>`).join('')}</table><div class="row"><button class="go mini" data-yes="1">${go}</button><button class="mini" data-yes="0">그만두기</button></div>`;
+const bubble = m => { const E = m.edit, end = E && E.state !== 'open';
+  return `<div class="msg ${m.who === 'me' ? 'me' : ''} ${m.bad ? 'bad' : ''} ${E && !end ? 'wide' : ''}">${m.pick ? `<span class="tag">${esc(m.pick)}</span> ` : ''}${esc(m.text)}${!E ? '' : end ? `<div class="row sub">${E.state === 'done' ? '고쳤습니다.' : '고치지 않았습니다.'}</div>`
+    : E.put ? table(Object.entries(E.put).map(([k, v]) => k === 'rows' ? ['header', '정하지 않음', span(v.header)] : [FIELD[k], E.from[k] || '비어 있음', v]), '이대로 넣기')
+    : E.head ? table([['header', span(E.before.rows.header), span(E.ops[0].header)]], '고치고 다시 판정') : table(changes(E.before, E.after), '이대로 고치기')}</div>`; };
+const picked = () => menu?.c ? `${menu.c} ${C(menu.c) ? nm(menu.c) : '열'}` : menu?.r ? `${menu.r}행` : null;
+let kept = null;
+function talkPick() { const p = kept = picked() || kept; $('pick').hidden = !p; $('pick').innerHTML = p ? `짚은 곳: <b>${esc(p)}</b> <button type="button" class="mini" id="unpick">풀기</button>` : ''; }
 function talk() {
   const g = V.guide, c = V.chat || [], parts = c.map(bubble);
-  const now = g ? `<div class="msg now"><b>${esc(g.now)}</b>${esc(g.todo)}</div>` : `<div class="msg now"><b>${V.applied ? '표본 엑셀을 넣어 주세요.' : '준비를 먼저 끝내 주세요.'}</b>${V.applied ? '등록하려는 양식으로 된 문서 한 건이면 됩니다.' : ''}</div>`;
-  if (waiting) parts.push(`<div class="msg me">${esc(waiting)}</div><div class="msg sub" id="wait">원문과 판정을 보고 있습니다.</div>`); else parts.push(now);
-  $('log').innerHTML = parts.join(''); $('log').scrollTop = $('log').scrollHeight;
-  $('clear').hidden = !c.length; const can = !!st() && V.llm; $('ask').disabled = !can; $('ask').placeholder = can ? '묻거나 고칠 것을 적으세요' : '판정한 뒤에 물어볼 수 있습니다';
-  $('askf').querySelector('button').disabled = !can || !!busy;
-  const p = pick?.c ? `${pick.c}열 ${nm(pick.c)}` : pick?.r ? `${pick.r}행` : ''; $('pick').hidden = !p; $('pick').innerHTML = p ? `짚은 곳: <b>${esc(p)}</b>` : '';
+  if (waiting) parts.push(`<div class="msg me">${esc(waiting)}</div><div class="msg sub" id="wait">원문을 보고 있습니다.</div>`);
+  else parts.push(`<div class="msg now"><b>${esc(g ? g.now : V.applied ? '표본 엑셀을 넣어 주세요.' : '준비를 먼저 끝내 주세요.')}</b>${esc(g ? g.todo : V.applied ? '등록하려는 양식으로 된 문서 한 건이면 됩니다.' : '')}</div>`);
+  const h = parts.join(''), B2 = $('log'); if (B2.dataset.h !== h) { B2.innerHTML = h; B2.dataset.h = h; B2.scrollTop = B2.scrollHeight; }
+  $('clear').hidden = !c.length; const can = !!V.name && V.llm; $('ask').disabled = !can; $('askf').querySelector('button.go').disabled = !can || !!busy; talkPick();
 }
+$('askf').onclick = e => { if (e.target.id === 'unpick') { kept = null; open(null); } };
 $('askf').onsubmit = async e => {
   e.preventDefault(); const text = $('ask').value.trim(); if (!text || busy) return;
-  const p = pick?.c ? `${pick.c}열 ${nm(pick.c)}` : pick?.r ? `${pick.r}행` : null;
-  $('ask').value = ''; $('ask').style.height = ''; waiting = text; const d = await post('ask', {text, pick: p}, '코파일럿이 보고 있습니다.'); waiting = null;
-  if (d && !d.ok) await refresh(); render(); llmPanel();
+  const p = kept; $('ask').value = ''; $('ask').style.height = ''; waiting = text; const run = act('ask', {text, pick: p, form, model: model()}, '코파일럿이 보고 있습니다.');
+  await run.finally(() => { waiting = null; }); render();
 };
-async function refresh() { try { const d = await (await fetch(`/api/register?name=${encodeURIComponent(V.name)}`, {cache: 'no-store'})).json(); if (d.rev) V = d; } catch { /* 연결 안내는 이미 보였다 */ } }
 $('ask').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('askf').requestSubmit(); } };
 $('ask').oninput = () => { $('ask').style.height = 'auto'; $('ask').style.height = $('ask').scrollHeight + 2 + 'px'; };
-$('log').onclick = e => { const b = e.target.closest('[data-yes]'); if (b && !busy) { pick = null; act('answer', {yes: b.dataset.yes === '1'}, b.dataset.yes === '1' ? '고치고 다시 검사하는 중입니다.' : ''); } };
-$('clear').onclick = () => { if (!busy && confirm('대화를 지울까요? 판정은 그대로 있습니다.')) act('clear'); };
+$('log').onclick = async e => { const b = e.target.closest('[data-yes]'); if (!b || busy) return; const yes = b.dataset.yes === '1', early = !V.state; const d = await act('answer', {yes}, yes ? '고치고 다시 검사하는 중입니다.' : '닫는 중입니다.'); if (d?.ok && yes && early) { form = null; render(); } };
+$('clear').onclick = () => { if (!busy && confirm('대화를 지울까요? 판정은 그대로 있습니다.')) act('clear', {}, '지우는 중입니다.'); };
 
 async function boot() {
-  try { V = await (await fetch('/api/register', {cache: 'no-store'})).json(); G = form = pick = null; if (V.applied && V.samples[0]) await show(V.samples[0]); else render(); }
-  catch { $('body').innerHTML = '<div class="problem"><b>서버에 연결하지 못했습니다.</b></div>'; }
+  try { V = await (await fetch('/api/register', {cache: 'no-store'})).json(); G = form = menu = null; if (V.applied && V.samples[0]) await show(V.samples[0]); else render(); }
+  catch (e) { $('doc').innerHTML = '<div class="problem"><b>서버에 연결하지 못했습니다.</b></div>'; }
 }
 boot();

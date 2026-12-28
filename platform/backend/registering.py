@@ -10,6 +10,7 @@ import json
 import subprocess
 import sys
 import threading
+import time
 from pathlib import Path
 
 from project import TURNS, Refused, _read
@@ -45,7 +46,7 @@ class Register:
         (self.dir / f"{name}.json").unlink(missing_ok=True)
 
     # ------------------------------------------------------------ 일꾼
-    def work(self, name, act, d=None, timeout=300, **kw):
+    def work(self, name, act, d=None, timeout=300, model=None, **kw):
         P = self.P
         (P.root / "log").mkdir(exist_ok=True)
         job = {"act": act, "file": str(P.root / "samples" / name), "log": str(P.root / "log" / "register.jsonl"), **kw}
@@ -53,7 +54,7 @@ class Register:
             job.update({k: d["setup"][k] for k in ("sheet", "layer", "kind")}, sheets=[s["name"] for s in d["sheets"]],
                        draft=d.get("draft"), dec=d.get("dec") or {}, notes=d.get("notes"))
         try:
-            r = subprocess.run([sys.executable, str(WORK)], input=json.dumps(job, ensure_ascii=False), cwd=str(WORK.parents[2]), env=P.env_of(P.state),
+            r = subprocess.run([sys.executable, str(WORK)], input=json.dumps(job, ensure_ascii=False), cwd=str(WORK.parents[2]), env={**P.env_of(P.state), **self._model(model)},
                                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
         except subprocess.TimeoutExpired:
             raise Refused("시간이 너무 오래 걸려 멈췄습니다. 고른 것은 그대로 남아 있습니다. 다시 눌러 주세요.") from None
@@ -65,6 +66,29 @@ class Register:
         if not out.pop("ok"):
             raise Refused(out["why"])
         return out
+
+    def models(self):
+        """고를 수 있는 모델 — 설정 파일에 적힌 것만. 앞의 것이 기본이다(양식의 구조를 판단하는 일에 쓰기로 한 것)."""
+        c = _read(Path(self.P.live)) if self.P.live and Path(self.P.live).is_file() else None
+        c = c or {}
+        by = c.get("CHAT_MODEL_BY_POINT") or {}
+        return list(dict.fromkeys(m for m in (by.get("generate"), c.get("CHAT_MODEL"), *by.values()) if m))
+
+    def _model(self, m):
+        """이 일에서만 쓸 모델 → 엔진에 줄 환경변수. 목록에 없는 이름은 받지 않는다."""
+        ms = self.models()
+        if not ms:
+            return {}
+        if m and m not in ms:
+            raise Refused("고를 수 없는 모델입니다.")
+        return {"CHAT_MODEL_BY_POINT": json.dumps({k: m or ms[0] for k in ("generate", "table_map", "table_rows", "sheet_role")})}
+
+    def _form(self, d, form):
+        """정하는 중인 시트, 층, 종류. 화면에서 고르던 것을 함께 받아 둔다."""
+        now = {"sheet": "", "layer": "", "kind": "", **(d.get("form") or {})}
+        now.update({k: str(v)[:60] for k, v in (form or {}).items() if k in now})
+        d["form"] = now
+        return now
 
     def _need_llm(self):
         if not self.P.view()["llm"]:
@@ -81,16 +105,22 @@ class Register:
     def view(self, name=None):
         P, applied = self.P, self.P.applied()
         cfg = {k[7:]: json.loads(t) for k, t in applied.items() if k.startswith("config:")}
-        base = {"applied": bool(applied), "samples": P.samples(), "layers": [{"name": k, "cats": list((c.get("categories") or {}))} for k, c in sorted(cfg.items())],
-                "llm": P.view()["llm"], "name": None}
+        base = {"applied": bool(applied), "samples": P.samples(), "layers": [{"name": k, "cats": list(c.get("categories") or {}), "defs": {x: str(v.get("정의문") or v.get("definition") or "") if isinstance(v, dict) else str(v) for x, v in (c.get("categories") or {}).items()}} for k, c in sorted(cfg.items())],
+                "llm": P.view()["llm"], "models": self.models(), "name": None}
         if not name or not applied:
             return base
         d = self.load(name)
         if not d.get("sheets"):
             d["sheets"] = self.work(name, "sheets")["sheets"]
+            d["form"] = {"sheet": next((s["name"] for s in d["sheets"] if s["main"]), ""), "layer": "", "kind": ""}
+            self.save(name, d)
+        if d.get("draft") and "process" not in d["state"]["choose"]:       # 앞 판의 화면이 저장한 초안 — 정한 것은 그대로 두고 보이는 꼴만 새로 만든다
+            d.update({k: v for k, v in self.work(name, "edit", d, ops=[]).items() if k in KEEP})
+            d["undo"] = []
             self.save(name, d)
         sha = P.sha(applied)
-        out = {**base, "name": name, **{k: d.get(k) for k in ("sheets", "setup", "guess", "state", "notes", "chat", "rev")},
+        out = {**base, "name": name, **{k: d.get(k) for k in ("sheets", "setup", "guess", "state", "notes", "chat", "rev", "form", "runs")},
+               "rows": (d.get("dec") or {}).get("rows") if not d.get("state") else None,
                "undo": [x["what"] for x in d["undo"][-1:]], "stale": bool(d.get("state")) and d.get("cfg") != sha}
         out["guide"] = guide(out)
         return out
@@ -108,16 +138,21 @@ class Register:
             new = {"sheet": sheet, "layer": layer, "kind": kind[:60]}
             old = d.get("setup")
             if old and (old["sheet"], old["layer"]) != (sheet, layer):
-                for k in (*KEEP, "notes", "cfg"):
+                for k in (*KEEP, "notes", "cfg", "runs"):
                     d.pop(k, None)
                 d["undo"], d["chat"] = [], []
-            d["setup"] = new
+            d["setup"] = d["form"] = new
             self.save(name, d)
 
-    def guess(self, name):
+    def guess(self, name, form=None, model=None):
+        """LLM의 추천. 비어 있는 칸만 채운다. 사람이 고른 것은 바꾸지 않는다."""
         self._need_llm()
         d = self.load(name)
-        out = self._run(name, "guess", d, layers=[k[7:] for k in self.P.applied() if k.startswith("config:")])
+        now = self._form(d, form)
+        out = self._run(name, "guess", d, layers=[k[7:] for k in self.P.applied() if k.startswith("config:")], model=model)
+        for k, x in out["guess"].items():
+            x["put"] = bool(x["value"]) and not now[k]
+            now[k] = now[k] or x["value"]
         d["guess"] = out["guess"]
         self.save(name, d)
 
@@ -128,19 +163,36 @@ class Register:
         if out.get("notes") is not None:
             d["notes"] = out["notes"]
 
-    def judge(self, name):
+    def judge(self, name, model=None):
         """LLM 판정. 다시 눌러도 사람이 정한 것은 남는다."""
         self._need_llm()
         d = self.load(name)
         if not d.get("setup"):
             raise Refused("시트, 정보층, 문서 종류를 먼저 정해 주세요.")
-        out = self._run(name, "judge", d)
+        t0 = time.time()
+        n0 = self._spent()
+        out = self._run(name, "judge", d, model=model)
+        use = [b - a for a, b in zip(n0, self._spent())]
+        m = model or next(iter(self.models()), "")
+        d["runs"] = [x for x in d.get("runs") or [] if x["model"] != m] + [      # 모델마다 마지막 판정(사람이 고친 것을 덮기 전)을 견주어 볼 수 있게 둔다
+            {"model": m, "at": time.strftime("%m-%d %H:%M"), "secs": round(time.time() - t0), "in": use[0], "out": use[1], "rows": out["raw_rows"], "cols": out["raw"]}]
         self._put(name, d, out, "다시 판정")
         d["cfg"] = self.P.sha(self.P.applied())
         self.save(name, d)
 
+    def _spent(self):
+        x = self.P.llm_log()
+        return x["in"], x["out"]
+
     def edit(self, name, ops, what="고침"):
         d = self.load(name)
+        if not d.get("draft") and len(ops) == 1 and ops[0].get("do") == "rows":   # 판정하기 전에도 header와 데이터 행은 정해 둘 수 있다
+            h, x = [int(r) for r in ops[0]["header"]], ops[0]["data"]
+            if not 1 <= h[0] <= h[1] < int(x["start"]) <= int(x["end"]):
+                raise Refused("header가 위, 데이터가 아래에 있어야 합니다.")
+            d["dec"] = {**(d.get("dec") or {}), "rows": {"header": h, "data": {"start": int(x["start"]), "end": int(x["end"]), "skip": sorted({int(r) for r in x.get("skip") or []})}}}
+            self.save(name, d)
+            return
         if not d.get("draft"):
             raise Refused("먼저 판정을 시작해 주세요.")
         self._put(name, d, self._run(name, "edit", d, ops=ops), what)
@@ -156,20 +208,23 @@ class Register:
             self.save(name, d)
 
     # ------------------------------------------------------------ 대화
-    def ask(self, name, text, pick=None):
+    def ask(self, name, text, pick=None, form=None, model=None):
         self._need_llm()
         text = str(text or "").strip()
         if not text:
             raise Refused("할 말을 적어 주세요.")
         d = self.load(name)
-        if not d.get("draft"):
-            raise Refused("판정을 시작한 뒤에 물어볼 수 있습니다.")
+        early = not d.get("draft")
+        now = self._form(d, form) if early else None
         past = [{"role": "user" if m["who"] == "me" else "assistant", "content": m["text"]} for m in d["chat"]][-TURNS:]
         d["chat"].append({"who": "me", "text": text, "pick": pick})
         try:
-            t = self._run(name, "talk", d, text=text, pick=pick, past=past)["talk"]
+            kw = {"now": {**now, "header": ((d.get("dec") or {}).get("rows") or {}).get("header")}, "layers": [k[7:] for k in self.P.applied() if k.startswith("config:")]} if early else {}
+            t = self._run(name, "pretalk" if early else "talk", d, text=text, pick=pick, past=past, model=model, **kw)["talk"]
             m = {"who": "ai", "text": t["answer"], **({"bad": True} if t.get("bad") else {})}
-            if t["ops"]:
+            if t.get("put"):
+                m["edit"] = {"put": t["put"], "from": now, "state": "open"}
+            elif t.get("ops"):
                 m["edit"] = {"ops": t["ops"], "head": bool(t.get("head")), "before": d["state"], "after": t.get("after"), "state": "open"}
             err = None
         except Refused as e:
@@ -188,7 +243,13 @@ class Register:
         m = next((x for x in reversed(d["chat"]) if (x.get("edit") or {}).get("state") == "open"), None)
         if not m:
             raise Refused("받을 안이 없습니다.")
-        if yes:
+        if yes and "put" in m["edit"]:
+            put = dict(m["edit"]["put"])
+            rows = put.pop("rows", None)
+            d["form"] = {**(d.get("form") or {}), **put}
+            if rows:
+                d["dec"] = {**(d.get("dec") or {}), "rows": rows}
+        elif yes:
             if m["edit"]["before"] != d["state"]:
                 raise Refused("그 뒤에 내용이 바뀌었습니다. 다시 말해 주세요.")
             self._put(name, d, self._run(name, "edit", d, ops=m["edit"]["ops"]), "코파일럿이 고친 것")
@@ -206,7 +267,7 @@ def guide(v):
     """코파일럿의 안내 — 지금 무엇을 하면 되나."""
     st = v["state"]
     if not v["setup"]:
-        return {"now": "읽을 시트, 정보층, 문서 종류를 정해 주세요.", "todo": "정하기 어려우면 「제안 받기」를 누르세요. LLM이 표본을 보고 제안하고, 근거가 없으면 비워 둡니다.", "target": "setup"}
+        return {"now": "시트, 층, 문서 종류를 고르고 「판정 시작」을 누르세요.", "todo": "판정하면 header 행과 열마다의 역할이 원문 위에 표시됩니다. 고르기 어려우면 「추천」을 누르거나 여기에 물어보세요. 어느 쪽이든 표본의 내용이 사내 LLM으로 전송됩니다.", "target": "setup"}
     if not st:
         return {"now": "판정을 시작할 수 있습니다.", "todo": "「판정 시작」을 누르면 LLM이 header 행과 열의 뜻을 찾습니다. 이때 표본의 내용이 사내 LLM으로 전송됩니다.", "target": "judge"}
     if v["stale"]:
@@ -214,5 +275,5 @@ def guide(v):
     b, t = len(st["blocks"]), len(st["todo"])
     if b or t:
         say = ", ".join(x for x in (f"막힌 것 {b}개" if b else "", f"확인할 것 {t}개" if t else "") if x)
-        return {"now": f"판정했습니다. {say}가 남았습니다.", "todo": "먼저 원문에 칠해진 header와 데이터 행이 맞는지 보고, 표 위의 목록을 차례로 정해 주세요. 열 머리나 행 번호를 누르면 바꿀 수 있고, 여기에 말로 적어도 됩니다.", "target": "todo"}
+        return {"now": f"판정했습니다. {say}가 남았습니다.", "todo": "header 행이 맞는지 먼저 보고, 표 위의 「다음」을 눌러 빨간 표시를 차례로 정해 주세요. 열 머리나 행 번호를 누르면 언제든 바꿀 수 있고, 여기에 말로 적어도 됩니다.", "target": "todo"}
     return {"now": "표의 모양과 열의 뜻을 모두 정했습니다.", "todo": "원문 위의 표시를 한 번 더 훑어봐 주세요. 이 판정으로 실제 읽은 결과를 확인하는 다음 단계는 아직 만드는 중이라, 지금은 여기까지 저장됩니다.", "target": "grid"}

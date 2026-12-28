@@ -19,9 +19,9 @@ async function llmPanel() {
   try { d = await (await fetch('/api/llm', {cache: 'no-store'})).json(); } catch { return; }
   const say = m => m.map(x => `[${x.role}]\n${x.content}`).join('\n\n');
   llmBox.innerHTML = `${llmOpen ? `<div class="panel"><b>LLM 사용 기록</b><p class="sub">최근 ${d.rows.length}건입니다. 누르면 보낸 것과 받은 것이 보입니다.</p>${d.rows.map(r => {
-    const u = r.usage; return `<details class="call"><summary><span>${esc(r.at || '')}</span><b>${esc(r.model)}</b><span>${u ? `입력 ${num(u.prompt_tokens)} · 출력 ${num(u.completion_tokens)} · 합 ${num(u.total_tokens)} 토큰` : '토큰 기록 없음'}</span><span>${r.secs}초</span>${r.error ? '<span class="err">실패</span>' : ''}</summary>
+    const u = r.usage; return `<details class="call"><summary><span>${esc(r.at || '')}</span><b>${esc(r.model)}</b><span>${u ? `입력 ${num(u.prompt_tokens)} · 출력 ${num(u.completion_tokens)} 토큰` : '토큰 기록 없음'}</span><span>${r.secs}초</span>${r.error ? '<span class="err">실패</span>' : ''}</summary>
     <p class="sub">보낸 것</p><pre>${esc(say(r.messages))}</pre><p class="sub">받은 것</p><pre>${esc(r.error || r.out)}</pre></details>`; }).join('') || '<p>아직 부른 적이 없습니다.</p>'}</div>` : ''}
-    <div class="bar"><button aria-expanded="${llmOpen}">LLM ${num(d.calls)}회 · ${num(d.tokens)} 토큰${d.rows[0] ? ` · 최근 ${esc(d.rows[0].model)}` : ''}</button></div>`;
+    <div class="bar"><button aria-expanded="${llmOpen}">LLM ${num(d.calls)}회 · 입력 ${num(d.in)} · 출력 ${num(d.out)} 토큰${d.rows[0] ? ` · 최근 ${esc(d.rows[0].model)}` : ''}</button></div>`;
   llmBox.querySelector('.bar button').onclick = () => { llmOpen = !llmOpen; llmPanel(); };
 }
 llmPanel();
