@@ -209,7 +209,8 @@ def check_vocab(schema, fields, label):
     show("G4C  전 필드의 category가 층 목록 안", not bad_c, " ‖ ".join(bad_c))
 
     edges = schema.get("edges", []) or []
-    # G4D — relation은 층 관계 목록 안이다.
+    # G4D — relation은 층 관계 목록 안이다. 공통 config의 `parent_pairs`가 그 층에 이은 관계도 층의 것이다(G4E · 구축 게이트와 같은 규칙).
+    rels = set(rels) | {r for _a, r, _b in _pair_triples(spoken)}
     bad_r = [f"{e.get('relation')!r}는 {layer} 관계에 없다 · "
              f"있는 것: {' · '.join(sorted(rels))}"
              for e in edges if e.get("relation") not in rels]

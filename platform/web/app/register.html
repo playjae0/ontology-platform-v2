@@ -9,12 +9,24 @@
 </head>
 <body>
 <header data-page="/register"></header>
-<main class="full">
-  <h1>양식 등록</h1>
-  <p class="lead">처음 보는 표 양식을 가르칩니다. 표본 문서를 넣으면 원문이 그대로 보입니다.</p>
-  <div id="body" role="status">읽는 중입니다.</div>
-</main>
+<div class="page wide">
+  <main>
+    <h1>양식 등록</h1>
+    <p class="lead">처음 보는 표 양식을 가르칩니다. LLM이 먼저 판정하고, 원문 위에서 확인하며 고칩니다.</p>
+    <div id="body" role="status">읽는 중입니다.</div>
+  </main>
+  <aside class="chat" aria-label="코파일럿">
+    <div class="top"><h2>코파일럿</h2><button id="clear" class="mini" type="button" hidden>대화 지우기</button></div>
+    <div id="log" role="log" aria-live="polite"></div>
+    <form id="askf">
+      <div id="pick" hidden></div>
+      <textarea id="ask" rows="1" aria-label="코파일럿에게 할 말" placeholder="묻거나 고칠 것을 적으세요"></textarea>
+      <button class="go">보내기</button>
+    </form>
+  </aside>
+</div>
 <script src="/app/common.js"></script>
+<script src="/app/sheet.js"></script>
 <script src="/app/register.js"></script>
 </body>
 </html>

@@ -503,19 +503,19 @@ def others(m, rest, dt, layer):
     return out
 
 
-def _round(d, sc, *, now=None, said=None):
+def _round(d, sc, *, now=None, said=None, fixed=None):
     """판단 한 바퀴 — ① 행 찾기(헤더가 아직 안 보인다면 다음 행까지 · `LOOKS`번) → ② 그 헤더로 만든 재료로 열 맞추기 · 답이 어긋나면 까닭을 붙여
     한 번 더 · **관문이 막으면 그 까닭과 걸린 예 · 지금 초안을 붙여 한 번 더**(B272) · 돌려주는 것 `(답, 스키마, 어긋남, 대응표, 막음, 판단의 제안,
-    다시 묻기 전 (대응표, 스키마))`. 등록된 스키마는 사람 말의 `fix`만 고친다 — 다시 물은 답의 `fix`는 제안이다."""
+    다시 묻기 전 (대응표, 스키마))`. `fixed`는 사람이 정한 행 `{header, data}` — 있으면 ①을 부르지 않는다. 등록된 스키마는 사람 말의 `fix`만 고친다 — 다시 물은 답의 `fix`는 제안이다."""
     s, dt = d.s, d.dt
     at, why = as_answer(now) if now else None, lambda bad: [f"{p}: {w}" + (f" (가까운 후보 {BL.said_near(n)})" if n else "") for p, w, n, _d in bad]
     looks = 1
-    rows_, left = judge_rows(dt, s, now=at, said=said)
+    rows_, left = (judge_rows(dt, s, now=at, said=said) if not fixed else ({"more": False, "said": [], **fixed}, False))
     while rows_["more"] and left and looks < LOOKS:
         looks += 1
         rows_, left = judge_rows(dt, s, looks=looks, now=at, said=said)
     bad = BL.rows_problems(rows_, s)
-    if bad and not rows_["more"]:
+    if bad and not fixed and not rows_["more"]:
         rows_, _left = judge_rows(dt, s, looks=looks, now=at, said=said, why=why(bad))
         bad = BL.rows_problems(rows_, s)
     if rows_["more"] or not BL.rows_ok(rows_, s):

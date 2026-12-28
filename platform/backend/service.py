@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""서비스 서버 — 준비, 양식 등록, 문서 인입, 결과 화면(`platform/docs/22_화면_합격기준.md`). 지금은 준비 화면(온톨로지 맵 포함)이 있고, 등록은 표본 보기까지다.
+"""서비스 서버 — 준비, 양식 등록, 문서 인입, 결과 화면(`platform/docs/22_화면_합격기준.md`). 지금은 준비 화면(온톨로지 맵 포함)과 양식 등록의 앞 두 단계(표의 모양, 열의 뜻)가 있다.
 
     python platform/backend/service.py --project <레포 밖 폴더> [--live <llm.json>] [--port 8770] [--open]
 
@@ -22,6 +22,7 @@ from urllib.parse import parse_qs, urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from project import Project, Refused  # noqa: E402
+from registering import Register  # noqa: E402
 from system_server import CONFIG_KEYS, ROOT, system  # noqa: E402
 
 WEB = ROOT / "platform" / "web" / "app"
@@ -67,6 +68,7 @@ class Map:
 
 class Handler(BaseHTTPRequestHandler):
     project: Project = None
+    reg: Register = None
     maps = Map()
 
     def log_message(self, *a):
@@ -111,6 +113,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, self.project.llm_log())
         if path == "/api/sample":
             return self._send(200, self.project.grid(q.get("name")))
+        if path == "/api/register":
+            return self._send(200, self.reg.view(q.get("name")))
         if path == "/api/map":
             return self._send(200, self.maps.all(self.project))
         return self._send(404, {"ok": False, "why": "없는 주소입니다."})
@@ -137,11 +141,18 @@ class Handler(BaseHTTPRequestHandler):
                 raise Refused("파일을 읽지 못했습니다.") from None
             return P.add_sample(b["name"], raw)
         acts = {"undo": P.undo, "tree": lambda: P.edit_tree(b["key"], b["op"]), "gather": P.gather, "decline": lambda: P.decline(b["sha"]),
-                "clear": P.clear_chat, "sample": sample, "drop_sample": lambda: P.drop_sample(b["name"]),
+                "clear": P.clear_chat, "sample": sample, "drop_sample": lambda: self.reg.drop(b["name"]),
                 "add": lambda: P.add(b["files"]), "save": lambda: P.save(b["key"], b["text"]), "drop": lambda: P.drop(b["key"]),
                 "assign": lambda: P.assign(b["layer"]), "revert": P.revert, "check": P.check, "apply": lambda: P.apply(b["sha"]),
                 "ask": lambda: P.ask(b["text"]), "accept": lambda: P.accept(b["sha"], b["after"])}
+        G, n = self.reg, b.get("name")
+        regs = {"setup": lambda: G.setup(n, b["sheet"], b["layer"], b["kind"]), "guess": lambda: G.guess(n), "judge": lambda: G.judge(n),
+                "edit": lambda: G.edit(n, b["ops"], b.get("what") or "고침"), "undo": lambda: G.undo(n), "ask": lambda: G.ask(n, b["text"], b.get("pick")),
+                "answer": lambda: G.answer(n, bool(b["yes"])), "clear": lambda: G.clear(n)}
         name = self.path[len("/api/prepare/"):] if self.path.startswith("/api/prepare/") else None
+        view = P.view
+        if self.path.startswith("/api/register/"):
+            name, acts, view = self.path[len("/api/register/"):], regs, lambda: G.view(n)
         if name not in acts:
             return self._send(404, {"ok": False, "why": "없는 주소입니다."})
         try:
@@ -153,7 +164,7 @@ class Handler(BaseHTTPRequestHandler):
         except Exception as e:                            # noqa: BLE001 — 화면이 멈추지 않게 까닭을 돌려준다
             print(f"[오류] {name}: {type(e).__name__}: {e}", file=sys.stderr)
             return self._send(500, {"ok": False, "why": f"처리하지 못했습니다({type(e).__name__}). 고치던 내용은 남아 있습니다."})
-        return self._send(200, {"ok": True, "out": out, "view": P.view()})
+        return self._send(200, {"ok": True, "out": out, "view": view()})
 
 
 def main(argv=None):
@@ -170,6 +181,7 @@ def main(argv=None):
     if a.live and not Path(a.live).is_file():
         ap.error(f"LLM 설정 파일이 없다: {a.live}")
     Handler.project = Project(a.project, system, env_of(a.live), live=a.live, repo=ROOT)
+    Handler.reg = Register(Handler.project)
     ThreadingHTTPServer.allow_reuse_address = os.name != "nt"      # 윈도우에서는 켜 두면 서버 둘이 같은 포트를 함께 잡는다
     try:
         srv = ThreadingHTTPServer((a.host, a.port), Handler)
