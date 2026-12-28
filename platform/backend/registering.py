@@ -245,6 +245,8 @@ class Register:
             if d.get("cfg") != self.P.sha(self.P.applied()):
                 raise Refused("판정한 뒤에 정보층 설정이 바뀌었습니다. 다시 판정한 뒤 확정해 주세요.")
             out = self._run(name, "confirm", d, was=(d.get("done") or {}).get("dt"))
+            if out["draft"] != d["draft"]:                                # 정하지 않았던 것이 「읽지 않음」으로 정해졌다. 되돌릴 수 있다
+                self._put(name, d, out, "확정하며 정한 것")
             d["done"] = {"dt": out["dt"], "at": time.strftime("%m-%d %H:%M"), "key": self._key(d)}
             self.save(name, d)
 
@@ -331,10 +333,10 @@ def guide(v):
         return {"now": "판정을 시작할 수 있습니다.", "todo": "「판정 시작」을 누르면 LLM이 header 행과 열의 뜻을 찾습니다. 이때 표본의 내용이 사내 LLM으로 전송됩니다.", "target": "judge"}
     if v["stale"]:
         return {"now": "판정한 뒤에 정보층 설정이 바뀌었습니다.", "todo": "「다시 판정」을 눌러 주세요. 직접 정한 것은 그대로 남습니다.", "target": "judge"}
-    b, t = len(st["blocks"]), len(st["todo"])
+    b, t = len(st["blocks"]), sum(len(x.get("cols") or [1]) for x in st["todo"])
     if (v.get("done") or {}).get("now"):
         return {"now": "이 양식을 확정했습니다.", "todo": "읽는 방법이 저장되었습니다. 문서를 넣는 화면은 아직 만들지 않았습니다. 여기서 고치면 다시 확정해야 바뀝니다.", "target": "result"}
     if b or t:
         say = ", ".join(x for x in (f"막힌 것 {b}개" if b else "", f"확인할 것 {t}개" if t else "") if x)
-        return {"now": f"판정했습니다. {say}가 남았습니다.", "todo": "header 행이 맞는지 먼저 보고, 표 위의 「다음」을 눌러 빨간 표시를 차례로 정해 주세요. 열 머리나 행 번호를 누르면 언제든 바꿀 수 있고, 여기에 말로 적어도 됩니다. 다 정하지 않아도 「결과 만들어 보기」로 지금 상태의 결과를 볼 수 있습니다.", "target": "todo"}
-    return {"now": "표의 모양과 열의 뜻을 모두 정했습니다.", "todo": "표 위의 「결과 만들어 보기」를 누르면 이대로 읽은 노드와 관계가 보입니다. 맞으면 거기서 확정하세요.", "target": "result"}
+        return {"now": f"판정했습니다. {say}가 남았습니다.", "todo": "header 행이 맞는지 먼저 보고, 표 위의 「다음」을 눌러 빨간 표시를 차례로 정해 주세요. 열 머리나 행 번호를 누르면 언제든 바꿀 수 있고, 여기에 말로 적어도 됩니다. 다 정하지 않아도 「결과 보고 확정」을 누르면 지금 상태의 결과를 보고 확정할 수 있습니다.", "target": "todo"}
+    return {"now": "표의 모양과 열의 뜻을 모두 정했습니다.", "todo": "표 위의 「결과 보고 확정」을 누르면 이대로 읽은 노드와 관계가 보입니다. 맞으면 거기서 확정하세요.", "target": "result"}

@@ -623,8 +623,14 @@ class Work:
         """이 읽는 방법을 엔진의 등록부에 올린다 — 문서 인입이 이것을 쓴다. 같은 이름의 다른 양식은 덮지 않는다."""
         from core.state import registry
         st, _b = self.state(ans, sc, dec, offer=False)
-        if st["todo"] or st["blocks"]:
-            raise Bad(f"아직 정할 것이 {len(st['todo']) + len(st['blocks'])}개 있어 확정할 수 없습니다.")
+        off = [c for t in st["todo"] if t["kind"] in ("lost", "empty", "unsure", "drop") for c in t.get("cols") or [t["col"]]]
+        rows = [r for t in st["todo"] if t["kind"] == "rows" for r in st["rows"]["unread"]]
+        ops = [{"do": "col", "col": c, "as": "skip"} for c in dict.fromkeys(off)] + ([{"do": "leave", "rows": rows}] if rows else [])
+        if ops and not st["blocks"]:                                      # 정하지 않은 것은 화면이 미리 알린 대로 처리한다: 읽지 않는다
+            ans, sc, dec = self.edit(ans, sc, dec, ops)
+            st, _b = self.state(ans, sc, dec, offer=False)
+        if st["blocks"]:                                                  # 이대로는 표를 읽을 수 없는 것만 막는다
+            raise Bad("이대로는 표를 바르게 읽을 수 없어 확정할 수 없습니다. " + " / ".join(b["title"] for b in st["blocks"][:3]))
         maps = self.T._maps_of(self.dt)
         same = next((n for n, _p, m in maps if self.T._same(m, self.s)), None)
         if self.dt.casefold() in TAKEN or registry.lookup(self.dt) and self.dt != was and (len(maps) != 1 or not same):
@@ -637,7 +643,7 @@ class Work:
         e = registry.lookup(self.dt)
         if not e or not registry.schema_of(self.dt) or not self.T._maps_of(self.dt):          # 「등재」 글이 아니라 파일로 확인한다
             raise Bad("확정한 내용이 저장되지 않았습니다. 담당 개발자에게 전해 주세요.")
-        return {"dt": self.dt}
+        return {"dt": self.dt, "draft": {"ans": ans, "sc": sc}, "dec": dec, "state": st}
 
     @staticmethod
     def unconfirm(dt):

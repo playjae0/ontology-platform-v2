@@ -256,13 +256,35 @@ def t_result(root):
     assert [m["cols"] for m in c.r.result("표본.xlsx")["miss"]] == [["C"]], "붙을 곳을 잃은 값을 말없이 뺐다"
 
 
+def t_stop(root):
+    """꼭 있어야 하는 열에 값이 없으면 확정을 막고, 무엇 때문인지 이름을 댄다."""
+    rows = [[*r, x] for r, x in zip(copy.deepcopy(ROWS), (None, "빈 항목", None, None, None, None))]
+    m = copy.deepcopy(FAKE["map"])
+    m["columns"].append({"col": "E", "field": "need", "quote": "빈 항목"})
+    m["fields"].append(field("need", "entity", category="Property", optional=False))
+    c = Case(root, rows, map=m)
+    s = c.do("judge")
+    assert [b["col"] for b in s["blocks"]] == ["E"], s["blocks"]
+    try:
+        c.r.confirm("표본.xlsx")
+        raise AssertionError("막지 않았다")
+    except RG.Refused as e:
+        assert "빈 항목" in str(e), e
+    assert c.view()["state"] == s and c.view()["done"] is None
+
+
 def t_confirm(root):
-    """정할 것이 남으면 확정하지 않는다. 확정하면 등록부에 남고, 고치면 확정한 것과 다르다고 알리고, 취소하면 사라진다."""
+    """표를 읽을 수 없을 때만 확정을 막는다. 정하지 않은 열과 행은 「읽지 않음」으로 정해지고 되돌릴 수 있다. 확정하면 등록부에 남고, 고치면 확정한 것과 다르다고 알리고, 취소하면 사라진다."""
     c = Case(root)
     reg = lambda: json.loads((c.p.state / "registry" / "doc_types.json").read_text(encoding="utf-8")) if (c.p.state / "registry" / "doc_types.json").exists() else {}      # noqa: E731
-    c.do("judge")
-    assert PC.refused(lambda: c.r.confirm("표본.xlsx")) and "점검표" not in reg()
-    c.do("edit", [{"do": "leave", "rows": [5]}, {"do": "col", "col": "D", "as": "skip"}])
+    a = c.do("judge")
+    s = c.do("edit", [{"do": "col", "col": "B", "as": "meta"}])            # 값을 붙일 곳이 없어진다
+    assert "lost" in kinds(s) and not s["blocks"], (s["todo"], s["blocks"])
+    c.r.confirm("표본.xlsx")
+    s = c.view()["state"]
+    assert "점검표" in reg() and not s["todo"] and col(s, "C")["state"] == "skip" and c.view()["undo"] == ["확정하며 정한 것"], s
+    c.do("undo")
+    assert c.do("undo") == a and not c.view()["done"]["now"]
     c.r.confirm("표본.xlsx")
     assert "점검표" in reg() and c.view()["done"]["now"] and c.view()["guide"]["now"].startswith("이 양식을 확정"), (reg(), c.view()["done"])
     m = json.loads((c.p.state / "registry" / reg()["점검표"]["adapter"]).read_text(encoding="utf-8"))
@@ -312,7 +334,7 @@ def t_parent(root):
     assert [e["rel"] for e in s["edges"]] == ["part_of"] and not s["blocks"], (s["edges"], s["blocks"])
 
 
-TESTS = [t_setup, t_judge, t_lock, t_undo, t_carry, t_talk, t_before, t_wire, t_shared, t_result, t_confirm, t_empty, t_parent]
+TESTS = [t_setup, t_judge, t_lock, t_undo, t_carry, t_talk, t_before, t_wire, t_shared, t_result, t_stop, t_confirm, t_empty, t_parent]
 
 
 def main():

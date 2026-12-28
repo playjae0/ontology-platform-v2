@@ -82,7 +82,7 @@ const Form = (() => {
   function book(S, layers, lay) {
     const row = (k, w, c) => `<dt><span class="pill ${c}">${esc(k)}</span></dt><dd>${esc(w)}</dd>`;
     const L = layers.find(x => x.name === lay);
-    return `<div class="book"><p>열마다 아래 역할 가운데 하나를 줍니다. 역할에 따라 그 열의 값이 온톨로지에 들어가는 모양이 달라집니다.</p>
+    return `<div class="book"><div class="top"><h2>역할 설명</h2><button class="mini" type="button" data-book="0">닫기</button></div><p>열마다 아래 역할 가운데 하나를 줍니다. 역할에 따라 그 열의 값이 온톨로지에 들어가는 모양이 달라집니다.</p>
       <dl>${['entity', 'attribute', 'content', 'meta', 'skip'].map(k => row(k, ROLE[k].what, ROLE[k].cls)).join('')}</dl>
       <h3>좌표: ${esc(ROLE.coord.what)}</h3><dl>${Object.entries(COORDS).map(([k, w]) => row(k, w, 'c1')).join('')}</dl>
       <h3>entity로 세울 수 있는 종류${lay ? ` (${esc(lay)} 층)` : ''}</h3>

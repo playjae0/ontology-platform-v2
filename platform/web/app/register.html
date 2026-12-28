@@ -19,9 +19,10 @@
     <div id="doc">읽는 중입니다.</div>
     <input id="file" type="file" accept=".xlsx,.xlsm" hidden>
   </main>
+  <section id="book" aria-label="역할 설명" hidden></section>
   <aside aria-label="온톨로지와 코파일럿">
     <section id="onto">
-      <div class="top"><div class="tabs2" role="tablist"><button role="tab" data-tab="map" aria-selected="true">이 양식의 온톨로지</button><button role="tab" data-tab="book" aria-selected="false">스키마 설명</button></div><button id="big" class="mini" type="button">크게</button></div>
+      <div class="top"><h2>이 양식의 온톨로지</h2><span><button class="mini" type="button" data-book="1" aria-expanded="false" aria-controls="book">역할 설명</button> <button id="big" class="mini" type="button">크게</button></span></div>
       <div id="ontobody"></div>
     </section>
     <section class="chat" aria-label="코파일럿">
