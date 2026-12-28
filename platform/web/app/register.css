@@ -83,7 +83,13 @@ table.grid{border-collapse:separate;border-spacing:0;font-size:13px;table-layout
 #ontobody p{margin:4px 0}
 .fmap svg{display:block;width:100%;max-height:78vh}
 .fmap text{font:12px "Noto Sans KR","Malgun Gothic",sans-serif;fill:var(--ink)}
-.fmap .cat{text-anchor:middle;font-weight:700;font-size:10.5px;fill:#fff}
+.fmap .cat{text-anchor:middle;font-weight:700;font-size:10px;fill:#fff}
+.fmap .void circle,.fmap circle.void{fill:var(--bg);stroke:var(--t);stroke-width:1.5}.fmap .void .cat{fill:var(--t)}
+.fmap .pick circle{stroke:var(--ink);stroke-width:3}.fmap [data-node]{cursor:pointer}
+.info{border:1px solid var(--line);border-radius:8px;padding:8px 11px;margin:6px 0}.info dl{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;margin:4px 0 0}.info dd{margin:0}
+button.lnk{border:0;background:none;padding:0;min-height:0;color:var(--acc);text-decoration:underline;font:inherit;text-align:left}
+.made,.made ul{list-style:none;margin:0;padding:0}.made ul{margin-left:12px;padding-left:12px;border-left:2px solid var(--line)}.made li{margin:6px 0}.made .rel{font:600 12px Consolas,monospace;color:var(--sub)}.made>li{border-top:1px solid var(--line);padding-top:6px}.clash td{background:var(--warnbg)}
+.seal{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0}.seal a.mini{border:1px solid var(--line);border-radius:7px;padding:5px 10px;color:var(--ink);text-decoration:none}
 .big .fmap .cat{font-size:12px}
 .fmap .who{text-anchor:middle;font-size:11px;fill:var(--sub)}
 .fmap .nd circle{fill:var(--t)}
@@ -92,7 +98,6 @@ table.grid{border-collapse:separate;border-spacing:0;font-size:13px;table-layout
 .fmap path{fill:none}.fmap marker path{fill:var(--sub)}
 .fmap .real{stroke:var(--sub);stroke-width:1.8}
 .fmap .may{stroke:var(--acc);stroke-dasharray:5 4;stroke-width:1.4}
-.fmap .ghost{stroke:var(--line);stroke-dasharray:3 4}
 .fmap text.rel{stroke:var(--bg);stroke-width:4px;paint-order:stroke;text-anchor:middle;font:600 11.5px Consolas,monospace}
 .fmap text.may{fill:var(--acc);text-decoration:underline}
 .fmap .tie{stroke:var(--t);opacity:.4}

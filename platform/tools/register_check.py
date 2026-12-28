@@ -3,7 +3,7 @@
 
 여기서 보는 것은 코드가 지켜야 할 약속이다: 사람이 정한 것의 잠금, 버려지는 글을 알림, 고침과 되돌리기. LLM이 잘 판정하는지는 보지 못한다.
 
-    python platform/tools/register_check.py
+    python platform/tools/register_check.py [이름의 일부 ...]      적으면 그 시험만
 """
 from __future__ import annotations
 
@@ -197,6 +197,102 @@ def t_before(root):
     assert ["guess", "작은 모델"] in used and ["shape", "큰 모델"] in used, used
 
 
+def t_wire(root):
+    """공정 열을 나중에 정하면, 이을 길이 하나뿐인 외톨이 대상이 그때 이어진다."""
+    m = copy.deepcopy(FAKE["map"])
+    m["columns"] = m["columns"][1:]
+    m["unread"].append({"col": "A", "state": "모르겠음", "why": "?"})
+    m["blank"], m["edges"] = m["blank"][1:], []
+    c = Case(root, map=m)
+    s = c.do("judge")
+    assert not s["edges"] and "loose" in kinds(s), (s["edges"], s["todo"])
+    s = c.do("edit", [{"do": "col", "col": "A", "as": "coord", "name": "process_ref"}])
+    assert [(e["a"], e["rel"], e["b"]) for e in s["edges"]] == [("공정", "has_property", "B")] and "loose" not in kinds(s), (s["edges"], s["todo"])
+
+
+def t_shared(root):
+    """두 열이 한 항목으로 묶였을 때 한 열을 같은 뜻으로 다시 골라도 값이 떨어지지 않고, 대상이 사라지면 어디에 붙일지 묻는다."""
+    rows = [[*r, x] for r, x in zip(copy.deepcopy(ROWS), (None, "제품 항목", None, None, None, None))]
+    m = copy.deepcopy(FAKE["map"])
+    m["columns"].append({"col": "E", "field": "item", "quote": "제품 항목"})
+    c = Case(root, rows, map=m)
+    s = c.do("judge")
+    assert col(s, "C")["ms"][0]["to"] == "B" and "loose" not in kinds(s), s["todo"]
+    for _ in 1, 2:                                                        # 고른 뒤에도, 다시 판정한 뒤에도
+        assert col(s, "B")["ms"][0]["field"] == "item" and col(s, "C")["ms"][0]["to"] == "B", col(s, "C")
+        s = c.do("edit", [{"do": "col", "col": "B", "as": "kind", "name": "Property"}])
+        s = c.do("judge")
+    s = c.do("edit", [{"do": "col", "col": "E", "as": "meta"}])
+    assert col(s, "C")["ms"][0]["to"] == "B" and "lost" not in kinds(s), (col(s, "C"), s["todo"])
+    s = c.do("edit", [{"do": "col", "col": "E", "as": "kind", "name": "Property"}, {"do": "col", "col": "B", "as": "meta"}])
+    assert [(t["cols"], t["opts"]) for t in s["todo"] if t["kind"] == "lost"] == [(["C"], ["E"])], s["todo"]
+    s = c.do("edit", [{"do": "col", "col": "C", "as": "text", "to": "E"}])
+    assert "lost" not in kinds(s) and col(s, "C")["ms"][0]["to"] == "E"
+
+
+def t_result(root):
+    """결과는 고른 역할 그대로 만들어진다: 노드, 관계, 값이 정답과 같고, 빠지는 값은 알린다. 골격에 없는 공정 이름은 등록을 막지 않는다."""
+    rows = copy.deepcopy(ROWS)
+    rows += [["골격에 없는 공정", "버 높이", "3", None], ["노칭", "버 높이", "13", None]]
+    f = copy.deepcopy(FAKE["rows"])
+    f["data"]["end"] = 8
+    c = Case(root, rows)
+    c.fake(rows=f)
+    s = c.do("judge")
+    assert not s["blocks"], s["blocks"]
+    s = c.do("edit", [{"do": "leave", "rows": [5]}, {"do": "col", "col": "D", "as": "skip"}])
+    r = c.r.result("표본.xlsx")
+    n = {x["id"]: x for x in r["nodes"]}
+    assert sorted((x["cat"], x["name"], x["rows"]) for x in r["nodes"]) == [("Process", "골격에 없는 공정", [7]), ("Process", "노칭", [3, 4, 8]), ("Process", "적층", [6]),
+        ("Property", "버 높이", [3, 8]), ("Property", "버 높이", [7]), ("Property", "정렬도", [6]), ("Property", "폭", [4])], r["nodes"]       # 다른 공정의 같은 이름은 다른 노드다
+    assert sorted((n[e["a"]]["name"], e["rel"], n[e["b"]]["name"]) for e in r["edges"]) == [("골격에 없는 공정", "has_property", "버 높이"), ("노칭", "has_property", "버 높이"), ("노칭", "has_property", "폭"), ("적층", "has_property", "정렬도")]
+    assert sorted((x["name"], v["v"]) for x in r["nodes"] for v in x["values"]) == [("버 높이", "12"), ("버 높이", "13"), ("버 높이", "3"), ("정렬도", "0.5"), ("폭", "80")] and not r["miss"], r
+    real, r["nodes"][0]["name"] = c.r.result, "=1+1"
+    c.r.result = lambda _n: r
+    wb = openpyxl.load_workbook(io.BytesIO(c.r.export("표본.xlsx")))
+    c.r.result = real
+    assert wb.sheetnames == ["노드", "관계", "값", "빠진 것"] and wb["노드"].max_row == 8 and wb["노드"]["C2"].value == "=1+1" and wb["노드"]["C2"].data_type != "f", "글이 수식이 됐다"
+    c.do("edit", [{"do": "col", "col": "B", "as": "meta"}])
+    assert [m["cols"] for m in c.r.result("표본.xlsx")["miss"]] == [["C"]], "붙을 곳을 잃은 값을 말없이 뺐다"
+
+
+def t_confirm(root):
+    """정할 것이 남으면 확정하지 않는다. 확정하면 등록부에 남고, 고치면 확정한 것과 다르다고 알리고, 취소하면 사라진다."""
+    c = Case(root)
+    reg = lambda: json.loads((c.p.state / "registry" / "doc_types.json").read_text(encoding="utf-8")) if (c.p.state / "registry" / "doc_types.json").exists() else {}      # noqa: E731
+    c.do("judge")
+    assert PC.refused(lambda: c.r.confirm("표본.xlsx")) and "점검표" not in reg()
+    c.do("edit", [{"do": "leave", "rows": [5]}, {"do": "col", "col": "D", "as": "skip"}])
+    c.r.confirm("표본.xlsx")
+    assert "점검표" in reg() and c.view()["done"]["now"] and c.view()["guide"]["now"].startswith("이 양식을 확정"), (reg(), c.view()["done"])
+    m = json.loads((c.p.state / "registry" / reg()["점검표"]["adapter"]).read_text(encoding="utf-8"))
+    assert m["columns"]["B"] == ["item"] and m["columns"]["D"] == [], m["columns"]
+    c.do("edit", [{"do": "col", "col": "C", "as": "value", "to": "B"}])
+    assert not c.view()["done"]["now"]
+    c.r.confirm("표본.xlsx")
+    assert c.view()["done"]["now"] and len(reg()) == 1
+    c.p.add_sample("다른.xlsx", xlsx([ROWS[0], ["공정", "관리 항목", "규격", "다른 열"], *ROWS[2:]]))
+    c.r.setup("표본.xlsx", "표", "process", "새 이름")
+    c.r.confirm("표본.xlsx")
+    assert list(reg()) == ["새_이름"], reg()
+    before = reg()
+    c.r.view("다른.xlsx")
+    c.r.setup("다른.xlsx", "표", "process", "새 이름")
+    c.r.judge("다른.xlsx")
+    c.r.edit("다른.xlsx", [{"do": "leave", "rows": c.r.view("다른.xlsx")["state"]["rows"]["unread"]}, {"do": "col", "col": "D", "as": "skip"}])
+    s = c.r.view("다른.xlsx")["state"]
+    assert not s["todo"] and not s["blocks"], (s["todo"], s["blocks"])
+    try:
+        c.r.confirm("다른.xlsx")
+        raise AssertionError("같은 이름의 다른 양식을 덮었다")
+    except RG.Refused as e:
+        assert "같은 이름" in str(e) and reg() == before, e
+    c.r.setup("표본.xlsx", "표", "process", "cp")
+    assert PC.refused(lambda: c.r.confirm("표본.xlsx")) and list(reg()) == ["새_이름"]
+    c.r.unconfirm("표본.xlsx")
+    assert not reg() and c.view()["done"] is None and c.view()["state"]
+
+
 def t_empty(root):
     """값이 하나도 없고 뜻도 모르는 열은 하나씩 묻지 않고 한 번에 묻는다."""
     rows = [[*r, h, h] for r, h in zip(copy.deepcopy(ROWS), (None, "빈 열", None, None, None, None))]
@@ -216,7 +312,7 @@ def t_parent(root):
     assert [e["rel"] for e in s["edges"]] == ["part_of"] and not s["blocks"], (s["edges"], s["blocks"])
 
 
-TESTS = [t_setup, t_judge, t_lock, t_undo, t_carry, t_talk, t_before, t_empty, t_parent]
+TESTS = [t_setup, t_judge, t_lock, t_undo, t_carry, t_talk, t_before, t_wire, t_shared, t_result, t_confirm, t_empty, t_parent]
 
 
 def main():
@@ -229,7 +325,7 @@ def main():
                 import traceback
                 return t, traceback.format_exc()
     with ThreadPoolExecutor(min(4, os.cpu_count() or 1)) as ex:
-        out = list(ex.map(one, TESTS))
+        out = list(ex.map(one, [t for t in TESTS if not sys.argv[1:] or any(a in t.__name__ for a in sys.argv[1:])]))
     for t, err in out:
         print("실패" if err else "통과", "·", (t.__doc__ or t.__name__).split("\n")[0], *([err] if err else []))
     bad = sum(bool(e) for _t, e in out)

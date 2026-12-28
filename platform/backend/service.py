@@ -18,7 +18,7 @@ import subprocess
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, quote, urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from project import Project, Refused  # noqa: E402
@@ -113,6 +113,10 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, self.project.llm_log())
         if path == "/api/sample":
             return self._send(200, self.project.grid(q.get("name")))
+        if path == "/api/register/file":
+            n = str(q.get("name"))
+            return self._send(200, self.reg.export(n), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                              **{"Content-Disposition": f"attachment; filename*=UTF-8''{quote(Path(n).stem + '_결과.xlsx')}"})
         if path == "/api/register":
             return self._send(200, self.reg.view(q.get("name")))
         if path == "/api/map":
@@ -148,7 +152,8 @@ class Handler(BaseHTTPRequestHandler):
         G, n = self.reg, b.get("name")
         regs = {"setup": lambda: G.setup(n, b["sheet"], b["layer"], b["kind"]), "guess": lambda: G.guess(n, b.get("form"), b.get("model")), "judge": lambda: G.judge(n, b.get("model")),
                 "edit": lambda: G.edit(n, b["ops"], b.get("what") or "고침"), "undo": lambda: G.undo(n), "ask": lambda: G.ask(n, b["text"], b.get("pick"), b.get("form"), b.get("model")),
-                "answer": lambda: G.answer(n, bool(b["yes"])), "clear": lambda: G.clear(n)}
+                "answer": lambda: G.answer(n, bool(b["yes"])), "clear": lambda: G.clear(n),
+                "result": lambda: G.result(n), "confirm": lambda: G.confirm(n), "unconfirm": lambda: G.unconfirm(n)}
         name = self.path[len("/api/prepare/"):] if self.path.startswith("/api/prepare/") else None
         view = P.view
         if self.path.startswith("/api/register/"):

@@ -2,10 +2,12 @@
 """양식 등록 — 표본 하나의 등록 초안을 프로젝트 폴더에 두고, 판정과 고침은 일꾼(`register_work.py`)에 시킨다.
 
 초안은 `<프로젝트>/register/<표본>.json` 하나다: 고른 것(시트, 층, 문서 종류), 판정, 사람이 정한 것, 되돌리기, 대화.
-엔진의 등록부에는 아무것도 쓰지 않는다. 확정은 읽은 결과를 확인하는 다음 단계가 생긴 뒤에 붙인다.
+엔진의 등록부에는 사람이 「확정」을 눌렀을 때만 쓴다. 확정 뒤에 고치면 다시 확정할 때까지 등록부의 것은 앞 내용 그대로다.
 """
 from __future__ import annotations
 
+import hashlib
+import io
 import json
 import subprocess
 import sys
@@ -14,6 +16,7 @@ import time
 from pathlib import Path
 
 from project import TURNS, Refused, _read
+from register_work import STATE_V
 
 WORK = Path(__file__).with_name("register_work.py")
 UNDO = 20
@@ -114,14 +117,14 @@ class Register:
             d["sheets"] = self.work(name, "sheets")["sheets"]
             d["form"] = {"sheet": next((s["name"] for s in d["sheets"] if s["main"]), ""), "layer": "", "kind": ""}
             self.save(name, d)
-        if d.get("draft") and "process" not in d["state"]["choose"]:       # 앞 판의 화면이 저장한 초안 — 정한 것은 그대로 두고 보이는 꼴만 새로 만든다
+        if d.get("draft") and d["state"].get("v") != STATE_V:       # 앞 판의 화면이 저장한 초안 — 정한 것은 그대로 두고 보이는 꼴만 새로 만든다
             d.update({k: v for k, v in self.work(name, "edit", d, ops=[]).items() if k in KEEP})
-            d["undo"] = []
             self.save(name, d)
         sha = P.sha(applied)
         out = {**base, "name": name, **{k: d.get(k) for k in ("sheets", "setup", "guess", "state", "notes", "chat", "rev", "form", "runs")},
                "rows": (d.get("dec") or {}).get("rows") if not d.get("state") else None,
                "undo": [x["what"] for x in d["undo"][-1:]], "stale": bool(d.get("state")) and d.get("cfg") != sha}
+        out["done"] = {"at": d["done"]["at"], "now": d["done"]["key"] == self._key(d)} if d.get("done") else None
         out["guide"] = guide(out)
         return out
 
@@ -198,6 +201,62 @@ class Register:
         self._put(name, d, self._run(name, "edit", d, ops=ops), what)
         self.save(name, d)
 
+    # ------------------------------------------------------------ 결과와 확정
+    @staticmethod
+    def _key(d):
+        return hashlib.sha1(json.dumps([d.get("draft"), d.get("setup")], sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+
+    def _judged(self, name):
+        d = self.load(name)
+        if not d.get("draft"):
+            raise Refused("먼저 판정을 시작해 주세요.")
+        return d
+
+    def result(self, name):
+        """지금 고른 역할로 만든 결과. 저장하지 않는다 — 고칠 때마다 달라진다."""
+        return self._run(name, "result", self._judged(name))["result"]
+
+    def export(self, name):
+        """결과를 엑셀로."""
+        import openpyxl
+        r, wb = self.result(name), openpyxl.Workbook()
+        by, wb_rows = {n["id"]: n for n in r["nodes"]}, lambda x: ", ".join(map(str, x))      # noqa: E731
+        sheets = {"노드": [["번호", "종류", "이름", "상위 공정", "열", "원문 행"], *([n["id"], n["cat"], n["name"], n.get("up") or "", n.get("col") or "", wb_rows(n["rows"])] for n in r["nodes"])],
+                  "관계": [["번호", "종류", "이름", "관계", "번호", "종류", "이름", "원문 행"], *([a["id"], a["cat"], a["name"], e["rel"], b["id"], b["cat"], b["name"], wb_rows(e["rows"])] for e in r["edges"] for a, b in [(by[e["a"]], by[e["b"]])])],
+                  "값": [["번호", "종류", "이름", "열", "항목", "역할", "값", "적용 범위", "원문 행", "다른 값과 부딪침"], *([n["id"], n["cat"], n["name"], v["col"], v["name"], v["as"], v["v"], v["on"], wb_rows(v["rows"]), "예" if v.get("clash") else ""] for n in r["nodes"] for v in n["values"])],
+                  "빠진 것": [["까닭", "열", "원문 행"], *([m["what"], wb_rows(m["cols"]), wb_rows(m["rows"])] for m in r["miss"])]}
+        wb.remove(wb.active)
+        for t, rows in sheets.items():
+            ws = wb.create_sheet(t)
+            for i, row in enumerate(rows, 1):
+                for j, v in enumerate(row, 1):
+                    c = ws.cell(i, j)
+                    c.value = v
+                    if isinstance(v, str):                                # 「=」로 시작하는 글을 수식으로 만들지 않는다
+                        c.data_type = "s"
+            ws.freeze_panes = "A2"
+        b = io.BytesIO()
+        wb.save(b)
+        return b.getvalue()
+
+    def confirm(self, name):
+        with self.P.lock:
+            d = self._judged(name)
+            if d.get("cfg") != self.P.sha(self.P.applied()):
+                raise Refused("판정한 뒤에 정보층 설정이 바뀌었습니다. 다시 판정한 뒤 확정해 주세요.")
+            out = self._run(name, "confirm", d, was=(d.get("done") or {}).get("dt"))
+            d["done"] = {"dt": out["dt"], "at": time.strftime("%m-%d %H:%M"), "key": self._key(d)}
+            self.save(name, d)
+
+    def unconfirm(self, name):
+        with self.P.lock:
+            d = self._judged(name)
+            if not d.get("done"):
+                raise Refused("확정한 것이 없습니다.")
+            self._run(name, "unconfirm", d, was=d["done"]["dt"])
+            d.pop("done")
+            self.save(name, d)
+
     def undo(self, name):
         with self.lock:
             d = self.load(name)
@@ -273,7 +332,9 @@ def guide(v):
     if v["stale"]:
         return {"now": "판정한 뒤에 정보층 설정이 바뀌었습니다.", "todo": "「다시 판정」을 눌러 주세요. 직접 정한 것은 그대로 남습니다.", "target": "judge"}
     b, t = len(st["blocks"]), len(st["todo"])
+    if (v.get("done") or {}).get("now"):
+        return {"now": "이 양식을 확정했습니다.", "todo": "읽는 방법이 저장되었습니다. 문서를 넣는 화면은 아직 만들지 않았습니다. 여기서 고치면 다시 확정해야 바뀝니다.", "target": "result"}
     if b or t:
         say = ", ".join(x for x in (f"막힌 것 {b}개" if b else "", f"확인할 것 {t}개" if t else "") if x)
-        return {"now": f"판정했습니다. {say}가 남았습니다.", "todo": "header 행이 맞는지 먼저 보고, 표 위의 「다음」을 눌러 빨간 표시를 차례로 정해 주세요. 열 머리나 행 번호를 누르면 언제든 바꿀 수 있고, 여기에 말로 적어도 됩니다.", "target": "todo"}
-    return {"now": "표의 모양과 열의 뜻을 모두 정했습니다.", "todo": "원문 위의 표시를 한 번 더 훑어봐 주세요. 이 판정으로 실제 읽은 결과를 확인하는 다음 단계는 아직 만드는 중이라, 지금은 여기까지 저장됩니다.", "target": "grid"}
+        return {"now": f"판정했습니다. {say}가 남았습니다.", "todo": "header 행이 맞는지 먼저 보고, 표 위의 「다음」을 눌러 빨간 표시를 차례로 정해 주세요. 열 머리나 행 번호를 누르면 언제든 바꿀 수 있고, 여기에 말로 적어도 됩니다. 다 정하지 않아도 「결과 만들어 보기」로 지금 상태의 결과를 볼 수 있습니다.", "target": "todo"}
+    return {"now": "표의 모양과 열의 뜻을 모두 정했습니다.", "todo": "표 위의 「결과 만들어 보기」를 누르면 이대로 읽은 노드와 관계가 보입니다. 맞으면 거기서 확정하세요.", "target": "result"}

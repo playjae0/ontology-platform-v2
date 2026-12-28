@@ -2,7 +2,7 @@
 // 고른 것은 화면과 온톨로지 그림에 먼저 그리고(L), 검사는 뒤에서 모아 보낸다(Q). 답이 오면 서버의 것으로 바꾼다.
 'use strict';
 let V = null, G = null, L = null, Q = [], sending = false, busy = '', note = '', form = null, waiting = null;
-let menu = null, hot = null, tab = 'map', at = -1, seeNote = 0;
+let menu = null, hot = null, node = null, R3 = null, tab = 'map', at = -1, seeNote = 0;
 const st = () => L || V?.state, C = c => st()?.cols.find(x => x.col === c), nm = c => c === '공정' ? '공정' : C(c)?.head.replace(/\s+/g, ' ') || `${c}열`;
 const span = a => a[0] === a[1] ? `${a[0]}행` : `${a[0]}~${a[1]}행`, clone = x => JSON.parse(JSON.stringify(x));
 const BLANK = {'윗행과 같음': '윗행과 같음', '상위까지만 앎': '상위 공정까지만 앎', '값 없음': '값이 없는 것이 정상', '있어야 하는데 없음': '있어야 하는데 빠짐'};
@@ -61,9 +61,10 @@ function guessOp(S, o) {
   if (o.do === 'col') {
     if (o.as === 'coord') S.cols.forEach(x => { if (x !== c && x.ms.some(m => m.name === o.name && m.as === 'coord')) Object.assign(x, {ms: [], state: 'unsure'}); });
     c.ms = o.as === 'skip' ? [] : [{as: o.as, name: o.name || '', to: o.to || '', by_model: !!o.by_model, field: o.as === 'coord' ? o.name : c.ms[0]?.as !== 'coord' && c.ms[0]?.field || c.head.replace(/[^\wㄱ-힣]+/g, '_')}];
-    c.state = o.as === 'skip' ? 'skip' : 'read'; c.lock = true; if (o.as === 'skip') c.blank = null;
+    c.state = o.as === 'skip' ? 'skip' : 'read'; c.lock = true; if (o.as === 'skip') c.blank = null; if (['value', 'text'].includes(o.as)) S.todo = S.todo.filter(t => t.kind !== 'lost' || (t.cols = t.cols.filter(x => x !== o.col)).length);
     S.edges = S.edges.filter(e => ![e.a, e.b].includes(o.col) || S.choose.rels.some(p => p.rel === e.rel && p.src === catOf(S, e.a) && p.dst === catOf(S, e.b)));
     if (o.as === 'kind' && !S.edges.some(e => [e.a, e.b].includes(o.col))) { const n = links(S, o.col).filter(t => t.includes('공정')); if (n.length === 1) S.edges.push({a: n[0][0], rel: n[0][1], b: n[0][2]}); }
+    if (o.name === 'process_ref' || o.name === 'process_group') for (const k of S.cols) { const n = catOf(S, k.col) && !S.edges.some(e => [e.a, e.b].includes(k.col)) ? links(S, k.col) : []; if (n.length === 1) { S.edges.push({a: n[0][0], rel: n[0][1], b: n[0][2]}); S.todo = S.todo.filter(t => !(t.kind === 'loose' && t.col === k.col)); } }
     S.blocks = S.blocks.filter(b => b.col !== o.col); done('unsure', 'drop', 'loose', 'carry', 'clash');
     const e = S.todo.find(t => t.kind === 'empty'); if (e) { e.cols = e.cols.filter(x => x !== o.col); if (!e.cols.length) S.todo.splice(S.todo.indexOf(e), 1); else e.col = e.cols[0]; }
   } else if (o.do === 'blank') { c.blank = {m: o.meaning, ok: true, lock: true}; done('carry'); }
@@ -108,6 +109,7 @@ function askHtml(t) {
     case 'block': return q(esc(t.title), `${esc(t.why)}${t.hit.length ? `<details class="more"><summary>걸린 곳</summary>${t.hit.map(esc).join('<br>')}</details>` : ''}`, t.opts.map(o => B(`data-key="${esc(t.key)}" data-i="${o.i}"`, esc(o.label))).join(''));
     case 'unsure': return q('LLM이 정하지 못했습니다. 아래에서 역할을 골라 주세요.', esc(t.text), '');
     case 'empty': return q(`이 표본에 값이 하나도 없는 열이 ${t.cols.length}개 있습니다.`, `${t.cols.map(c => `${c} ${esc(nm(c))}`).join(', ')}<br>쓸 열이면 역할을 정하고, 아니면 읽지 않아도 됩니다.`, B(`data-skips="${t.cols.join()}"`, '모두 skip으로') + B(`data-skip="${t.col}"`, '이 열만 skip으로'));
+    case 'lost': return q(`값과 글 ${t.cols.length}개가 붙을 entity를 잃었습니다.`, `${t.cols.map(c => `${c} ${esc(nm(c))}`).join(', ')}<br>붙어 있던 열이 entity가 아니게 바뀌었기 때문입니다.${t.opts.length ? ' 어느 열에 붙일까요?' : ' entity 열을 먼저 정해 주세요.'}`, t.opts.map(o => B(`data-tie="${o}" data-cols="${t.cols.join()}"`, `모두 ${o} ${esc(nm(o))}에 붙이기`)).join(''));
     case 'drop': return q('LLM이 이 열을 읽지 않으려고 합니다. 괜찮은가요?', esc(t.text), B(`data-skip="${t.col}"`, '네, 읽지 않습니다'));
     case 'carry': return q(`빈칸 ${t.n}개는 윗행과 같다는 뜻인가요?`, `${t.rows.join(', ')}행${t.n > t.rows.length ? ' 등' : ''}이 비어 있습니다. LLM은 그렇게 보았지만 직접 정해 주세요.`, B(`data-blank="${t.col}" data-m="윗행과 같음"`, '네, 윗행과 같습니다') + B(`data-blank="${t.col}" data-m="값 없음"`, '값이 없는 것입니다') + B(`data-blank="${t.col}" data-m="있어야 하는데 없음"`, '빠뜨린 것입니다'));
     case 'loose': return q('이 대상이 아직 어디에도 이어지지 않았습니다.', t.opts.length ? '설정에서 허용한 관계 가운데 고르세요. 오른쪽 그림의 초록 점선을 눌러도 됩니다.' : st().proc ? '지금 다른 열과 이을 수 있는 관계가 설정에 없습니다.' : '이 표에 <span class="pill c1">process_ref</span>(공정 이름)로 정한 열이 없습니다. 공정이 적힌 열이 있으면 그 역할로 정해 주세요. 공정이 제목 행이나 시트 이름에 적혀 있으면 다음 단계의 전용 읽기 코드가 필요합니다.',
@@ -120,7 +122,7 @@ function askHtml(t) {
 }
 
 // ---------------------------------------------------------------- 메뉴: 열 머리와 행 번호 아래로 열린다
-const mine = m => asks().filter(t => m.c ? t.col === m.c || t.kind === 'empty' && t.cols.includes(m.c) : m.r ? t.r && t.rows.includes(m.r) : t === asks()[m.q]);
+const mine = m => asks().filter(t => m.c ? t.col === m.c || (t.kind === 'empty' || t.kind === 'lost') && t.cols.includes(m.c) : m.r ? t.r && t.rows.includes(m.r) : t === asks()[m.q]);
 function menuHtml() {
   const S = st(), qs = mine(menu).map(askHtml).join('');
   if (menu.r) {
@@ -135,7 +137,7 @@ function menuHtml() {
   if (!c) return `<h3>${menu.c}열</h3><p>「판정 시작」을 누르면 열마다 역할이 정해지고 여기서 바꿀 수 있습니다. 판정하기 전에는 행 번호를 눌러 header 행을 정해 둘 수 있습니다.</p><div class="foot">${B(`data-hc="${menu.c}"`, '화면에서 숨기기')}</div>`;
   const m = c.ms[0] || {}, H = S.choose, now = c.state === 'unsure' ? '' : m.as || 'skip';
   const r = (as, name, to, label, what, dis) => `<button class="r" data-as="${as}" data-name="${esc(name || '')}" data-to="${to || ''}" ${dis ? 'disabled' : ''} aria-pressed="${now === as && (m.name || '') === (name || '') && (m.to || '') === (to || '')}"><span class="pill ${ROLE[AS2[as]].cls}">${esc(label)}</span><small>${esc(what)}</small></button>`;
-  const tos = S.cols.filter(x => x.col !== c.col && x.ms.some(y => y.as === 'kind' || y.as === 'point')), cut = t => t.length > 60 ? t.slice(0, 59) + '…' : t;
+  const tos = S.cols.filter((x, i) => x.col !== c.col && x.ms.some(y => (y.as === 'kind' || y.as === 'point') && !S.cols.slice(0, i).some(z => z.col !== c.col && z.ms.some(w => w.field === y.field)))), cut = t => t.length > 60 ? t.slice(0, 59) + '…' : t;
   const es = S.edges.filter(e => e.a === c.col || e.b === c.col), more = now === 'kind' ? links(S, c.col) : [];
   return `<h3>${c.col} ${esc(c.head)}</h3><p class="sub" style="margin:0">${c.ms[0]?.field ? `필드 이름 <code>${esc(c.ms[0].field)}</code>. ` : ''}${c.ex.length ? `값: ${esc(c.ex.map(x => x.slice(0, 24)).join(', '))}` : '값이 없습니다'}</p>${qs}
     ${c.why && !qs && !c.lock ? `<p class="sub" style="margin:4px 0">LLM의 까닭: ${esc(c.why)}</p>` : ''}
@@ -177,14 +179,14 @@ function tools() {
     <span class="sub">header ${span(R.header)}, 데이터 ${R.start}~${R.end}행. ${S.cols.length}개 열 가운데 ${S.cols.filter(c => c.state === 'read').length}개 읽음${un ? `, 미정 ${un}개` : ''}</span>${n.length ? B('id="notes"', `참고 ${n.length}`) : ''}`}
     ${sending ? '<span class="sub">검사하는 중…</span>' : ''}<span class="gap"></span>
     ${h.r.length || h.c.length ? B('id="showall"', `숨긴 ${[h.r.length && `행 ${h.r.length}`, h.c.length && `열 ${h.c.length}`].filter(Boolean).join(', ')} 다시 보이기`) : ''}${e.length ? B('id="hideempty"', `값 없는 열 ${e.length}개 숨기기`) : ''}
-    ${S ? `${B('id="undo"' + (V.undo.length && !sending ? ` title="${esc(V.undo[0])}"` : ' disabled'), '되돌리기')}${B('id="cmp"' + (V.runs?.length > 1 ? '' : ' disabled title="다른 모델을 골라 한 번 더 판정하면 견주어 볼 수 있습니다"'), '모델 비교')}` : ''}`;
+    ${S ? `${B('id="make"', '결과 만들어 보기', !q.length)}${V.done ? `<span class="${V.done.now ? 'ok' : 'tag'}">${V.done.now ? '✓ 확정함' : '확정한 뒤 고침'}</span>` : ''}${B('id="undo"' + (V.undo.length && !sending ? ` title="${esc(V.undo[0])}"` : ' disabled'), '되돌리기')}${B('id="cmp"' + (V.runs?.length > 1 ? '' : ' disabled title="다른 모델을 골라 한 번 더 판정하면 견주어 볼 수 있습니다"'), '모델 비교')}` : ''}`;
 }
 function doc() {
   const D = $('doc'), s = sheetNow(), S = st();
   if (!V.samples.length) { D.innerHTML = '<div id="drop" tabindex="0" role="button"><b>표본 엑셀 파일을 놓거나 눌러서 고르세요</b><span>프로젝트 폴더에만 저장됩니다. 넣는 것만으로는 LLM에 보내지 않습니다.</span></div>'; return; }
   if (!s) { D.innerHTML = V.name ? '<p class="sub">시트를 고르면 원문이 보입니다.</p>' : ''; return; }
   const box = document.querySelector('.gridbox'), y = box && box.dataset.s === V.name + s.name && [box.scrollLeft, box.scrollTop], h = hidden(), q = asks(), R = S?.rows || (V.rows ? {header: V.rows.header, start: V.rows.data.start, end: V.rows.data.end, skip: V.rows.data.skip, unread: []} : null);
-  const need = new Set(q.flatMap(t => t.kind === 'empty' ? t.cols : t.col || [])), rows = new Set(q.flatMap(t => t.r ? t.rows : [])), ns = new Set((V.notes || []).flatMap(n => nums(n.rows))), un = new Set(R?.unread);
+  const need = new Set(q.flatMap(t => t.kind === 'empty' || t.kind === 'lost' ? t.cols : t.col || [])), rows = new Set(q.flatMap(t => t.r ? t.rows : [])), ns = new Set((V.notes || []).flatMap(n => nums(n.rows))), un = new Set(R?.unread);
   D.innerHTML = Sheet.html(s, {hideR: new Set(h.r), hideC: new Set(h.c), min: S ? 132 : 64,
     head: c => { const x = C(c); return `<span class="let"><span>${c}</span>${need.has(c) ? '<span class="need">?</span>' : x?.lock ? '<span class="lk">✓</span>' : ''}</span>${x ? `<span class="nm">${esc(x.head)}</span><button class="rb" aria-haspopup="true">${esc(roles(x))}</button>${x.ms[0]?.to ? `<span class="to">→ ${x.ms[0].to} ${esc(nm(x.ms[0].to))}</span>` : ''}` : S ? '' : '<button class="rb" hidden></button>'}`; },
     col: c => { const x = C(c); return x ? tone(x) + (menu?.c === c ? ' on' : '') : ''; },
@@ -195,14 +197,23 @@ function doc() {
 
 // ---------------------------------------------------------------- 오른쪽 위: 이 양식의 온톨로지
 function may(S) { const seen = new Set(), out = []; for (const t of S.todo) if (t.kind === 'loose') for (const x of links(S, t.col)) if (!seen.has(x.join())) { seen.add(x.join()); out.push(x); } return out.slice(0, 6); }
+function warns(S) {
+  const N = Form.parts(S), out = [], p = N[0];
+  if (!p.on) out.push('공정 이름(process_ref)으로 정한 열이 없습니다.');
+  const l = N.filter(n => n.on && n.id !== '공정' && !S.edges.some(e => n.with.some(k => [e.a, e.b].includes(k))));
+  const o = S.todo.find(t => t.kind === 'lost'); if (o) out.push(`값과 글 ${o.cols.length}개가 붙을 entity를 잃었습니다. 「다음」을 눌러 정해 주세요.`);
+  if (l.length) out.push(`${l.map(n => `${n.col} ${esc(nm(n.col))}`).join(', ')}: 아직 이어지지 않았습니다. 초록 점선을 누르면 이어집니다.`);
+  return out;
+}
 function onto() {
   const S = st(), B1 = $('ontobody'); document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === tab)); $('big').hidden = tab !== 'map' || !S;
   if (tab === 'book') { B1.innerHTML = Form.book(S, V.layers || [], form?.layer || V.setup?.layer); return; }
   if (!S) { B1.innerHTML = '<p class="sub">판정하면 열의 역할대로 온톨로지가 여기에 그려지고, 역할을 바꾸면 바로 따라 바뀝니다.</p>'; return; }
   const cs = S.cols.flatMap(c => c.ms.filter(m => m.as === 'coord' && m.name !== 'process_ref').map(m => `<span class="pill c1">${m.name}</span> ${c.col}`)), k = (c, t) => `<span class="pill ${c}">${t}</span>`, p = S.cols.some(c => c.ms.some(m => m.name === 'process_ref'));
-  B1.innerHTML = `<div class="fmap">${Form.svg(S, {hot, may: may(S)})}</div>${p ? '' : `<p class="err">${k('c1', 'process_ref')}(공정 이름)로 정한 열이 없어 공정에 이어지지 않습니다.</p>`}
-    <div class="chips sub">${k('c2', 'entity')}동그라미 ${k('c3', 'attribute')}${k('c4', 'content')}작은 점${cs.length ? ` · 좌표 ${cs.join(' ')}` : ''}</div>`;
+  B1.innerHTML = `<div class="fmap">${Form.svg(S, {hot, may: may(S), all: keep('unused'), pick: node})}</div>${node ? Form.info(S, node, true) : ''}${warns(S).map(w => `<p class="err">${w}</p>`).join('')}
+    <div class="chips sub">${k('c2', 'entity')}동그라미 ${k('c3', 'attribute')}${k('c4', 'content')}작은 점, 속이 빈 것은 이 표본에 값이 없는 열${cs.length ? ` · 좌표 ${cs.join(' ')}` : ''}</div>${node ? '' : '<p class="sub">동그라미를 누르면 정의와 붙은 열이 보입니다.</p>'}${unusedBox(S)}`;
 }
+const unusedBox = S => { const n = Form.unused(S).length; return n ? `<label class="chk sub"><input type="checkbox" data-unused="1" ${keep('unused') ? 'checked' : ''}>이 양식에서 쓰지 않는 종류 ${n}개도 보기</label>` : ''; };
 function dialog(title, body, cls = '') { const D = $('dlg'); D.className = cls; D.innerHTML = `<div class="top"><h2>${title}</h2><button class="mini" data-shut="1">닫기</button></div>${body}`; if (!D.open) D.showModal(); }
 function compare() {
   const rs = V.runs.slice(-3), S = V.state, one = (r, c) => { const x = r.cols[c]; return !x ? '' : x.state === 'unsure' ? '미정' : x.ms.length ? x.ms.map(m => role1(m) + (m.to ? ` → ${m.to}` : '')).join(', ') : 'skip'; };
@@ -213,13 +224,43 @@ function compare() {
     <tr><th colspan="${rs.length + 1}">다르게 본 열 ${diff.length}개</th></tr>${diff.map(c => `<tr><td>${c.col} ${esc(c.head)}</td>${rs.map(r => `<td>${esc(one(r, c.col))}</td>`).join('')}</tr>`).join('')}</tbody></table>`);
 }
 
+// ---------------------------------------------------------------- 결과 만들어 보기, 내려받기, 확정
+async function make() { const d = await act('result', {}, '지금 고른 역할로 표본을 읽어 결과를 만드는 중입니다. LLM은 쓰지 않습니다.'); if (d?.ok) { R3 = d.out; resultBox(); } }
+async function seal(k) {
+  if (k === 'no' && !confirm('확정을 취소할까요? 고른 역할은 그대로 남습니다.')) return;
+  const d = await act(k === 'yes' ? 'confirm' : 'unconfirm', {}, k === 'yes' ? '확정하는 중입니다.' : '확정을 취소하는 중입니다.'); if (d?.ok) resultBox(); else if ($('dlg').open) resultBox(note);
+}
+function tree(r) {                                                    // 공정마다 이어진 것을 따라 내려간다. 한 노드는 한 번만 편다
+  const by = Object.fromEntries(r.nodes.map(n => [n.id, n])), near = {}, seen = new Set();
+  for (const e of r.edges) { (near[e.a] ??= []).push([e.rel, e.b, 1]); (near[e.b] ??= []).push([e.rel, e.a, 0]); }
+  const vals = n => n.values.length ? `<details class="more"><summary>값 ${n.values.length}개</summary><table class="list">${n.values.map(v => `<tr${v.clash ? ' class="clash"' : ''}><td>${v.col} ${esc(v.name)}</td><td><span class="pill ${v.as === 'attribute' ? 'c3' : 'c4'}">${v.as}</span></td><td>${esc(v.v)}${v.on ? ` <span class="tag">${esc(v.on)}</span>` : ''}</td><td class="sub">${v.rows.slice(0, 8).join(', ')}${v.rows.length > 8 ? ' …' : ''}행</td></tr>`).join('')}</table></details>` : '';
+  const one = (n, rel, from) => {
+    const again = seen.has(n.id); seen.add(n.id);
+    const kids = again ? [] : (near[n.id] || []).filter(([, id]) => id !== from);
+    return `<li>${rel ? `<span class="rel">${rel}</span> ` : ''}<span class="pill ${n.cat === r.process ? 'c1' : 'c2'}">${esc(n.cat)}</span> <b>${esc(n.name)}</b>${n.up ? ` <span class="sub">상위 ${esc(n.up)}</span>` : ''}${n.low ? ' <span class="tag">process_ref가 비어 상위 공정으로</span>' : ''}${again ? ' <span class="sub">위에 있음</span>' : vals(n)}${kids.length ? `<ul>${kids.map(([k, id, out]) => one(by[id], out ? `${esc(k)} →` : `← ${esc(k)}`, n.id)).join('')}</ul>` : ''}</li>`;
+  };
+  const top = r.nodes.filter(n => n.cat === r.process), MAX = 100, a = top.slice(0, MAX).map(n => seen.has(n.id) ? '' : one(n)).join(''), rest = top.length > MAX ? [] : r.nodes.filter(n => !seen.has(n.id));
+  return `<ul class="made">${a}</ul>${top.length > MAX ? `<p class="sub">공정 ${top.length}개 가운데 ${MAX}개까지 보입니다. 전체는 엑셀에 있습니다.</p>` : ''}${rest.length ? `<h3>공정에 이어지지 않은 것</h3><ul class="made">${rest.slice(0, MAX).map(n => seen.has(n.id) ? '' : one(n)).join('')}</ul>` : ''}`;
+}
+function resultBox(err) {
+  const r = R3, S = st(), left = asks().length, cnt = {}; r.nodes.forEach(n => { cnt[n.cat] = (cnt[n.cat] || 0) + 1; });
+  const some = (a, u) => a.length ? `${a.slice(0, 12).join(', ')}${a.length > 12 ? ` 외 ${a.length - 12}` : ''}${u}` : '';
+  dialog('이대로 만든 결과', `<p>데이터 ${r.rows}개 행에서 노드 <b>${r.nodes.length}</b>개(${Object.entries(cnt).map(([k, n]) => `${esc(k)} ${n}`).join(', ')}), 관계 <b>${r.edges.length}</b>개, 값 <b>${r.nodes.reduce((s, n) => s + n.values.length, 0)}</b>개가 만들어집니다.</p>
+    <p class="sub">이 표본만 읽어 본 것이고 온톨로지에는 아직 넣지 않았습니다. 공정은 표에 적힌 이름 그대로입니다. 골격의 어느 공정인지는 문서를 넣을 때 맞춥니다.</p>
+    ${r.miss.length ? `<div class="problem warn"><b>확인할 곳</b>${r.miss.map(m => `<div>${esc(m.what)} <span class="sub">${[some(m.cols, '열'), some(m.rows, '행')].filter(Boolean).join(' · ')}</span></div>`).join('')}</div>` : ''}
+    ${err ? `<div class="problem" role="alert"><b>${esc(err)}</b></div>` : ''}
+    <div class="row seal"><a class="mini" href="/api/register/file?name=${encodeURIComponent(V.name)}">엑셀로 내려받기</a>
+      ${V.done?.now ? `<span class="ok">✓ 확정함 (${esc(V.done.at)})</span>${B('data-done="no"', '확정 취소')}` : `<button class="mini go" data-done="yes" ${left || V.stale ? 'disabled' : ''}>${V.done ? '고친 내용으로 다시 확정' : '이 양식 확정'}</button><span class="sub">${V.stale ? '정보층 설정이 바뀌어 다시 판정해야 확정할 수 있습니다.' : left ? `정할 것 ${left}개가 남아 아직 확정할 수 없습니다. 고르던 것은 저절로 저장됩니다.` : '확정하면 이 읽는 방법이 저장됩니다.'}</span>`}</div>
+    ${tree(r)}`, 'res');
+}
+
 // ---------------------------------------------------------------- 모두 그리기
 function render() {
   setup(); $('notice').innerHTML = busy ? `<div class="run">${esc(busy)}</div>` : note ? `<div class="problem" role="alert"><b>${esc(note)}</b></div>` : V.stale ? '<div class="problem warn"><b>판정한 뒤에 정보층 설정이 바뀌었습니다.</b>「다시 판정」을 눌러 주세요.</div>' : '';
   if (V.applied) { tools(); doc(); onto(); } else $('doc').innerHTML = '';
   drawMenu(); talk(); if ($('dlg').open && $('dlg').className === 'big') bigMap(); hot = null;
 }
-const bigMap = () => dialog('이 양식의 온톨로지', `<div class="fmap">${Form.svg(st(), {big: true, may: may(st())})}</div><p class="sub">점선 동그라미는 이 층에서 쓸 수 있지만 이 표에는 아직 없는 종류입니다. 회색 점선은 설정이 허용하는 관계입니다. 누르면 그 열로 갑니다.</p>`, 'big');
+const bigMap = () => dialog('이 양식의 온톨로지', `<div class="fmap">${Form.svg(st(), {big: true, may: may(st()), all: keep('unused'), pick: node})}</div>${node ? Form.info(st(), node, true) : ''}${unusedBox(st())}<p class="sub">실선은 정해진 관계, 초록 점선은 이을 수 있지만 아직 정하지 않은 관계입니다. 속이 빈 것은 이 표본에 값이 없는 열입니다. 동그라미를 누르면 정의와 붙은 열이, 작은 점을 누르면 그 열이 보입니다.</p>`, 'big');
 
 // ---------------------------------------------------------------- 누르기
 async function put(f) {
@@ -229,7 +270,7 @@ async function put(f) {
   const d = await act('sample', {name: f.name, data}, '여는 중입니다.'); if (d?.ok) show(d.out.name);
 }
 async function show(n) {
-  busy = '여는 중입니다.'; note = ''; menu = L = null; at = -1; render();
+  busy = '여는 중입니다.'; note = ''; menu = L = node = null; at = -1; render();
   try {
     const [a, b] = await Promise.all(['/api/register', '/api/sample'].map(async u => { const r = await fetch(`${u}?name=${encodeURIComponent(n)}`, {cache: 'no-store'}), d = await r.json(); if (!r.ok) throw Error(d.why); return d; }));
     V = a; G = b; form = null;                                        // 앞 표본에서 고르던 것이 남지 않게
@@ -242,6 +283,7 @@ function answer(D, b) {                                               // 메뉴�
   if (D.as) { const c = menu.c; one({do: 'col', col: c, as: D.as, name: D.name, to: D.to, by_model: false}, what(b.querySelector('.pill').textContent)); menu = null; drawMenu(); }
   else if (D.skip) { menu = null; edit({do: 'col', col: D.skip, as: 'skip'}, `${D.skip}열 skip`); }
   else if (D.skips) { menu = null; edit(D.skips.split(',').map(c => ({do: 'col', col: c, as: 'skip'})), '값 없는 열 skip'); }
+  else if (D.tie) { menu = null; edit(D.cols.split(',').map(c => { const m = C(c).ms[0]; return {do: 'col', col: c, as: m.as, name: '', to: D.tie, by_model: !!m.by_model}; }), `${D.tie}열에 붙이기`); }
   else if (D.blank) edit({do: 'blank', col: D.blank, meaning: D.m}, `${nm(D.blank)}의 빈칸`);
   else if (D.key) edit({do: 'opt', key: D.key, i: +D.i}, b.textContent);
   else if (D.keep) edit({do: 'keep', col: D.keep}, `${nm(D.keep)} 그대로 두기`);
@@ -278,6 +320,7 @@ $('tools').onclick = e => {
   else if (b.id === 'hideempty') { const h = hidden(); h.c.push(...blanks().filter(c => !h.c.includes(c))); setHidden(h); render(); }
   else if (b.id === 'undo') act('undo', {}, '되돌리는 중입니다.');
   else if (b.id === 'cmp') compare();
+  else if (b.id === 'make') make();
 };
 $('doc').onclick = e => {
   if (e.target.closest('#drop')) { $('file').click(); return; }
@@ -288,9 +331,11 @@ $('doc').onkeydown = e => { if (e.target.id === 'drop' && (e.key === 'Enter' || 
 document.addEventListener('pointerdown', e => { if (menu && !e.target.closest('#menu,.grid th,#next,#notes,aside,#llm')) open(null); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && menu) open(null); });
 addEventListener('resize', place);
-const mapClick = e => { const x = e.target.closest('[data-edge],[data-go]'); if (!x || busy) return; if (x.dataset.edge) answer({edge: x.dataset.edge}, x); else { if ($('dlg').open) $('dlg').close(); open({c: x.dataset.go}, true); } };
+const mapClick = e => { const x = e.target.closest('[data-edge],[data-go],[data-node]'); if (!x || busy) return; if (x.dataset.node) { node = node === x.dataset.node ? null : x.dataset.node; onto(); if ($('dlg').open && $('dlg').className === 'big') bigMap(); } else if (x.dataset.edge) answer({edge: x.dataset.edge}, x); else { if ($('dlg').open) $('dlg').close(); open({c: x.dataset.go}, true); } };
 $('ontobody').onclick = mapClick;
-$('dlg').onclick = e => { if (e.target.closest('[data-shut]') || e.target === $('dlg')) $('dlg').close(); else mapClick(e); };
+const mapKey = e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.closest?.('[data-node]')) { e.preventDefault(); mapClick(e); } }, mapSet = e => { if (e.target.dataset.unused) { keep('unused', e.target.checked); if (node?.[0] === '~') node = null; onto(); if ($('dlg').open) bigMap(); } };
+$('ontobody').onkeydown = $('dlg').onkeydown = mapKey; $('ontobody').onchange = $('dlg').onchange = mapSet;
+$('dlg').onclick = e => { if (e.target.closest('[data-shut]') || e.target === $('dlg')) $('dlg').close(); else if (e.target.closest('[data-done]')) seal(e.target.closest('[data-done]').dataset.done); else mapClick(e); };
 document.querySelector('.tabs2').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) { tab = b.dataset.tab; onto(); } };
 $('big').onclick = bigMap;
 $('file').onchange = e => { put(e.target.files[0]); e.target.value = ''; };

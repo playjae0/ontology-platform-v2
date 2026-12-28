@@ -8,7 +8,7 @@
 2. 클릭과 말을 **같은 고침(op)** 으로 받아 코드가 적용한다(`apply_op`). 고침은 필드 이름이 아니라 열 글자로 적는다.
 3. 사람이 정한 것(`dec`)을 따로 들고, 다시 판정한 답 위에 덮어쓴다(`replay`). LLM은 사람이 정한 것을 바꾸지 못한다.
 
-상태 폴더에는 아무것도 쓰지 않는다. LLM에 보낸 것과 받은 것은 `log` 파일에 남긴다.
+상태 폴더에는 사람이 「확정」을 눌렀을 때만 쓴다(`confirm`). LLM에 보낸 것과 받은 것은 `log` 파일에 남긴다.
 """
 from __future__ import annotations
 
@@ -24,7 +24,10 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
 SAID = "화면에서 확인"                      # 「윗행과 같음」을 사람이 승인했다는 표시. LLM의 답에서는 지운다
+STATE_V = 4                                # 화면에 주는 상태의 꼴이 바뀌면 올린다. 저장된 초안은 열 때 새 꼴로 만든다
 ANCHOR = "@process_ref"
+LATER = {"G4H", "G4K"}                      # 표본의 이름이 골격에 있나 — 문서마다 다르므로 등록이 아니라 문서를 넣을 때 맞춘다
+TAKEN = {"cp", "pfmea", "ppt_process", "ppt_quality"}      # 엔진이 이미 쓰는 문서 종류 이름
 COORD = {"process_group": "상위 공정", "process_ref": "공정", "process_no": "공정 번호", "electrode_type": "극성", "context": "적용 범위(모델, 라인 등)"}
 AS = {"entity": "kind", "anchor": "point", "attribute": "value", "content": "text", "meta": "meta"}
 ROLE = {v: k for k, v in AS.items()}
@@ -133,9 +136,15 @@ class Work:
     def name(self, c):
         return self.s.heads.get(c) or f"{c}열"
 
-    @staticmethod
-    def col_of(ans, f):
-        return next((x["col"] for x in ans["columns"] if x["field"] == f), None)
+    def col_of(self, ans, f):
+        """필드의 열. 여러 열이 한 필드로 묶였으면 앞에 있는 열이 대표다."""
+        cs = {x["col"] for x in ans["columns"] if x["field"] == f}
+        return next((c for c in self.s.cols if c in cs), None)
+
+    def twins(self, ans, c):
+        """`c`와 한 필드로 묶인 열들(자기 포함)."""
+        fs = {x["field"] for x in ans["columns"] if x["col"] == c and x["field"]}
+        return [k for k in self.s.cols if any(x["col"] == k and x["field"] in fs for x in ans["columns"])]
 
     def meaning(self, ans, sc, c):
         out = []
@@ -174,10 +183,12 @@ class Work:
     def put(self, ans, sc, c, ms, why=""):
         """열 하나의 뜻을 통째로 바꾼다. 붙는 대상(`to`)은 `tie`가 잇는다."""
         T = self.T
+        cur = {(m["as"], m["name"]): m["field"] for m in self.meaning(ans, sc, c) if m["as"] in ("kind", "point")}
         old = [x["field"] for x in ans["columns"] if x["col"] == c and x["field"]]
         ans["columns"] = [x for x in ans["columns"] if x["col"] != c]
         ans["unread"] = [x for x in ans["unread"] if x["col"] != c]
-        keep = {m.get("field") for m in ms if m["as"] != "coord"}
+        ms = [{**m, "field": cur.get((m["as"], m.get("name"))) or m.get("field")} for m in ms]       # 뜻이 그대로면 필드도 그대로 — 붙어 있던 값이 떨어지지 않는다
+        keep = {m["field"] for m in ms if m["as"] != "coord"}
         for f in old:
             if f not in keep and not any(x["field"] == f for x in ans["columns"]):
                 self.gone(ans, sc, f)
@@ -194,7 +205,7 @@ class Work:
                     ans["context_key"] = self.name(c)
             else:
                 f = m.get("field") or re.sub(r"[^\w가-힣]+", "_", self.name(c)).strip("_") or f"col_{c}"
-                while f in COORD or any(x["field"] == f for x in ans["columns"]):
+                while f in COORD or f not in cur.values() and any(x["field"] == f for x in ans["columns"]) or f in cur.values() and (m["as"], m.get("name")) not in cur and any(x["field"] == f for x in ans["columns"]):
                     f += "_2"
                 was = sc["fields"].get(f) or {}
                 sp = {"role": ROLE[m["as"]]}
@@ -208,7 +219,7 @@ class Work:
                         sp["attr_name"] = was["attr_name"]
                 if m.get("by_model") and m["as"] == "value":
                     sp["contextual"] = True
-                if m.get("optional"):
+                if m.get("optional") or m["as"] == "meta":                # 문서 정보는 비어 있어도 된다
                     sp["optional"] = True
                 sc["fields"][f] = sp
             ans["columns"].append({"col": c, "field": f, "quote": ""})
@@ -290,6 +301,10 @@ class Work:
             self.tie(ans, sc, c, ms)
             if ms and ms[0]["as"] in ("kind", "point"):
                 self.wire(ans, sc, c, changed=was != ms[0]["name"])
+            elif ms and ms[0].get("name") in ("process_ref", "process_group"):        # 공정 열이 생겼다 — 외톨이 대상 가운데 이을 길이 하나뿐인 것을 잇는다
+                for k in cols:
+                    if self.cat(ans, sc, k) and len(self.links(ans, sc, k)) == 1:
+                        self.wire(ans, sc, k, changed=False)
             elif ms:                                                      # 대상이 아니게 됐으면 관계의 끝이 될 수 없다
                 for f in [x["field"] for x in ans["columns"] if x["col"] == c]:
                     sc["edges"] = [e for e in sc["edges"] if f not in (e["from"], e["to"])]
@@ -404,6 +419,8 @@ class Work:
         t = str(text)
         for f in sorted({x["field"] for x in ans["columns"] if x["field"]} | set(COORD), key=len, reverse=True):
             c = self.col_of(ans, f)
+            if c and f in self.name(c) and self.name(c) in t:                # 이미 열의 이름으로 적혀 있다
+                continue
             t = re.sub(rf"(?<![\w가-힣]){re.escape(f)}(?![\w])", f"{self.name(c)}" if c else COORD.get(f, f), t)
         t = re.sub(r"\s*\((?:optional 아님|[a-z_@ ·]+)\)", "", t)
         return t.replace("카테고리", "종류").replace("헤더", "header").replace("property에 붙", "그 대상에 붙")
@@ -411,8 +428,14 @@ class Work:
     def state(self, ans, sc, dec, offer=True):
         T, tr = self.T, self.T.table_read
         m, blocks = self.check(ans, sc, dec)
+        role = lambda f: (sc["fields"].get(f) or {}).get("role")          # noqa: E731
+        loose = {f for f, sp in sc["fields"].items() if role(f) in ("attribute", "content") and role(sp.get("attach_to_field")) not in ("entity", "anchor")}
+        mute = [b for b in blocks if b["code"] in LATER or b["code"] == "G4J" and b["field"] in loose]      # 붙을 곳을 잃은 값은 아래 `lost`로 한 번에 묻는다
+        for b in mute:                                                    # 푸는 법을 재 보지 않는다(하나마다 표본을 다시 읽어 느리다)
+            b["opts"] = []
         if offer:
             self.d.offer(ans, sc, blocks)
+        blocks = [b for b in blocks if b not in mute]
         data = tr.rows(m, self.s.raw)
         bl = {x["field"]: x for x in ans["blank"]}
         left = {x["col"]: x for x in ans["unread"]}
@@ -436,7 +459,8 @@ class Work:
                 none.append(c)
             if b and not col["blank"]["ok"] and empty:
                 todo.append({"kind": "carry", "col": c, "rows": empty[:6], "n": len(empty)})
-            if self.cat(ans, sc, c) and not any(c in t for t in edges):
+            tw = self.twins(ans, c)
+            if self.cat(ans, sc, c) and tw[0] == c and not any(k in t for t in edges for k in tw):
                 opts = self.links(ans, sc, c)
                 todo.append({"kind": "loose", "col": c, "opts": [list(t) for t in opts]})
         for g in self.d.met(ans, sc):
@@ -446,6 +470,9 @@ class Work:
                 "col": self.col_of(ans, b["field"]) or next((x for x in [str(b["field"]).split(" ")[0]] if x in self.s.cols), None),
                 "opts": [{"i": i, "label": self.say(ans, o["label"])} for i, o in enumerate(b["opts"]) if not o.get("no") and not o["patch"].get("out") and not o["patch"].get("drop")]} for b in blocks]
         read = {r for r, _v in data}
+        lost = [x["col"] for x in cols if any(m["as"] in ("value", "text") and not self.cat(ans, sc, m["to"]) for m in x["ms"])]
+        if lost:                                                          # 붙을 대상이 entity가 아니게 됐다 — 짐작으로 옮기지 않고 묻는다
+            todo.append({"kind": "lost", "col": lost[0], "cols": lost, "opts": [k for k in self.s.cols if self.cat(ans, sc, k) and self.twins(ans, k)[0] == k]})
         if none:                                                          # 이 표본에 값이 없어 판단할 거리가 없는 열은 한 번에 묻는다
             todo.append({"kind": "empty", "col": none[0], "cols": none})
         d = ans["data"]
@@ -456,7 +483,7 @@ class Work:
         over = sorted(r for r in read if r > d["end"])
         if over:                                                          # 엔진은 끝 행 아래도 데이터와 모양이 같으면 읽는다(문서마다 행 수가 달라서) — 정한 것과 다르니 묻는다
             todo.insert(0, {"kind": "over", "end": d["end"], "rows": over, "ex": [[r, self.s.line(r)[:120]] for r in over[:3]]})
-        return {"rows": {"header": [ans["header"]["from"], ans["header"]["to"]], "start": d["start"], "end": d["end"], "skip": d["skip"], "lock": "rows" in dec, "read": len(read),
+        return {"v": STATE_V, "rows": {"header": [ans["header"]["from"], ans["header"]["to"]], "start": d["start"], "end": d["end"], "skip": d["skip"], "lock": "rows" in dec, "read": len(read),
                          "unread": unread[:200]},
                 "proc": any(m["as"] == "coord" and m["name"] == "process_ref" for c in cols for m in c["ms"]),
                 "cols": cols, "edges": [{"a": a, "rel": r, "b": b, "lock": f"edge:{a}|{r}|{b}" in dec} for a, r, b in edges], "blocks": out, "todo": todo,
@@ -501,6 +528,126 @@ class Work:
                 ans, sc, _n = self.judge(dec)
                 return self.edit(ans, sc, dec, rest) if rest else (ans, sc, dec)
         return ans, sc, dec
+
+    # ---- 결과와 확정
+    def result(self, ans, sc, dec):
+        """지금 고른 역할로 이 표본을 읽으면 생기는 노드, 관계, 값 — LLM 0, 쓰기 0. 행을 읽는 것과 이름의 범위는 엔진의 함수 그대로다.
+        골격과 맞추지 않는다: 공정은 표에 적힌 이름으로 세운다."""
+        from core.build import scope_path
+        from core.build.build import entity_key
+        from core.build.naming import name_parent
+        from core.state.bootstrap import load_config
+        from core.state.ids import norm
+        from parser.normalizer import null_marker
+        tr, cfg, fs = self.T.table_read, load_config(self.layer), sc["fields"]
+        m, _b = self.check(ans, sc, dec)
+        recs = [tr.seen(r) for r in tr.records(tr.MapAdapter(m), self.s.raw)]
+        owners, nodes, edges, miss = scope_path.table_owners(sc, cfg), {}, {}, {}
+        some = lambda v: [str(x).strip() for x in (v if isinstance(v, list) else [v]) if x not in (None, "") and not null_marker(x)]      # noqa: E731
+
+        def lack(what, row, col=None):
+            x = miss.setdefault(what, {"what": what, "rows": [], "cols": []})
+            for k, v in (("rows", row), ("cols", col)):
+                if v is not None and v not in x[k]:
+                    x[k].append(v)
+
+        def node(key, cat, name, row, **k):
+            n = nodes.setdefault(key, {"id": len(nodes) + 1, "cat": cat, "name": name, "rows": [], "values": [], **k})
+            if row not in n["rows"]:
+                n["rows"].append(row)
+            return n
+        for r in recs:
+            row = int(re.search(r"R(\d+)", r["source_locator"].split("!")[-1])[1])
+            low = not some(r.get("process_ref"))
+            place = next(iter(some(r.get("process_ref")) or some(r.get("process_group"))), None)
+            got = {}
+            if place:
+                up = next(iter(some(r.get("process_group"))), "") if not low else ""
+                got[ANCHOR] = [node((self.process, norm(place)), self.process, place, row, up=up, low=low)]
+            else:
+                lack("공정 이름이 없는 행입니다. 이 행의 대상은 공정에 이어지지 않습니다.", row)
+            for f in scope_path.owner_first([f for f in fs if fs[f].get("role") in ("entity", "anchor")], owners):
+                sp = fs[f]
+                cat = sp.get("category") or sp.get("target_category")
+                own = (got.get(owners.get(f)) or [{}])[0].get("full")
+                for v in some(r.get(f)):
+                    full, ok, _sc = entity_key(v, cat, cfg, parent_canonical=name_parent(cat, own, place, cfg))
+                    got.setdefault(f, []).append(node((cat, norm(full), None if ok else row), cat, v, row, full=full, col=self.col_of(ans, f), point=sp["role"] == "anchor"))
+            for f, sp in fs.items():
+                if sp.get("role") not in ("attribute", "content") or not some(r.get(f)):
+                    continue
+                c, to = self.col_of(ans, f), sp.get("attach_to_field")
+                if not c:
+                    continue
+                if (fs.get(to) or {}).get("role") not in ("entity", "anchor"):
+                    lack("붙을 entity가 정해지지 않은 열입니다. 이 열의 값은 결과에 없습니다.", row, c)
+                    continue
+                if not got.get(to):
+                    lack("값은 있는데 붙을 이름이 비어 있는 행입니다. 이 값은 결과에 없습니다.", row, c)
+                    continue
+                on = {**(r.get("context") if isinstance(r.get("context"), dict) else {})} if sp.get("contextual") else {}
+                on.update({"극성": r["electrode_type"]} if sp["role"] == "attribute" and r.get("electrode_type") else {})
+                on = ", ".join(f"{k} {v}" for k, v in on.items())
+                for n in got[to]:
+                    v = r[f] if isinstance(r[f], str) else ", ".join(some(r[f]))
+                    x = next((x for x in n["values"] if (x["col"], x["v"], x["on"]) == (c, v, on)), None)
+                    if not x:
+                        n["values"].append(x := {"col": c, "name": self.name(c), "as": sp["role"], "v": v, "on": on, "rows": []})
+                    x["rows"].append(row)
+            for e in sc["edges"]:
+                a, b = got.get(ANCHOR if str(e["from"]) in (ANCHOR, "@process_group") else e["from"]), got.get(ANCHOR if str(e["to"]) in (ANCHOR, "@process_group") else e["to"])
+                for x in a or []:
+                    for y in b or []:
+                        rows = edges.setdefault((x["id"], e["relation"], y["id"]), [])
+                        rows += [row] * (row not in rows)
+        for n in nodes.values():
+            seen = {}
+            for x in n["values"]:
+                if x["as"] == "attribute":
+                    seen.setdefault((x["col"], x["on"]), []).append(x)
+            for (c, _on), xs in seen.items():
+                for x in xs if len(xs) > 1 else ():
+                    x["clash"] = True
+                    for r in x["rows"]:
+                        lack("같은 이름에 서로 다른 값이 적혀 있습니다. 문서를 넣으면 하나만 들어가고 나머지는 사람에게 묻습니다.", r, c)
+        un = [x["col"] for x in ans["unread"] if x["state"] == self.T.UNSURE and any(vs[x["col"]] for _r, vs in tr.rows(m, self.s.raw))]
+        for c in un:
+            lack("역할이 미정인 열입니다. 이 열의 값은 결과에 없습니다.", None, c)
+        tied = {i for a, _r, b in edges for i in (a, b)}
+        for n in nodes.values():
+            n["alone"] = n["cat"] != self.process and n["id"] not in tied
+            n.pop("full", None)
+        return {"rows": len(recs), "nodes": list(nodes.values()), "edges": [{"a": a, "rel": r, "b": b, "rows": rows} for (a, r, b), rows in edges.items()], "miss": list(miss.values()), "process": self.process}
+
+    def confirm(self, ans, sc, dec, was=None):
+        """이 읽는 방법을 엔진의 등록부에 올린다 — 문서 인입이 이것을 쓴다. 같은 이름의 다른 양식은 덮지 않는다."""
+        from core.state import registry
+        st, _b = self.state(ans, sc, dec, offer=False)
+        if st["todo"] or st["blocks"]:
+            raise Bad(f"아직 정할 것이 {len(st['todo']) + len(st['blocks'])}개 있어 확정할 수 없습니다.")
+        maps = self.T._maps_of(self.dt)
+        same = next((n for n, _p, m in maps if self.T._same(m, self.s)), None)
+        if self.dt.casefold() in TAKEN or registry.lookup(self.dt) and self.dt != was and (len(maps) != 1 or not same):
+            raise Bad("같은 이름으로 등록한 다른 양식이 있습니다. 「문서 종류」의 이름을 다르게 정해 주세요.")
+        if was and was != self.dt:                                        # 이름을 바꿔 다시 확정했다 — 앞 이름으로는 남기지 않는다
+            self.unconfirm(was)
+        self.d.name = maps[0][2]["name"] if maps else self.T.new_name(self.dt, self.file, [])
+        m, _b = self.check(ans, sc, dec)
+        self.T.confirm(self.dt, self.layer, m, sc, "화면에서 확정", self.file, slots=[n for n, _p, _m in maps])
+        e = registry.lookup(self.dt)
+        if not e or not registry.schema_of(self.dt) or not self.T._maps_of(self.dt):          # 「등재」 글이 아니라 파일로 확인한다
+            raise Bad("확정한 내용이 저장되지 않았습니다. 담당 개발자에게 전해 주세요.")
+        return {"dt": self.dt}
+
+    @staticmethod
+    def unconfirm(dt):
+        from core.state import registry
+        if registry.ingested_docs(dt):
+            raise Bad("이 양식으로 넣은 문서가 있어 확정을 취소할 수 없습니다.")
+        for _n, p, _m in __import__("cli.register.table", fromlist=["table"])._maps_of(dt):
+            p.unlink()
+        registry.unregister(dt)
+        return {"dt": None}
 
     def met(self, ans, sc):
         self.check(ans, sc, {})
@@ -639,9 +786,17 @@ def run(job):
         ans, sc, notes = w.judge(dec)
     else:
         ans, sc = copy.deepcopy(job["draft"]["ans"]), copy.deepcopy(job["draft"]["sc"])
+        if sc.get("doc_type"):                                            # 판정한 뒤에 문서 종류의 이름을 바꿨을 수 있다
+            sc["doc_type"] = w.dt
         w.heads(ans)
         if act == "talk":
             return {"talk": w.talk(ans, sc, dec, job["text"], job.get("pick"), job.get("past") or [])}
+        if act == "result":
+            return {"result": w.result(ans, sc, dec)}
+        if act == "confirm":
+            return w.confirm(ans, sc, dec, job.get("was"))
+        if act == "unconfirm":
+            return w.unconfirm(job["was"])
         ans, sc, dec = w.edit(ans, sc, dec, job["ops"])
     return {"draft": {"ans": ans, "sc": sc}, "dec": dec, "notes": notes, "state": w.state(ans, sc, dec)[0], "raw": getattr(w, "raw", None), "raw_rows": getattr(w, "raw_rows", None)}
 
