@@ -113,6 +113,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, self.project.llm_log())
         if path == "/api/sample":
             return self._send(200, self.project.grid(q.get("name")))
+        if path == "/api/register/form":
+            return self._send(200, self.reg.form(str(q.get("dt"))))
         if path == "/api/register/file":
             n = str(q.get("name"))
             return self._send(200, self.reg.export(n), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

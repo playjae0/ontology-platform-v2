@@ -287,12 +287,15 @@ def t_confirm(root):
     assert c.do("undo") == a and not c.view()["done"]["now"]
     c.r.confirm("표본.xlsx")
     assert "점검표" in reg() and c.view()["done"]["now"] and c.view()["guide"]["now"].startswith("이 양식을 확정"), (reg(), c.view()["done"])
+    f = c.view()["forms"]
+    assert [(x["dt"], x["sample"], x["now"], x["n"][:2]) for x in f] == [("점검표", "표본.xlsx", True, [5, 3])], f
+    kept = c.r.form("점검표")
     m = json.loads((c.p.state / "registry" / reg()["점검표"]["adapter"]).read_text(encoding="utf-8"))
     assert m["columns"]["B"] == ["item"] and m["columns"]["D"] == [], m["columns"]
     c.do("edit", [{"do": "col", "col": "C", "as": "value", "to": "B"}])
-    assert not c.view()["done"]["now"]
+    assert not c.view()["done"]["now"] and not c.view()["forms"][0]["now"] and c.r.form("점검표") == kept, "고치는 중인 것이 확정한 것으로 보였다"
     c.r.confirm("표본.xlsx")
-    assert c.view()["done"]["now"] and len(reg()) == 1
+    assert c.view()["done"]["now"] and len(reg()) == 1 and c.r.form("점검표") != kept
     c.p.add_sample("다른.xlsx", xlsx([ROWS[0], ["공정", "관리 항목", "규격", "다른 열"], *ROWS[2:]]))
     c.r.setup("표본.xlsx", "표", "process", "새 이름")
     c.r.confirm("표본.xlsx")
@@ -312,7 +315,7 @@ def t_confirm(root):
     c.r.setup("표본.xlsx", "표", "process", "cp")
     assert PC.refused(lambda: c.r.confirm("표본.xlsx")) and list(reg()) == ["새_이름"]
     c.r.unconfirm("표본.xlsx")
-    assert not reg() and c.view()["done"] is None and c.view()["state"]
+    assert not reg() and c.view()["done"] is None and c.view()["state"] and not c.view()["forms"] and not list((c.r.dir / "forms").glob("*.json"))
 
 
 def t_empty(root):

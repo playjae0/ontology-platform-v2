@@ -109,7 +109,7 @@ class Register:
         P, applied = self.P, self.P.applied()
         cfg = {k[7:]: json.loads(t) for k, t in applied.items() if k.startswith("config:")}
         base = {"applied": bool(applied), "samples": P.samples(), "layers": [{"name": k, "cats": list(c.get("categories") or {}), "defs": {x: str(v.get("정의문") or v.get("definition") or "") if isinstance(v, dict) else str(v) for x, v in (c.get("categories") or {}).items()}} for k, c in sorted(cfg.items())],
-                "llm": P.view()["llm"], "models": self.models(), "name": None}
+                "llm": P.view()["llm"], "models": self.models(), "name": None, "forms": self.forms()}
         if not name or not applied:
             return base
         d = self.load(name)
@@ -239,16 +239,58 @@ class Register:
         wb.save(b)
         return b.getvalue()
 
+    # ------------------------------------------------------------ 확정한 양식의 목록 — 무엇이 있는지는 엔진의 등록부가, 내용은 확정할 때 남긴 사본이 말한다
+    def _kept(self, dt):
+        return self.dir / "forms" / f"{dt}.json"
+
+    def _keep(self, name, d, dt):
+        """확정한 그때의 역할과 결과를 남긴다. 나중에 초안을 고쳐도 이 사본은 그대로다."""
+        s = d["state"]
+        cols = [{k: c[k] for k in ("col", "head", "ms", "state")} for c in s["cols"]]
+        f = self._kept(dt)
+        f.parent.mkdir(parents=True, exist_ok=True)
+        t = f.with_suffix(".tmp")
+        t.write_text(json.dumps({"sample": name, "setup": d["setup"], "at": d["done"]["at"], "rows": s["rows"], "cols": cols, "edges": s["edges"], "result": self.result(name)}, ensure_ascii=False), encoding="utf-8")
+        t.replace(f)
+
+    def forms(self):
+        out = []
+        for dt, e in (_read(self.P.state / "registry" / "doc_types.json") or {}).items():
+            k = _read(self._kept(dt)) or {}
+            r, name = k.get("result"), k.get("sample") or next((n for n in self.P.samples() if ((self.load(n).get("done") or {}).get("dt")) == dt), None)
+            d = self.load(name) if name in self.P.samples() else {}
+            done = d.get("done") or {}
+            mine = done.get("dt") == dt
+            out.append({"dt": dt, "layer": e.get("layer"), "sample": name, "here": mine, "now": mine and done["key"] == self._key(d), "kind": (k.get("setup") or d.get("setup") or {}).get("kind") or dt, "at": k.get("at") or done.get("at") or "",
+                        "n": [len(r["nodes"]), len(r["edges"]), sum(len(x["values"]) for x in r["nodes"])] if r else None})
+        return out
+
+    def form(self, dt):
+        """확정한 양식 하나의 내용."""
+        x = next((x for x in self.forms() if x["dt"] == dt), None)
+        if not x:
+            raise Refused("확정한 양식 목록에 없습니다.")
+        if not self._kept(dt).is_file():                                  # 이 목록이 생기기 전에 확정한 것 — 그 뒤로 고치지 않았을 때만 지금 초안으로 채운다
+            if not x["now"]:
+                raise Refused("확정한 때의 결과가 남아 있지 않습니다. 다시 확정하면 여기에 보입니다.")
+            self._keep(x["sample"], self.load(x["sample"]), dt)
+        return {**_read(self._kept(dt)), "dt": dt}
+
     def confirm(self, name):
         with self.P.lock:
             d = self._judged(name)
             if d.get("cfg") != self.P.sha(self.P.applied()):
                 raise Refused("판정한 뒤에 정보층 설정이 바뀌었습니다. 다시 판정한 뒤 확정해 주세요.")
-            out = self._run(name, "confirm", d, was=(d.get("done") or {}).get("dt"))
+            was = (d.get("done") or {}).get("dt")
+            out = self._run(name, "confirm", d, was=was)
             if out["draft"] != d["draft"]:                                # 정하지 않았던 것이 「읽지 않음」으로 정해졌다. 되돌릴 수 있다
                 self._put(name, d, out, "확정하며 정한 것")
             d["done"] = {"dt": out["dt"], "at": time.strftime("%m-%d %H:%M"), "key": self._key(d)}
             self.save(name, d)
+            if was and was != out["dt"]:
+                self._kept(was).unlink(missing_ok=True)
+            self._kept(out["dt"]).unlink(missing_ok=True)                 # 앞 확정의 내용이 새 확정의 것으로 보이지 않게
+            self._keep(name, d, out["dt"])
 
     def unconfirm(self, name):
         with self.P.lock:
@@ -256,7 +298,7 @@ class Register:
             if not d.get("done"):
                 raise Refused("확정한 것이 없습니다.")
             self._run(name, "unconfirm", d, was=d["done"]["dt"])
-            d.pop("done")
+            self._kept(d.pop("done")["dt"]).unlink(missing_ok=True)
             self.save(name, d)
 
     def undo(self, name):

@@ -92,7 +92,7 @@ function setup() {
     <label class="${cls('kind')}">문서 종류<input type="text" name="kind" value="${esc(f.kind)}" placeholder="부르는 이름" maxlength="60" ${off}></label>
     <button type="button" id="guess" ${busy || !V.llm ? 'disabled' : ''} title="비어 있는 칸을 LLM이 채워 봅니다">추천</button>
     <label>LLM 모델<select name="model" ${off} title="추천, 판정, 코파일럿에 모두 씁니다">${V.models.map(m => opt(m, m, m === model())).join('') || '<option>연결 안 됨</option>'}</select></label>
-    <button class="go" id="judge" ${busy || !V.llm ? 'disabled' : ''} title="표본의 내용을 사내 LLM으로 보냅니다">${V.state && same ? '다시 판정' : '판정 시작'}</button>` : ''}</form>
+    <button class="go" id="judge" ${busy || !V.llm ? 'disabled' : ''} title="표본의 내용을 사내 LLM으로 보냅니다">${V.state && same ? '다시 판정' : '판정 시작'}</button>` : ''}${V.forms.length ? `<button type="button" data-forms="1" class="forms">확정한 양식 ${V.forms.length}</button>` : ''}</form>
     ${g && !V.state ? `<div class="says" role="status">${['sheet', 'layer', 'kind'].map(k => `<div><b>${FIELD[k]}</b>${g[k].put ? `「${esc(g[k].value)}」을(를) 넣었습니다.` : g[k].value === f[k] ? '고르신 것과 추천이 같습니다.' : g[k].value ? `추천은 「${esc(g[k].value)}」이고, 먼저 고른 것은 그대로 두었습니다.` : '고르지 못했습니다. 직접 정해 주세요.'} <span class="sub">${esc(g[k].why)}</span></div>`).join('')}<div class="sub">아직 판정한 것은 아닙니다. 칸을 확인하고 「판정 시작」을 누르면 header와 열의 역할이 표시됩니다.</div></div>` : ''}`;
 }
 
@@ -265,8 +265,22 @@ function resultBox(err) {
     ${tree(r)}
     <div class="seal">${err ? `<div class="problem" role="alert"><b>${esc(err)}</b></div>` : ''}
       ${V.done?.now ? '' : stop.length ? `<div class="problem"><b>이것만 정하면 확정할 수 있습니다.</b>${stop.map(b => `<div>${esc(b.title)} ${b.col ? B(`data-go="${b.col}"`, `${b.col}열로 가기`) : ''}</div>`).join('')}</div>` : todo.length ? `<div class="says"><b>정하지 않은 것은 이렇게 확정됩니다.</b>${todo.map(x => `<div>${x}</div>`).join('')}</div>` : ''}
-      <div class="row">${V.done?.now ? `<span class="ok">✓ 확정했습니다 (${esc(V.done.at)})</span>${B('data-done="no"', '확정 취소')}` : `<button class="go" data-done="yes" ${stop.length || V.stale ? 'disabled' : ''}>${V.done ? '고친 내용으로 다시 확정' : '이대로 확정'}</button>${V.stale ? '<span class="sub">정보층 설정이 바뀌었습니다. 다시 판정하면 확정할 수 있습니다.</span>' : ''}`}<a class="mini" href="/api/register/file?name=${encodeURIComponent(V.name)}">엑셀로 내려받기</a></div></div>`, 'res');
+      <div class="row">${V.done?.now ? `<span class="ok">✓ 확정했습니다 (${esc(V.done.at)})</span>${B('data-forms="1"', '확정한 양식 목록')}${B('data-done="no"', '확정 취소')}` : `<button class="go" data-done="yes" ${stop.length || V.stale ? 'disabled' : ''}>${V.done ? '고친 내용으로 다시 확정' : '이대로 확정'}</button>${V.stale ? '<span class="sub">정보층 설정이 바뀌었습니다. 다시 판정하면 확정할 수 있습니다.</span>' : ''}`}<a class="mini" href="/api/register/file?name=${encodeURIComponent(V.name)}">엑셀로 내려받기</a></div></div>`, 'res');
 }
+
+// ---------------------------------------------------------------- 확정한 양식 목록
+function formsBox() {
+  dialog('확정한 양식', `<p class="sub">문서를 넣을 때 여기 있는 양식으로 읽습니다.</p>${V.forms.length ? `<table class="list"><thead><tr><th>문서 종류</th><th>정보층</th><th>표본</th><th>확정한 때</th><th>표본을 읽은 결과</th><th></th></tr></thead><tbody>${V.forms.map(f => `<tr><td><b>${esc(f.kind)}</b></td><td>${esc(f.layer)}</td><td>${f.sample ? esc(f.sample) : '없음'}</td><td>${esc(f.at)}${f.here && !f.now ? '<br><span class="tag">그 뒤에 고친 것이 있음</span>' : ''}</td><td>${f.n ? `노드 ${f.n[0]}, 관계 ${f.n[1]}, 값 ${f.n[2]}` : '「보기」를 누르면 나옵니다'}</td><td>${B(`data-form="${esc(f.dt)}"`, '보기')} ${f.here ? B(`data-open="${esc(f.sample)}"`, '고치러 가기') : ''}</td></tr>`).join('')}</tbody></table>` : '<p>아직 없습니다.</p>'}`, 'forms');
+}
+async function formBox(dt) {
+  let f; try { const r = await fetch(`/api/register/form?dt=${encodeURIComponent(dt)}`, {cache: 'no-store'}); f = await r.json(); if (!r.ok) throw Error(f.why); } catch (e) { dialog('확정한 양식', `<div class="problem"><b>${esc(e.message)}</b></div>${B('data-forms="1"', '목록으로')}`, 'forms'); return; }
+  const h = c => `${c} ${esc(f.cols.find(x => x.col === c)?.head || '')}`, end = c => c === '공정' ? '공정' : h(c), rd = f.cols.filter(c => c.ms.length), un = f.cols.filter(c => !c.ms.length), r = f.result, x = V.forms.find(y => y.dt === dt);
+  if (x) x.n = [r.nodes.length, r.edges.length, r.nodes.reduce((s, n) => s + n.values.length, 0)];
+  dialog(esc(f.setup.kind), `<p>${B('data-forms="1"', '◀ 목록으로')} <span class="sub">${esc(f.at)} 확정. 표본 ${esc(f.sample)}, 시트 ${esc(f.setup.sheet)}, 정보층 ${esc(f.setup.layer)}, header ${span(f.rows.header)}</span></p>
+    <details class="more"><summary>열의 역할 ${rd.length}개, 읽지 않는 열 ${un.length}개</summary><table class="list">${rd.map(c => `<tr><td>${h(c.col)}</td><td>${c.ms.map(m => `<span class="pill ${ROLE[AS2[m.as]].cls}">${esc(role1(m))}</span>${m.to ? ` → ${h(m.to)}` : ''}`).join(' ')}</td></tr>`).join('')}</table><p class="sub">읽지 않는 열: ${un.map(c => h(c.col)).join(', ') || '없음'}</p><p class="sub">관계: ${f.edges.map(e => `${end(e.a)} → ${esc(e.rel)} → ${end(e.b)}`).join(', ') || '없음'}</p></details>
+    <h3>확정할 때 표본을 읽은 결과</h3><p class="sub">읽는 방법이 맞는지 보는 견본입니다. 온톨로지에 넣은 결과가 아닙니다.</p>${tree(r)}`, 'forms');
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-forms],[data-form],[data-open]'); if (!b || busy) return; if (b.dataset.forms) formsBox(); else if (b.dataset.form) formBox(b.dataset.form); else { $('dlg').close(); if (b.dataset.open !== V.name) show(b.dataset.open); } });
 
 // ---------------------------------------------------------------- 모두 그리기
 function render() {
