@@ -1,0 +1,35 @@
+/* 문서 인입 — 왼쪽은 원문, 오른쪽은 골격에서 찾지 못한 이름. 넓이와 원문 모양은 register.css의 것을 쓴다 */
+.work aside{grid-template-rows:minmax(0,58%) minmax(0,1fr)}
+#names{flex:1;overflow:auto;font-size:14px}
+#names>p{padding:10px 14px;margin:0}
+.nm1{border-bottom:1px solid var(--line);padding:9px 14px}
+.nm1.on{background:var(--mist)}
+.nm1 .who{display:flex;gap:4px 8px;align-items:baseline;flex-wrap:wrap}
+.nm1 .who button{border:0;background:none;padding:0;min-height:26px;font-weight:700;text-align:left}
+.nm1 .who button:hover{text-decoration:underline}
+.nm1 .set{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:4px}
+.nm1 .set button{min-height:30px;padding:2px 9px;font-size:13px}
+.nm1 .did{font-weight:700}
+.did.same{color:var(--acc)}.did.new{color:light-dark(#2563c9,#8ab4ff)}.did.out{color:var(--sub)}
+.sum{display:flex;gap:4px 16px;align-items:center;flex-wrap:wrap;font-variant-numeric:tabular-nums}
+.sum b{font-size:16px}
+.sum i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.k-in{background:light-dark(#d5f2e3,#134d33)}.k-hold{background:light-dark(#fbd5d9,#6b1f2a)}.k-out{background:repeating-linear-gradient(135deg,var(--line) 0 4px,var(--bg) 4px 8px)}
+.grid tr.k-in td{background:light-dark(#eefaf3,#0e2c1e)}
+.grid tr.k-hold td{background:light-dark(#fdebed,#3a1519)}
+.grid tr.k-out td{background:repeating-linear-gradient(135deg,var(--soft) 0 6px,var(--bg) 6px 12px);color:var(--sub)}
+.grid tr.k-hold th.r i{color:var(--bad)}.grid tr.k-out th.r i{color:var(--sub)}
+.grid tr.lit2 td,.grid tr.lit2 th.r{box-shadow:inset 0 2px var(--ink),inset 0 -2px var(--ink)}
+.doclist{display:grid;gap:8px;max-width:760px}
+.doclist .one{display:flex;gap:8px 14px;align-items:center;border-bottom:1px solid var(--line);padding:6px 2px}
+.doclist .one>:first-child{flex:1}
+.pickbox .line{display:flex;gap:6px;align-items:center}
+.pickbox input[type=search]{flex:1;min-width:0;min-height:40px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:6px 10px}
+.pickbox ul{list-style:none;margin:8px 0 0;padding:0;max-height:56vh;overflow:auto;border:1px solid var(--line);border-radius:8px}
+.pickbox li{display:flex;align-items:stretch}
+.pickbox .tw,.pickbox li button.tw{flex:0 0 30px;padding:0;text-align:center}
+.pickbox li button{flex:1;min-width:0;border:0;border-radius:0;background:none;text-align:left;min-height:34px;padding:4px 10px}
+.pickbox li button:hover,.pickbox li button:focus-visible{background:var(--mist)}
+.pickbox li button:disabled{background:none}
+.pickbox small{color:var(--sub);margin-left:8px}
+#dlg:has(.pickbox){width:min(640px,96vw)}

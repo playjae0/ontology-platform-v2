@@ -50,7 +50,7 @@ import time
 import urllib.error
 import urllib.request
 
-from core.llm import fanout, route
+from core.llm import fanout, route, shape
 from core.state import log
 
 _LOG = log.get(__name__)
@@ -81,10 +81,10 @@ POINTS = {
 # (문서 7 §7.6-B-2) — 한 지점 안에 호출이 여럿일 수 있고, 칸 대장이 칸마다 태그를
 # 준다(1.3 문답 · 1.4 생성). 화면·로그는 태그를 받아도 **어느 지점인가**를 답해야
 # 하므로 여기서 되돌린다: 태그를 POINTS에 넣으면 명세가 닫아 둔 9종이 흔들린다.
-CALL_TAGS = {"interview": "generate", "column_map": "generate",
+CALL_TAGS = {"table_map": "generate", "table_rows": "generate",      # B265 · B269 — 표 등록의 두 판단(지시문 `1.4_table_rows.md` · `1.4_table_map.md`)
              "structure": "outline",           # B119 ① — 시트마다의 문서 구조는 ⑪ 안의 호출이다(개요와 한 지시문)
              "deck": "outline",                # B125 ③ — 덱 구조(PPT 덱 한 벌)도 ⑪ 안의 호출이다(지시문은 `2.4_deck.md` — B135 ④)
-             "reading": "image_summary", "interpret": "image_summary", "alias_review": "judge", "gate_judge": "judge", "gate_say": "judge"}   # B156 ② · B200 ② 동의어 검토(지시문 `0.3_alias_review.md`)       # B156 ② — 쪽 판독(PPT · PDF 쪽마다)은 ④ 그림 · 쪽 판독 안의 호출이다(지시문 `2.4_reading.md`)
+             "reading": "image_summary", "interpret": "image_summary", "alias_review": "judge", "gate_judge": "judge", "gate_say": "judge", "judge_batch": "judge"}   # B156 ② · B200 ② 동의어 검토(지시문 `0.3_alias_review.md`)       # B156 ② — 쪽 판독(PPT · PDF 쪽마다)은 ④ 그림 · 쪽 판독 안의 호출이다(지시문 `2.4_reading.md`)
 
 
 def point_label(point):
@@ -556,9 +556,9 @@ def usage_by(doc_id=None):
 
 #: **갈래 이름**(B139 ⑤ — 끝 표의 줄) — 태그 · 지점의 짧은 이름 · 한 지점 안에서 갈리는 호출(⑪ — 산문 구조 · 목차 노드화 · 덱)은
 #: 태그가 가른다
-BRANCHES = {"extract": "추출", "judge": "판정", "embed": "임베딩", "image_summary": "그림 요약", "generate": "생성", "interview": "문답", "column_map": "대응 제안",
+BRANCHES = {"extract": "추출", "judge": "판정", "embed": "임베딩", "image_summary": "그림 요약", "generate": "생성", "table_map": "표 대응표", "table_rows": "표 행 찾기",
             "link": "질의 링킹", "struct_map": "구조 지도", "answer": "답변", "coord_tag": "좌표 태깅", "sheet_role": "시트 역할",
-            "outline": "목차 노드화", "structure": "산문 구조", "deck": "덱", "reading": "쪽 판독", "interpret": "쪽 해석", "reinforce": "보강", "chat": "사전 점검"}
+            "outline": "목차 노드화", "structure": "산문 구조", "deck": "덱", "reading": "쪽 판독", "interpret": "쪽 해석", "reinforce": "보강", "chat": "사전 점검", "judge_batch": "묶음 판정"}
 #: 갈래 × 문서별 누계 — `{(갈래, 지점, doc_id): {calls, prompt, completion}}`(`_account`가 `USAGE_BY`와 같은 자리에서 센다)
 USAGE_BRANCH = {}
 
@@ -638,6 +638,10 @@ ERR_BODY_MAX = 1200          # 오류 본문 보존 상한 — 로그가 본문�
 LAST_ERROR = {}              # 마지막 실패의 재료 — 호출부가 파일로 떨군다(B44)
 
 
+class Exhausted(RuntimeError):
+    """재시도 소진(전송 · 파싱 · 답 꼴 — B258) — 지점이 제 실패 처분으로 받는다(명시적 실패 줄은 이미 남았다)."""
+
+
 class GatewayError(RuntimeError):
     """게이트웨이가 **이유를 말한** 실패 — 상태 코드와 본문을 지닌다."""
 
@@ -650,7 +654,7 @@ class GatewayError(RuntimeError):
 def _post(url, payload, key, timeout):
     """게이트웨이 HTTP 1회(표준 urllib — 외부 의존 0) · **오류 본문을 버리지 않는다**(B44 — 4xx 본문이 게이트웨이가 적은 이유다) ·
     인증 헤더 · 키는 남기지 않는다."""
-    body_bytes = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+    body_bytes = as_json(payload).encode("utf-8")
     req = urllib.request.Request(
         url, data=body_bytes,
         headers={"Content-Type": "application/json",
@@ -677,28 +681,6 @@ def _post(url, payload, key, timeout):
         _T.last = time.perf_counter() - t0          # 이 스레드의 마지막 전송 — `_account`가 시간을 따로 받지 않으면 이것(임베딩)
 
 
-def strict_issues(s, path="()"):
-    """**구조화 출력 엄격 규칙 검사 한 자리**(B200 ⓪ — `strict: True`: 객체마다 `additionalProperties: false` · `required` = 칸 전부 ·
-    비워도 되는 칸은 `["string", "null"]`) — 위반 경로 목록(없으면 []). 보내기 전(`_payload`)과 시험이 같은 함수다."""
-    out = []
-    if not isinstance(s, dict):
-        return out
-    t = s.get("type")
-    if "object" in (t if isinstance(t, list) else [t]) or "properties" in s:
-        if s.get("additionalProperties") is not False:
-            out.append(f"{path} additionalProperties 없음")
-        miss = sorted(set(s.get("properties") or {}) - set(s.get("required") or []))
-        if miss:
-            out.append(f"{path} required 밖 {miss}")
-    for k, v in (s.get("properties") or {}).items():
-        out += strict_issues(v, f"{path}.{k}")
-    out += strict_issues(s.get("items"), f"{path}[]")
-    for k in ("anyOf", "oneOf", "allOf"):
-        for i, v in enumerate(s.get(k) or []):
-            out += strict_issues(v, f"{path}.{k}{i}")
-    return out
-
-
 class SchemaError(RuntimeError):
     """보내기 전에 잡은 schema 결함(엄격 규칙 위반 — 게이트웨이의 400 대신 어느 지점 · 어느 칸인지)."""
 
@@ -709,13 +691,13 @@ class SchemaError(RuntimeError):
 
 def _payload(cfg, messages, *, model=None, json_schema=None, temperature=UNSET, point="chat"):
     """**게이트웨이 요청을 조립하는 유일한 자리**(B80 ① · `chat` · `llm-check`가 같은 함수 — 두 자리면 「점검 통과 · 인입 400」) ·
-    `temperature`는 인자 > 설정 > 없음 · **구조화 출력은 엄격 규칙을 보내기 전에 잰다**(`strict_issues` — 어기면 `SchemaError` · B200 ⓪)."""
+    `temperature`는 인자 > 설정 > 없음 · **구조화 출력은 엄격 규칙을 보내기 전에 잰다**(`shape.strict_issues` — 어기면 `SchemaError` · B200 ⓪)."""
     out = {"model": model or route.model(cfg, point), "messages": messages, **route.extra(cfg, point)}   # 지점별 모델 · 강도(B252)
     t = cfg.get("temperature", UNSET) if temperature is UNSET else temperature
     if not (t is UNSET or t is None):
         out["temperature"] = t
     if json_schema:
-        bad = strict_issues(json_schema)
+        bad = shape.strict_issues(json_schema)
         if bad:
             raise SchemaError(point, bad)
         out["response_format"] = {"type": "json_schema", "json_schema": {"name": "out", "schema": json_schema, "strict": True}}
@@ -739,7 +721,7 @@ def chat(messages, *, model=None, json_schema=None, point="chat", temperature=UN
     안 실어서였다: 통로는 여기에 두고 무엇을 실을지는 지점이 정한다.
 
     `json_schema`를 주면 구조화 출력을 요청하고 **파싱까지 여기서 한다**(지점마다 다른 관용도 0 · §7.6-B-3).
-    재시도는 **전송·파싱 실패에만** — 규칙을 어긴 내용은 하류의 게이트·큐가 처리한다(§7.3-4).
+    재시도는 **전송 · 파싱 · 꼴 실패에만**(꼴은 `shape.check` — B258) — 규칙을 어긴 내용은 하류의 게이트·큐가 처리한다(§7.3-4).
     """
     cfg = require(point)
     payload = _payload(cfg, messages, model=model, json_schema=json_schema,
@@ -751,13 +733,13 @@ def chat(messages, *, model=None, json_schema=None, point="chat", temperature=UN
                         cfg["key"], cfg["timeout"])
             _account(point, raw, secs=time.perf_counter() - t0, tail=route.tail(cfg, payload))    # 파싱 전에 센다 — 잘린 응답도 사용량 · 시간은 재시도 포함
             text = raw["choices"][0]["message"]["content"]
-            return json.loads(text) if json_schema else {"text": text}
+            return shape.check(json_schema, json.loads(text)) if json_schema else {"text": text}    # 꼴 어긋남도 재시도(B258)
         except GatewayError as e:
             # **4xx는 재시도로 낫지 않는다** — 같은 요청을 세 번 보내 같은 400을
             # 받고 그 사이 화면은 「재시도 중」만 말한다. 즉시 올린다(강도를 실었으면 비우는 한 줄 — B252).
             raise route.hint(e, cfg, point, payload)
         except (urllib.error.URLError, KeyError, IndexError,
-                json.JSONDecodeError, TimeoutError) as e:
+                json.JSONDecodeError, TimeoutError, shape.ShapeError) as e:
             last = e
             _LOG.warning("LLM %s 시도 %d/%d 실패 — %s: %s",
                          point_label(point), attempt + 1,
@@ -771,21 +753,21 @@ def chat(messages, *, model=None, json_schema=None, point="chat", temperature=UN
                 time.sleep(2 ** attempt)
     reason = f"{point_label(point)} — 재시도 소진: {type(last).__name__}: {last}"
     log.explicit_fail(_LOG, f"core.llm[{point}]", reason)
-    raise RuntimeError(reason)
+    raise Exhausted(reason)
+
+
+def as_json(o):
+    """**LLM에 보내는 JSON 글 — 한 자리**(B264 ①): 메시지 본문 · 전송 본문 전부 · JSON 밖 값은 `store.plain`(날짜 → ISO 글자)."""
+    from core.state.store import plain
+    return json.dumps(o, ensure_ascii=False, default=plain)
 
 
 def ask(point, prompt_name, data, schema, *, mock=None):
     """**지시문 + JSON 입력 → 구조화 답** 한 자리(골격 칸 판단 · 사람 말 · 동의어 검토) — mock이면 `mock()`."""
     if mock is not None and use_mock():
-        return mock()
+        return None if (a := mock()) is None else shape.check(schema, a)   # mock 답도 같은 꼴 검사 · None은 「mock 답 없음」(B258 — 어긋나면 mock 답을 고친다)
     return chat([{"role": "system", "content": prompt(prompt_name)},
-                 {"role": "user", "content": json.dumps(data, ensure_ascii=False)}], json_schema=schema, point=point)
-
-
-# 1×1 투명 PNG — `llm-check` ⑦의 왕복 시험에만 쓴다(가장 작은 실제 이미지).
-_PING_PNG = base64.b64decode(
-    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk"
-    "YPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==")
+                 {"role": "user", "content": as_json(data)}], json_schema=schema, point=point)
 
 
 def _data_uri(blob, mime):

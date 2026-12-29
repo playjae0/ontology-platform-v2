@@ -1,0 +1,343 @@
+# -*- coding: utf-8 -*-
+"""문서 인입 — 문서 목록, 사람이 정한 것, 넣기와 되돌리기. 읽기와 넣기는 일꾼(`ingest_work.py`)에 시킨다.
+
+원본은 `<프로젝트>/state/raw/`에 두고, 정한 것은 `<프로젝트>/ingest/<문서>.json` 하나에 둔다.
+정한 이름은 「넣기」를 누를 때만 엔진에 적는다. 그래서 그 전에는 마음대로 바꿀 수 있다.
+넣기 전에 상태를 `history/`에 복사해 두고, 실패하면 그대로 되돌린다. 마지막에 넣은 것은 그 뒤에 바뀐 것이 없으면 사람이 되돌릴 수 있다.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import shutil
+import subprocess
+import sys
+import threading
+import time
+from pathlib import Path
+
+import llm
+from project import SAMPLE, Refused, _read
+
+WORK = Path(__file__).with_name("ingest_work.py")
+KEEPS = ("layers", "data", "registry")                    # 넣을 때 바뀌는 상태
+DO = {"name": ("same", "new", "out"), "pair": ("same", "new", "keep", "out"), "out": ("same", "new", "out")}      # out: 앞에서 제외한 이름
+
+
+def _o(**p):
+    return {"type": "object", "additionalProperties": False, "required": list(p), "properties": p}
+
+
+_S = {"type": "string"}
+TALK_SCHEMA = _o(answer=_S, picks={"type": "array", "items": _o(no={"type": "integer"}, do={"type": "string", "enum": ["same", "new", "keep", "out", "clear"]}, to=_S, why=_S)})
+
+
+class Ingest:
+    def __init__(self, project):
+        self.P, self.dir, self.raw = project, project.root / "ingest", project.state / "raw"
+        self.lock = threading.Lock()
+        self.last = self.dir / "last.json"
+
+    # ------------------------------------------------------------ 저장
+    def docs(self):
+        return [p.name for p in sorted(self.raw.iterdir()) if SAMPLE.match(p.name)] if self.raw.is_dir() else []
+
+    def _file(self, name):
+        if name not in self.docs():
+            raise Refused("없는 문서입니다.")
+        return self.dir / f"{name}.json"
+
+    def load(self, name):
+        return _read(self._file(name)) or {"rev": 0, "picks": {}, "chat": []}
+
+    def save(self, name, d):
+        self.dir.mkdir(exist_ok=True)
+        d["rev"] += 1
+        f = self._file(name)
+        t = f.with_suffix(".tmp")
+        t.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
+        t.replace(f)
+
+    def add(self, name, raw=None):
+        """문서를 올린다. `raw`가 없으면 양식 등록에 쓴 표본을 가져온다. 원본은 덮어쓰지 않는다."""
+        if raw is None:
+            if name not in self.P.samples():
+                raise Refused("없는 표본입니다.")
+            raw = (self.P.root / "samples" / name).read_bytes()
+        name = self.P.check_book(name, raw)
+        self.raw.mkdir(parents=True, exist_ok=True)
+        f = self.raw / name
+        if any(Path(x).stem == Path(name).stem and x != name for x in self.docs()) or (f.is_file() and f.read_bytes() != raw):
+            raise Refused(f"내용이 다른 「{f.stem}」 문서가 이미 있습니다. 다른 문서면 파일 이름을 바꿔서 올려 주세요. 잘못 올린 것이면 먼저 그 문서를 빼 주세요.")
+        if not f.is_file():
+            f.write_bytes(raw)
+        return {"name": name}
+
+    def drop(self, name):
+        if self.load(name).get("put"):
+            raise Refused("이미 그래프에 넣은 문서라 목록에서 뺄 수 없습니다.")
+        self._file(name).unlink(missing_ok=True)
+        (self.raw / name).unlink()
+
+    # ------------------------------------------------------------ 일꾼
+    def work(self, act, name, timeout=600, **kw):
+        P = self.P
+        (P.root / "log").mkdir(exist_ok=True)
+        job = {"act": act, "file": str(self.raw / name), "log": str(P.root / "log" / "ingest.jsonl"), **kw}
+        try:
+            r = subprocess.run([sys.executable, str(WORK)], input=json.dumps(job, ensure_ascii=False), cwd=str(WORK.parents[2]), env=P.env_of(P.state),
+                               capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
+        except subprocess.TimeoutExpired:
+            raise Refused("시간이 너무 오래 걸려 멈췄습니다.") from None
+        if r.returncode:
+            print(r.stderr[-3000:], file=sys.stderr)
+            raise Refused(("LLM이 답하지 않아 멈췄습니다. 잠시 뒤 다시 눌러 주세요." if llm.ready(self.P.live) else "값이 이미 있는 것과 같은지 판단하려면 LLM이 필요한데 연결되지 않았습니다.") if "gateway" in r.stderr.lower() else "처리하지 못했습니다. 서버 창의 오류를 담당 개발자에게 전하세요.")
+        out = json.loads(r.stdout.strip().splitlines()[-1])
+        if not out.pop("ok"):
+            raise Refused(out["why"])
+        return out
+
+    def _print(self):
+        """상태의 지문 — 골격, 등록한 양식, 그래프가 바뀌면 달라진다."""
+        fs = [f for d in KEEPS for f in (self.P.state / d).rglob("*.json")]
+        return hashlib.sha1(json.dumps(sorted((str(f.relative_to(self.P.state)), f.stat().st_size, f.stat().st_mtime_ns) for f in fs)).encode()).hexdigest()[:16]
+
+    def _fresh(self, name, d):
+        """읽은 것이 지금 골격과 양식으로 읽은 것이 아니면 다시 읽는다."""
+        key = self._print()
+        r = d.get("read") or {}
+        if r.get("at") != key or r.get("form") and "layout" not in r:
+            kw = {"coord": d["coord"]} if "coord" in d else {}
+            d["read"] = {**self.work("read", name, **kw), "at": key}
+            keys = {x["key"] for x in d["read"].get("names") or []}
+            d["picks"] = {k: v for k, v in d["picks"].items() if k in keys or v.get("put")}
+            self.save(name, d)
+        return d
+
+    # ------------------------------------------------------------ 화면
+    def view(self, name=None):
+        P = self.P
+        types = _read(P.state / "registry" / "doc_types.json") or {}
+        rows = []
+        for n in self.docs():
+            x = self.load(n).get("put")
+            rows.append({"name": n, "put": x and {"at": x["at"], "in": len(x["result"]["in"]), "rows": x["result"]["rows"]}})
+        out = {"ready": bool(P.applied()), "forms": sorted(types), "docs": rows, "samples": [s for s in P.samples() if s not in self.docs()],
+               "llm": llm.ready(P.live), "name": None, "chat": [], "picks": {}, "names": []}
+        if name and out["ready"]:
+            with self.lock:
+                d = self._fresh(name, self.load(name))
+            r, last = d["read"], _read(self.last)
+            out.update({"name": name, **{k: r.get(k) for k in ("form", "no", "coord", "suggest", "names", "rows", "tree", "layout")}, "picks": d["picks"], "chat": d["chat"], "put": d.get("put"),
+                        "undo": bool(last and last["name"] == name and last["print"] == self._print())})
+            out["count"] = count(out) if r.get("form") else None
+        out["guide"] = guide(out)
+        return out
+
+    def grid(self, name):
+        self._file(name)
+        g = self.P._grid(self.raw / name)
+        if not g:
+            raise Refused("문서를 읽지 못했습니다.")
+        return {"sheets": g["sheets"]}
+
+    def coord(self, name, coord):
+        """이 문서가 어느 공정의 것인가. 바뀌면 다시 읽는다."""
+        with self.lock:
+            d = self.load(name)
+            if coord and coord not in {x["id"] for x in d["read"]["tree"]}:
+                raise Refused("골격에 없는 공정입니다.")
+            d["coord"] = coord or None
+            d["read"] = None
+            self.save(name, d)
+
+    def _pick(self, d, x, do, to, why=""):
+        """이름 하나에 대한 결정을 확인하고 적는다."""
+        tree = {t["id"]: t for t in d["read"]["tree"]}
+        if do not in DO.get(x["kind"], ()):
+            raise Refused(f"「{x['surface']}」에는 할 수 없는 일입니다.")
+        if do == "same" and to not in tree or do == "new" and to and to not in tree:
+            raise Refused(f"「{x['surface']}」: 골격에서 공정을 골라 주세요.")
+        if do == "new":
+            up = to or x["up"]
+            deep = max(t["depth"] for t in tree.values())
+            if up and tree[up]["depth"] >= deep:
+                raise Refused(f"「{tree[up]['path']}」 아래에는 공정을 더 만들 수 없습니다. 골격의 가장 아래 단계입니다. 위 공정을 골라 주세요.")
+        d["picks"][x["key"]] = {"do": do, "to": to or None, "why": str(why or "")[:200], "surface": x["surface"], "up": x["up"], "kind": x["kind"], "ref": x.get("ref"), "pair": x.get("pair")}
+
+    def pick(self, name, keys, do, to=None, why=""):
+        """고른 이름(여럿도 된다)을 정한다. `do`가 비면 정한 것을 거둔다(보류)."""
+        with self.lock:
+            d = self.load(name)
+            by = {x["key"]: x for x in d["read"]["names"]}
+            for k in keys:
+                if k not in by:
+                    raise Refused("그사이 내용이 바뀌었습니다. 다시 골라 주세요.")
+                if do:
+                    self._pick(d, by[k], do, to, why)
+                else:
+                    d["picks"].pop(k, None)
+            self.save(name, d)
+
+    # ------------------------------------------------------------ 넣기
+    def put(self, name):
+        """정한 이름을 적고 문서를 넣는다. 정하지 않은 이름의 행은 보류로 남는다."""
+        P = self.P
+        with P.lock, self.lock:
+            d = self.load(name)
+            if not (d.get("read") or {}).get("form"):
+                raise Refused("이 문서에 맞는 양식이 없습니다. 먼저 양식을 등록해 주세요.")
+            if d["read"]["at"] != self._print():
+                raise Refused("읽은 뒤에 골격이나 양식이 바뀌었습니다. 다시 읽었으니 확인하고 다시 눌러 주세요.")
+            keys = {x["key"] for x in d["read"]["names"]}
+            todo = {k: v for k, v in d["picks"].items() if k in keys and not v.get("put")}
+            for old in (P.root / "history").glob("*-ingest"):              # 앞 문서의 것은 이제 되돌릴 수 없다
+                shutil.rmtree(old, ignore_errors=True)
+            self.last.unlink(missing_ok=True)
+            bak = P.backup("-ingest", KEEPS)
+            try:
+                out = self.work("put", name, coord=d["read"]["coord"], picks=list(todo.values()))
+                P.learn(out["learned"])
+            except BaseException:
+                P.restore(bak)
+                raise
+            finally:
+                P.unmark()
+            was = {k: d.get(k) for k in ("put", "picks")}
+            d["picks"] = {k: {**v, "put": True} if k in todo else v for k, v in d["picks"].items()}      # `was`가 가리키는 것은 고치지 않는다
+            d["put"] = {"at": time.strftime("%m-%d %H:%M"), "result": out["result"], "coord": d["read"]["coord"]}
+            self.save(name, d)
+            self.last.write_text(json.dumps({"name": name, "bak": bak.name, "print": self._print(), "learned": out["learned"], "was": was}, ensure_ascii=False), encoding="utf-8")
+
+    def undo(self, name):
+        """마지막에 넣은 것을 되돌린다. 정한 이름은 다시 바꿀 수 있는 상태로 남는다."""
+        P = self.P
+        with P.lock, self.lock:
+            last = _read(self.last)
+            if not last or last["name"] != name or not (P.root / "history" / last["bak"]).is_dir():
+                raise Refused("되돌릴 것이 없습니다.")
+            if last["print"] != self._print():
+                raise Refused("넣은 뒤에 골격이나 양식, 다른 문서가 바뀌어 되돌릴 수 없습니다.")
+            P.restore(P.root / "history" / last["bak"])
+            P.learn(last["learned"], back=True)
+            d = self.load(name)
+            d.update(put=last["was"]["put"], picks=last["was"]["picks"], read=None)
+            self.save(name, d)
+            self.last.unlink()
+
+    # ------------------------------------------------------------ 대화
+    def ask(self, name, text, key=None):
+        """코파일럿에 한 말 → 답과 정할 안. 안은 사람이 눌러야 정해진다. 골격에 없는 이름을 댄 안은 버린다."""
+        P, text = self.P, str(text or "").strip()
+        if not llm.ready(P.live):
+            raise Refused("LLM이 연결되어 있지 않습니다. 이름마다 직접 고를 수 있습니다.")
+        if not text:
+            raise Refused("할 말을 적어 주세요.")
+        d = self.load(name)
+        r, rev = d["read"], d["rev"]
+        if not r.get("form"):
+            raise Refused("먼저 이 문서의 양식을 등록해 주세요.")
+        ask = [x for x in r["names"] if x["kind"] in DO]
+        now = [{"번호": i, "이름": x["surface"], "행 수": len(x["rows"]), "들어온 자리": x["up"], "문서의 상위 공정": x["groups"], **({"골격에서의 자리": x["real"]} if x["kind"] == "pair" else {}),
+                "정한 것": (lambda p: p and {"do": p["do"], "to": p["to"]})(d["picks"].get(x["key"])), "가리킴": x["key"] == key} for i, x in enumerate(ask, 1)]
+        tree = [{"번호": i, "이름": t["path"], **({"다른 표기": t["aliases"]} if t["aliases"] else {})} for i, t in enumerate(r["tree"], 1)]
+        past = [{"role": "user" if m["who"] == "me" else "assistant", "content": m["text"]} for m in d["chat"]][-P.settings()["chat_turns"]:]
+        (P.root / "log").mkdir(exist_ok=True)
+        msgs = [{"role": "system", "content": llm.text("screen_match")}, *past,
+                {"role": "user", "content": json.dumps({"요청": text, "문서": name, "문서의 공정": r["coord"], "이름들": now, "골격": tree}, ensure_ascii=False)}]
+        try:
+            a = llm.ask(P.env_of(P.state), msgs, TALK_SCHEMA, "copilot", P.root / "log" / "ingest.jsonl")
+            m = {"who": "ai", "text": a["answer"]}
+        except llm.NoAnswer:
+            a, m = {"picks": []}, {"who": "ai", "text": "LLM이 답하지 않았습니다. 잠시 뒤 다시 해 보세요.", "bad": True}
+        with self.lock:
+            d = self.load(name)
+            if d["rev"] != rev:
+                raise Refused("그사이 내용이 바뀌었습니다. 다시 말해 주세요.")
+            edit = {}
+            for p in a["picks"]:
+                x = ask[p["no"] - 1] if 0 < p["no"] <= len(ask) else None
+                n = str(p["to"]).strip()
+                to = r["tree"][int(n) - 1]["id"] if n.isdigit() and 0 < int(n) <= len(tree) else None
+                if not x or n and to is None:
+                    continue
+                if p["do"] == "clear":
+                    edit[x["key"]] = {"do": None}
+                    continue
+                try:
+                    self._pick({**d, "picks": {}}, x, p["do"], to)
+                except Refused:
+                    continue
+                edit[x["key"]] = {"do": p["do"], "to": to, "why": str(p["why"])[:200]}
+            for x in d["chat"]:                                   # 앞에서 낸 안은 새 말을 하면 닫는다
+                if (x.get("edit") or {}).get("state") == "open":
+                    x["edit"]["state"] = "no"
+            if edit:
+                m["edit"] = {"picks": edit, "state": "open"}
+            d["chat"] = [*d["chat"], {"who": "me", "text": text}, m][-100:]
+            self.save(name, d)
+
+    def answer(self, name, yes, key=None):
+        """코파일럿의 안을 받거나(전부 또는 하나만) 그만둔다."""
+        with self.lock:
+            d = self.load(name)
+            m = next((x for x in reversed(d["chat"]) if (x.get("edit") or {}).get("state") == "open"), None)
+            if not m:
+                raise Refused("받을 안이 없습니다.")
+            by, picks = {x["key"]: x for x in d["read"]["names"]}, m["edit"]["picks"]
+            for k in ([key] if key else list(picks)) if yes else []:
+                p = picks.pop(k, None)
+                if p and k in by:
+                    if p["do"]:
+                        self._pick(d, by[k], p["do"], p["to"])
+                    else:
+                        d["picks"].pop(k, None)
+            if not yes or not picks:
+                m["edit"] = {"state": "done" if yes else "no"}
+            self.save(name, d)
+
+    def clear(self, name):
+        with self.lock:
+            d = self.load(name)
+            d["chat"] = []
+            self.save(name, d)
+
+
+def count(v):
+    """지금 정한 대로 넣으면 몇 행이 들어가고 몇 행이 남는가."""
+    out = {"rows": len(v["rows"]), "in": 0, "hold": 0, "out": 0, "names": 0, "empty": sum(r["empty"] for r in v["rows"])}
+    kind = {x["key"]: x["kind"] for x in v["names"]}
+    for r in v["rows"]:
+        if r["empty"]:                                                     # 공정 칸이 빈 행은 문서의 공정을 정해야 들어간다
+            out["hold"] += 1
+            continue
+        do = (v["picks"].get(r["key"]) or {}).get("do")
+        out["in" if not r["key"] or do in ("same", "new", "keep") else "out" if do == "out" or kind[r["key"]] == "out" else "hold"] += 1
+    out["names"] = sum(1 for x in v["names"] if x["kind"] in ("name", "pair") and x["key"] not in v["picks"])
+    out["todo"] = sum(1 for x in v["names"] if x["key"] in v["picks"] and not v["picks"][x["key"]].get("put")) + bool(v["put"] and v["put"]["coord"] != v["coord"])
+    return out
+
+
+EMPTY = "공정 칸이 빈 행이 {}개 있습니다. 위의 「이 문서의 공정」을 정하면 그 공정의 것으로 들어갑니다. 정하면 다른 행의 이름도 그 공정 아래에서만 찾습니다."
+
+
+def guide(v):
+    """코파일럿의 안내 — 지금 무엇을 하면 되나."""
+    if not v["ready"]:
+        return {"now": "준비가 끝나지 않았습니다.", "todo": "준비 화면에서 정보층과 골격을 먼저 적용해 주세요."}
+    if not v["forms"]:
+        return {"now": "등록한 양식이 없습니다.", "todo": "양식 등록 화면에서 양식을 확정하면 그 양식의 문서를 넣을 수 있습니다."}
+    if not v["name"]:
+        return {"now": "넣을 문서를 올려 주세요.", "todo": "등록한 양식 가운데 맞는 것을 찾아 읽어 봅니다. 읽기만 하고 그래프에는 아직 넣지 않습니다."}
+    if v["no"]:
+        return {"now": v["no"]["why"], "todo": "이 문서로 양식을 등록한 뒤 다시 오면 됩니다."}
+    c, p = v["count"], v["put"]
+    if p and not c["todo"]:
+        n = len(p["result"]["in"])
+        return {"now": f"{p['result']['rows']}행 가운데 {n}행을 넣었습니다." + (f" {len(p['result']['left'])}행은 들어가지 않았습니다." if p["result"]["left"] else ""),
+                "todo": "남은 이름을 정하고 「다시 넣기」를 누르면 그 행도 들어갑니다." if c["names"] else EMPTY.format(c["empty"]) if c["empty"] else "더 정할 이름이 없습니다."}
+    if c["names"]:
+        return {"now": f"골격에서 찾지 못한 이름이 {c['names']}개 있습니다.", "todo": "골격의 어느 공정과 같은지, 새 공정인지 정해 주세요. 정하지 않은 이름의 행은 보류로 남고, 나중에 이어서 정할 수 있습니다. 「추천 받기」를 누르면 LLM이 안을 냅니다."}
+    if c["empty"]:
+        return {"now": "이름을 모두 정했습니다.", "todo": EMPTY.format(c["empty"]) + f" 지금 넣으면 {c['in']}행이 들어갑니다."}
+    return {"now": "이름을 모두 정했습니다.", "todo": f"「넣기」를 누르면 {c['in']}행이 그래프에 들어갑니다."}

@@ -15,7 +15,8 @@ from __future__ import annotations
 
 import json
 
-from core.llm import gateway
+from core.build.reading import chain_ask, chain_schema
+from core.llm import fanout, gateway
 from core.state import fixtures as _fx
 from core.state import log, store
 from core.state.ids import norm
@@ -58,6 +59,7 @@ SCHEMA = _o(
     summary=_a(_o(text=_S, boxes=_IDS)),
     closer=_a(_o(boxes=_IDS, area={"type": ["array", "null"], "items": {"type": "number"}}, why=_S)))
 FILE_SCHEMA = _o(text=_S, flow=_a(_o(pages={"type": "array", "items": {"type": "integer"}}, what=_S)), objects=_IDS)
+CHAIN_SCHEMA = chain_schema(SCHEMA)
 
 
 def key():
@@ -212,6 +214,10 @@ def _live(doc_id, data, capture, pics):
                         json_schema=SCHEMA, point="interpret")      # 호출 지점 이름은 글자로(칸 대장 L칸 대조 — TAG와 같다)
 
 
+def _chain_call(msgs):
+    return gateway.chat(msgs, json_schema=CHAIN_SCHEMA, point="interpret")
+
+
 def hint_answer(doc_id):
     p = _fx.EXTRACT_HINTS / f"{doc_id}@interpret.json"
     return json.loads(p.read_text(encoding="utf-8")) if p.exists() else None
@@ -251,7 +257,10 @@ def interpreter(notice=None):
         used = out["closer"]
         if used:                                             # 부분 보기 — 같은 쪽 한 번 더(초안 + 부분 그림) · 둘째 답의 closer는 버린다
             more = parts(inp, used, path, images, capture)
-            second = _live(doc_id, {**data, "draft": out}, capture, pics + more) if live else _mock(doc_id, inp["page"], hint, final=True)
+            try:
+                second = _live(doc_id, {**data, "draft": out}, capture, pics + more) if live else _mock(doc_id, inp["page"], hint, final=True)
+            except (gateway.Exhausted, gateway.GatewayError) as e:      # 부분 보기 답 실패 — 첫 답 그대로 · 결함 줄(B258)
+                second = store.append_defect(f"{doc_id}: 쪽 해석 부분 보기 실패 — 쪽 {inp.get('page')} {e}")
             calls += int(live)
             if second is not None:
                 fin = check(doc_id, inp, second, text)
@@ -264,7 +273,7 @@ def interpreter(notice=None):
     def file(doc_id, pages, names=()):
         try:
             got = (gateway.chat([{"role": "system", "content": _system("\n\n(파일 요약 몫)")},
-                                 {"role": "user", "content": json.dumps({"file": pages}, ensure_ascii=False)}],
+                                 {"role": "user", "content": gateway.as_json({"file": pages})}],
                                 json_schema=FILE_SCHEMA, point="interpret") if live else (hint_answer(doc_id) or {}).get("file"))
         except gateway.NotConfigured:
             raise
@@ -278,6 +287,12 @@ def interpreter(notice=None):
                 "objects": [str(x) for x in got.get("objects") or [] if str(x) in set(names)], "calls": int(live), **gateway.prompt_stamp(PROMPT)}
     fn.key, fn.live, fn.file = key, live, file
     fn.pages, fn.capture_ref, fn.notice = captures.pages, captures.ref, notice
+    fn.run = lambda f, xs, on_done=None: fanout.run(f, xs, on_done=on_done)
+    if live:                                                     # 사슬 2차(B257 ④ — 판독과 같은 길 · mock은 1차 그대로)
+        fn.chain = lambda doc_id, items: chain_ask(
+            doc_id, items, _system("\n\n(사슬 몫)"), SCHEMA, _chain_call,
+            lambda it, a: {**{k: v for k, v in it["first"].items() if k != "calls"}, **check(doc_id, it["input"], a, it["text"]),
+                           "closer": it["first"].get("closer") or [], "source": "live", **gateway.prompt_stamp(PROMPT)})
     return fn
 
 

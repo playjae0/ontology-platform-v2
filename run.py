@@ -143,6 +143,10 @@ def _sync_screen(p):
         plus, minus = sorted(set(want) - set(have or [])), sorted(set(have or []) - set(want))
         print(f"{head} used_by '{c}'" + "".join(f" + {x}" for x in plus)
               + "".join(f" − {x}" for x in minus) + " (used_by는 층 config에서 온다)")
+    if p["decl"]:
+        print(f"{head} 층 config의 common에서 모음 — {' · '.join(p['decl'])}")
+    for msg in p["decl_bad"]:
+        print(f"{head} [상태] {msg}")
     for c in p["drop"]:
         print(f"{head} − '{c}' (어느 층도 선언하지 않고 노드 0)")
     _new_category_warning(p)

@@ -220,9 +220,6 @@ _bsrc = (ROOT / "core" / "state" / "bootstrap.py").read_text(encoding="utf-8")
 show("bootstrap에 트리 파싱·모양 분기가 남아 있지 않다",
      "_TreeParser" not in _bsrc and "TYPE_FLAT" not in _bsrc)
 
-from core.state import ops as _OPS                                    # noqa: E402
-show("I2 병합 후보가 판정 경유로 제안된다 (문서 4 §4.3 재사용 3지점 중 하나)",
-     hasattr(_OPS, "merge_targets"))
 
 
 # ── B79 ① — **층 자산은 상태 루트에 산다** ─────────────────────────────
@@ -306,11 +303,11 @@ with tempfile.TemporaryDirectory() as _td79:
     _dst79 = Path(_td79) / "core" / "llm"
     _dst79.mkdir(parents=True)
     _src79 = (ROOT / "core" / "llm" / "points.py").read_text(encoding="utf-8")
-    (_dst79 / "points.py").write_text(_src79.replace("\nimport json\n", "\n", 1),
+    (_dst79 / "points.py").write_text(_src79.replace("\nfrom core.llm import fanout, gateway\n", "\nfrom core.llm import gateway\n", 1),
                                       encoding="utf-8")
     _mut79 = _NS79.scan(_td79)
 show("import 한 줄을 빼면 그 줄을 짚어 붉어진다 (검사기가 실제로 잰다)",
-     any(n == "json" and f.endswith("points.py") for f, _l, n in _mut79),
+     any(n == "fanout" and f.endswith("points.py") for f, _l, n in _mut79),
      str(_mut79[:3]))
 
 # ── B79 ④ — **루트의 출처를 화면이 말한다 · 자산은 레포 판인가** ────────

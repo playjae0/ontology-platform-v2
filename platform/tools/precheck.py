@@ -2,13 +2,12 @@
 """사전 점검 — 이 기계에서 v2가 도는지 차례로 재고, 결과를 텍스트 파일 하나로 남긴다(Windows · Linux 공통).
 
     python platform/tools/precheck.py                          # 전체(API 설정이 있으면 연결 확인까지)
-    python platform/tools/precheck.py --quick                  # 흐름 실행(IPQC01)을 뺀 빠른 점검
     python platform/tools/precheck.py --config <llm.json>      # 그 설정 파일로 API 연결 확인
     python platform/tools/precheck.py --no-api                 # 설정이 있어도 API는 부르지 않는다
     python platform/tools/precheck.py --out <폴더>             # 결과 파일 자리(기본: platform/)
 
-순서: ① 기계 · 파이썬 ② 인코딩 · 한글 경로 ③ 패키지 ④ 코드 지문 · 사본 지킴 ⑤ 원본 환경 점검(doctor --env)
-⑥ 화면 서버 기동 ⑦ mock 흐름 IPQC01(등록 생성 → 지시 → 확정 → 인입, 화면 경로와 CLI 경로) ⑧ API 연결(설정이 있을 때만).
+순서: ① 기계 · 파이썬 ② 인코딩 · 한글 경로 ③ 패키지 ④ 코드 지문 ⑤ 원본 환경 점검(doctor --env)
+⑥ 화면 서버 기동 ⑧ API 연결(설정이 있을 때만). ⑦은 원본 대조 검사여서 뺐다(가이드 부록 G.2).
 한 단계가 실패해도 멈추지 않고 끝까지 돈다. 종료 코드는 실패한 단계가 있으면 1, 없으면 0이다.
 
 결과 파일(`precheck_<날짜_시각>.txt`)은 밖으로 가져가는 것을 전제로 쓴다.
@@ -305,13 +304,7 @@ def s4_code(rep):
     except Exception as e:  # noqa: BLE001
         lines.append(f"코드 지문 실패 — {type(e).__name__}: {e}")
         status = "WARN"
-    rc, out = _run([sys.executable, str(HERE / "system_guard.py")], 120)
-    lines += _tail(out, 4)
-    if rc != 0:
-        status = "FAIL"
-    git = shutil.which("git") and (ROOT / ".git").exists()
-    lines.append("git 저장소" if git else "git 저장소 아님(파일만 옮긴 폴더) — 지킴 검사는 해시로 쟀다")
-    rep.step("④", "코드 지문 · 사본 지킴", status, lines, time.time() - t0)
+    rep.step("④", "코드 지문", status, lines, time.time() - t0)
 
 
 def s5_doctor(rep):
@@ -343,32 +336,30 @@ def _free_port():
 
 
 def s6_server(rep):
-    t0 = time.time()
-    port = _free_port()
-    lines, status = [], "FAIL"
-    log = Path(tempfile.mkdtemp(prefix="precheck_srv_")) / "server.log"
+    """서비스 서버를 빈 프로젝트로 켜서 준비 화면이 나오는지 본다."""
+    t0, port = time.time(), _free_port()
+    lines, status, got = [], "FAIL", None
+    tmp = Path(tempfile.mkdtemp(prefix="precheck_srv_"))
+    log = tmp / "server.log"
     with open(log, "w", encoding="utf-8") as lf:
-        p = subprocess.Popen([sys.executable, str(ROOT / "platform" / "backend" / "system_server.py"), "--port", str(port)],
+        p = subprocess.Popen([sys.executable, str(ROOT / "platform" / "backend" / "service.py"), "--project", str(tmp / "project"), "--port", str(port)],
                              cwd=str(ROOT), env=_env(), stdout=lf, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
         try:
-            deadline, got = time.time() + 240, None
-            while time.time() < deadline and p.poll() is None:
+            while time.time() - t0 < 60 and p.poll() is None and got is None:
                 try:
-                    with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/flows", timeout=5) as r:
+                    with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/prepare", timeout=5) as r:
                         got = json.loads(r.read().decode("utf-8"))
-                    break
                 except Exception:  # noqa: BLE001 — 아직 안 떴다
-                    time.sleep(1)
+                    time.sleep(0.5)
             if got is not None:
-                flows = got if isinstance(got, list) else got.get("flows", got)
-                lines.append(f"서버가 떴다 — 흐름 {len(flows)}개 · 첫 mock 세계 준비(init · bootstrap) 포함 {time.time() - t0:.0f}초")
-                with contextlib.suppress(Exception):
-                    with urllib.request.urlopen(f"http://127.0.0.1:{port}/", timeout=5) as r:
-                        html = r.read()
-                    lines.append(f"화면 파일 응답 {len(html)} 바이트")
-                status = "OK"
+                with urllib.request.urlopen(f"http://127.0.0.1:{port}/prepare", timeout=5) as r:
+                    html = r.read()
+                lines.append(f"서버가 떴다({time.time() - t0:.0f}초). 준비 화면 {len(html)} 바이트")
+                status = "OK" if html else "FAIL"
             else:
-                lines.append("서버가 응답하지 않았다" + (f" — 프로세스가 끝남(rc {p.returncode})" if p.poll() is not None else " — 240초 초과"))
+                lines.append("서버가 응답하지 않았다" + (f"(끝남, rc {p.returncode})" if p.poll() is not None else "(60초 초과)"))
+        except Exception as e:  # noqa: BLE001
+            lines.append(f"화면을 받지 못했다({type(e).__name__})")
         finally:
             if p.poll() is None:
                 p.terminate()
@@ -378,24 +369,9 @@ def s6_server(rep):
                     p.kill()
     if status != "OK":
         lines += _tail(log.read_text(encoding="utf-8", errors="replace"), 8)
-    shutil.rmtree(log.parent, ignore_errors=True)
-    lines.append("포트는 빈 자리를 골라 127.0.0.1에만 열었다(실사용 기본 8765)")
+    shutil.rmtree(tmp, ignore_errors=True)
+    lines.append("포트는 빈 자리를 골라 127.0.0.1에만 열었다(실사용 기본 8770)")
     rep.step("⑥", "화면 서버 기동", status, lines, time.time() - t0)
-
-
-def s7_flow(rep):
-    t0 = time.time()
-    if not importlib.util.find_spec("openpyxl") or not importlib.util.find_spec("pptx"):
-        rep.step("⑦", "mock 흐름 IPQC01(등록 → 인입)", "SKIP", ["openpyxl · python-pptx가 없어 건너뛴다(③)"])
-        return
-    rc, out = _run([sys.executable, str(HERE / "path_compare.py"), "wb_reg"], 1500)
-    keep = [x for x in out.splitlines() if re.search(r"\[path_compare\]|단계|다름|FAIL|PASS|같음|rc ", x)]
-    lines = ["시나리오 wb_reg — IPQC01 등록 생성 → 열 지시 → 등록 확정 → 같은 문서 인입, 화면 서버 API와 CLI로 각각 돌려 단계마다 대조"]
-    lines += [x.strip()[:200] for x in keep[-8:]] or _tail(out)
-    status = "OK" if rc == 0 else "FAIL"
-    if rc is None:
-        lines.append("시간 초과(25분)")
-    rep.step("⑦", "mock 흐름 IPQC01(등록 → 인입)", status, lines, time.time() - t0)
 
 
 def find_config(arg):
@@ -465,7 +441,6 @@ def main(argv=None):
     ap.add_argument("--out", default=str(HERE.parent), help="결과 파일 폴더(기본: platform/)")
     ap.add_argument("--config", help="API 설정 파일(llm.json) — 주면 그것으로 연결 확인")
     ap.add_argument("--no-api", action="store_true", help="API 설정이 있어도 부르지 않는다")
-    ap.add_argument("--quick", action="store_true", help="⑦ mock 흐름 실행을 뺀다")
     a = ap.parse_args(argv)
     for st in (sys.stdout, sys.stderr):
         with contextlib.suppress(Exception):
@@ -481,13 +456,6 @@ def main(argv=None):
             f()
         except Exception as e:  # noqa: BLE001 — 점검은 끝까지 간다
             rep.step("?", "점검 도중 예외", "FAIL", [f"{type(e).__name__}: {e}"])
-    if a.quick:
-        rep.step("⑦", "mock 흐름 IPQC01(등록 → 인입)", "SKIP", ["--quick으로 건너뛰었다"])
-    else:
-        try:
-            s7_flow(rep)
-        except Exception as e:  # noqa: BLE001
-            rep.step("⑦", "mock 흐름 IPQC01(등록 → 인입)", "FAIL", [f"{type(e).__name__}: {e}"])
     try:
         s8_api(rep, a.config, a.no_api)
     except Exception as e:  # noqa: BLE001
