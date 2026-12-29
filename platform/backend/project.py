@@ -23,14 +23,14 @@ import time
 from pathlib import Path
 
 import draft_text
-import plat_llm
+import llm
+import settings
 import tree_edit
 
 LAYER = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,40}$")
 SOURCE = re.compile(r"^[\w\-]+(?:\.[\w\-]+)*\.json$")
 COMMON = "common"
 MAX_TEXT = 5 * 1024 * 1024
-UNDO, TURNS = 20, 12                                      # 되돌릴 수 있는 고침 수 · LLM에 함께 보내는 앞 대화 수
 SHARED = ("also", "no_path", "parent_pairs", "null_markers")   # 층 설정의 common 칸(엔진 catalog_sync.collect)
 SAMPLE = re.compile(r'^[^\\/:*?"<>|\x00-\x1f.][^\\/:*?"<>|\x00-\x1f]{0,120}\.xls[xm]$', re.I)
 
@@ -168,7 +168,7 @@ class Project:
         p = self.root / "undo.json"
         st = _read(p) or []
         st.append({"what": what, "items": self.items() if before is None else before})
-        p.write_text(json.dumps(st[-UNDO:], ensure_ascii=False), encoding="utf-8")
+        p.write_text(json.dumps(st[-self.settings()["undo"]:], ensure_ascii=False), encoding="utf-8")
 
     def undo(self):
         with self.lock:
@@ -656,7 +656,7 @@ class Project:
                    "undo": [x["what"] for x in _read(self.root / "undo.json") or []][-1:], "chat": self.chat(),
                    "can_gather": bool(COMMON in items and not made and not self.missing(items)), "samples": self.samples(),
                    "items": rows, "need": self.missing(items), "check": chk, "applied": self.facts(app, self.state) if applied else None,
-                   "dirty": items != app, "docs": self.docs(), "owners": self._owners(items), "llm": bool(plat_llm.config(self.live)),
+                   "dirty": items != app, "docs": self.docs(), "owners": self._owners(items), "llm": llm.ready(self.live),
                    "where": str(self.root), "sha": self.sha(items), "applied_sha": self.sha(app)}
             out["guide"] = guide(out)
             return out
@@ -734,49 +734,54 @@ class Project:
         u = [x.get("usage") or {} for x in out]
         return {"calls": len(out), "in": sum(int(x.get("prompt_tokens") or 0) for x in u), "out": sum(int(x.get("completion_tokens") or 0) for x in u), "rows": out[-n:][::-1]}
 
+    def settings(self):
+        """화면 쪽 숫자(`settings.py`). 부를 때마다 읽으므로 고치면 바로 쓰인다."""
+        try:
+            return settings.load(self.root)
+        except settings.BadSettings as e:
+            raise Refused(str(e)) from None
+
     # ------------------------------------------------------------ 말로 고치기
     def ask(self, text, tries=3):
         """코파일럿에 한 말 → 답과 고칠 안. 고칠 안은 부분 교체이고, 사람이 눌러야 초안에 들어간다.
 
         LLM에는 지금 내용 전부와 검사 결과를 함께 보낸다. 교체가 안 맞거나 형식이 깨지면 그 까닭을 돌려주고 다시 시킨다."""
-        cfg = plat_llm.config(self.live)
-        if not cfg:
+        if not llm.ready(self.live):
             raise Refused("LLM이 연결되어 있지 않아 말로 고치기를 쓸 수 없습니다. 항목을 눌러 직접 고칠 수 있습니다.")
         if not str(text or "").strip():
             raise Refused("무엇을 고칠지 적어 주세요.")
         with self.lock:
             items = self.items()
             chk = self.last if self.last and self.last["sha"] == self.sha(items) else None
-            past = [{"role": "user" if m["who"] == "me" else "assistant", "content": m["text"]} for m in self.chat()][-TURNS:]
+            past = [{"role": "user" if m["who"] == "me" else "assistant", "content": m["text"]} for m in self.chat()][-self.settings()["chat_turns"]:]
             self._say(who="me", text=str(text).strip())
         try:
-            r = self._ask(cfg, str(text).strip(), items, chk, past, tries)
+            r = self._ask(str(text).strip(), items, chk, past, tries)
         except Refused as e:
             self._say(who="ai", text=str(e), bad=True)
             raise
         self._say(who="ai", text=r["answer"], **({"edit": {"sha": r["sha"], "after": r["after"], "diff": r["diff"], "state": "open"}} if r["after"] else {}))
         return r
 
-    def _ask(self, cfg, text, items, chk, past, tries):
+    def _ask(self, text, items, chk, past, tries):
         stops = (chk or {}).get("stops") or self.missing(items)
         (self.root / "log").mkdir(exist_ok=True)
         log = self.root / "log" / "copilot.jsonl"
-        msgs = [{"role": "system", "content": ASK}, *past,
+        msgs = [{"role": "system", "content": llm.text("screen_prepare")}, *past,
                 {"role": "user", "content": json.dumps({"요청": text, "검사에서 걸린 것": stops, "파일": items}, ensure_ascii=False)}]
         why = None
         for _ in range(tries):
             try:
-                raw = plat_llm.chat(cfg, "copilot", msgs, log, json_mode=True)
-            except Exception as e:                        # noqa: BLE001
-                raise Refused(f"LLM이 답하지 않았습니다({type(e).__name__}). 잠시 뒤 다시 해 보세요.") from None
+                d = llm.ask(self.env_of(self.state), msgs, ASK_SCHEMA, "copilot", log)
+            except llm.NoAnswer as e:
+                raise Refused(f"LLM이 답하지 않았습니다({e}). 잠시 뒤 다시 해 보세요.") from None
             try:
-                d = plat_llm.json_of(raw)
                 after = self._edit(items, d.get("edits") or [])
                 return {"answer": str(d.get("answer") or ""), "sha": self.sha(items),
                         "after": after, "diff": {k: draft_text.diff(items[k], t) for k, t in after.items()}}
             except (ValueError, KeyError, TypeError, AttributeError) as e:
                 why = str(e)
-                msgs += [{"role": "assistant", "content": str(raw)},
+                msgs += [{"role": "assistant", "content": json.dumps(d, ensure_ascii=False)},
                          {"role": "user", "content": f"이 수정은 넣을 수 없다: {why}\n같은 요청에 대해 고쳐서 JSON 전체를 다시 내라."}]
         raise Refused(f"고칠 안을 만들지 못했습니다. {why}")
 
@@ -834,19 +839,9 @@ SAY = {"K01": ("골격을 읽지 못했습니다.", "그 줄의 형식을 고치
        "K05": ("쓸 수 없는 표시가 있습니다.", "@로 시작하는 표시는 @unordered와 @noflow만 쓸 수 있습니다."),
        "K09": ("골격의 구조가 맞지 않습니다.", "가리킨 이름의 위치를 확인하세요.")}
 
-ASK = """너는 온톨로지 서비스의 준비 화면을 돕는다. 사용자는 코드를 모르는 실무자다.
-입력은 사용자의 요청, 검사에서 걸린 것, 지금 파일 전부다. 파일은 세 종류다: config:<층>은 층 설정, common은 층 공통 설정, skeleton:<층>은 공정 골격이다. common 파일이 없고 층 설정에 common 칸이 있으면 공통 설정은 그 칸에서 자동으로 만들어진다(그때는 층 설정의 common 칸을 고친다).
-앞의 대화가 함께 올 수 있다. 앞에서 낸 안이 들어갔는지는 지금 파일의 내용으로 판단한다.
-골격의 TREE는 공정의 상하 관계와 순서이고 ALIASES는 {"이름": ["다른 표기"]}이다. 같은 이름이 여러 공정 아래 있으면 ALIASES의 열쇠는 "부모::이름"이다.
-
-지킬 것
-- 요청한 것만 고친다. 고칠 필요가 없는 질문이면 edits를 비우고 답만 한다.
-- 파일에 없는 사실을 지어내지 않는다. 정보가 모자라면 고치지 말고 answer에서 묻는다.
-- 검사를 통과하려고 카테고리, 관계, 공정을 지우지 않는다. 사용자가 지우라고 했을 때만 지운다.
-- old는 그 파일에 정확히 한 번만 나오는 글이어야 한다. 줄바꿈과 공백까지 그대로 옮긴다. 고친 뒤에도 올바른 JSON이어야 한다.
-- answer는 쉬운 한국어 존댓말로 짧게 쓴다. 무엇을 왜 바꾸는지 말한다. 바꿨다고 하지 말고 바꿀 안이라고 말한다(사용자가 눌러야 들어간다).
-
-JSON 하나만 답한다: {"answer": "...", "edits": [{"file": "skeleton:<층>", "old": "...", "new": "..."}]}"""
+_S = {"type": "string"}
+ASK_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["answer", "edits"], "properties": {"answer": _S, "edits": {"type": "array", "items": {
+    "type": "object", "additionalProperties": False, "required": ["file", "old", "new"], "properties": {"file": _S, "old": _S, "new": _S}}}}}
 
 
 def guide(v):

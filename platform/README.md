@@ -20,9 +20,11 @@ python platform/backend/service.py --project <레포 밖 폴더> --live <llm.jso
 | `backend/registering.py` | 양식 등록 화면: 초안, 되돌리기, 확정한 양식 |
 | `backend/register_work.py` | 양식 등록의 일꾼(자식 프로세스). 엔진의 등록 기능을 쓴다 |
 | `backend/engine.py`, `map_dump.py` | 엔진 명령 부르기, 온톨로지 맵의 재료 |
+| `backend/llm.py` | 화면이 LLM을 부르는 한 자리 |
+| `backend/settings.py` | 화면 쪽에서 바꿀 수 있는 숫자 |
 | `web/app/` | 화면 |
 | `tools/precheck.py` | 설치 점검 |
 | `tools/prepare_check.py`, `register_check.py` | 화면별 시험(LLM의 답은 가짜) |
 | `docs/` | 가이드, 합격 기준, 변경 이력, 화면 설명 |
 
-진행 상황은 [`STATUS.md`](STATUS.md)에 있다.
+프롬프트, 모델, 조건을 바꾸는 자리는 [`docs/24_어디서_무엇을_고치나.md`](docs/24_어디서_무엇을_고치나.md), 진행 상황은 [`STATUS.md`](STATUS.md)에 있다.

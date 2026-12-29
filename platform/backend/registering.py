@@ -15,11 +15,10 @@ import threading
 import time
 from pathlib import Path
 
-from project import TURNS, Refused, _read
+from project import Refused, _read
 from register_work import STATE_V
 
 WORK = Path(__file__).with_name("register_work.py")
-UNDO = 20
 KEEP = ("draft", "dec", "state")                          # 되돌리기에 담는 것
 
 
@@ -52,7 +51,7 @@ class Register:
     def work(self, name, act, d=None, timeout=300, model=None, **kw):
         P = self.P
         (P.root / "log").mkdir(exist_ok=True)
-        job = {"act": act, "file": str(P.root / "samples" / name), "log": str(P.root / "log" / "register.jsonl"), **kw}
+        job = {"act": act, "file": str(P.root / "samples" / name), "log": str(P.root / "log" / "register.jsonl"), "set": P.settings(), **kw}
         if d and d.get("setup"):
             job.update({k: d["setup"][k] for k in ("sheet", "layer", "kind")}, sheets=[s["name"] for s in d["sheets"]],
                        draft=d.get("draft"), dec=d.get("dec") or {}, notes=d.get("notes"))
@@ -161,7 +160,7 @@ class Register:
 
     def _put(self, name, d, out, what):
         if d.get("state"):
-            d["undo"] = [*d["undo"], {"what": what, **{k: d[k] for k in KEEP}}][-UNDO:]
+            d["undo"] = [*d["undo"], {"what": what, **{k: d[k] for k in KEEP}}][-self.P.settings()["undo"]:]
         d.update({k: out[k] for k in KEEP})
         if out.get("notes") is not None:
             d["notes"] = out["notes"]
@@ -319,7 +318,7 @@ class Register:
         d = self.load(name)
         early = not d.get("draft")
         now = self._form(d, form) if early else None
-        past = [{"role": "user" if m["who"] == "me" else "assistant", "content": m["text"]} for m in d["chat"]][-TURNS:]
+        past = [{"role": "user" if m["who"] == "me" else "assistant", "content": m["text"]} for m in d["chat"]][-self.P.settings()["chat_turns"]:]
         d["chat"].append({"who": "me", "text": text, "pick": pick})
         try:
             kw = {"now": {**now, "header": ((d.get("dec") or {}).get("rows") or {}).get("header")}, "layers": [k[7:] for k in self.P.applied() if k.startswith("config:")]} if early else {}

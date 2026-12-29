@@ -16,9 +16,9 @@ import copy
 import json
 import re
 import sys
-import threading
-import time
 from pathlib import Path
+
+import llm
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
@@ -37,30 +37,7 @@ class Bad(ValueError):
     """할 수 없는 고침 — 글은 화면과 LLM이 그대로 읽는다."""
 
 
-# ---------------------------------------------------------------- LLM
-def record(log):
-    """게이트웨이의 전송을 감싸 보낸 것, 받은 것, 토큰을 남긴다(준비 화면의 기록과 같은 꼴)."""
-    from core.llm import gateway
-    post0, lock = gateway._post, threading.Lock()
-
-    def post(url, payload, key, timeout):
-        t0, d, err = time.time(), None, None
-        try:
-            d = post0(url, payload, key, timeout)
-            return d
-        except Exception as e:
-            err = f"{type(e).__name__}: {e}"
-            raise
-        finally:
-            if "messages" in payload:
-                row = {"point": "register", "model": payload.get("model"), "messages": payload["messages"], "error": err,
-                       "out": ((((d or {}).get("choices") or [{}])[0]).get("message") or {}).get("content"), "usage": (d or {}).get("usage"),
-                       "at": time.strftime("%Y-%m-%d %H:%M:%S"), "secs": round(time.time() - t0, 2)}
-                with lock, open(log, "a", encoding="utf-8") as f:
-                    f.write(json.dumps(row, ensure_ascii=False) + "\n")
-    gateway._post = post
-
-
+# ---------------------------------------------------------------- LLM에 묻는 꼴(지시문은 prompts/9.x_screen_*.md)
 def _obj(**p):
     return {"type": "object", "additionalProperties": False, "required": list(p), "properties": p}
 
@@ -68,45 +45,13 @@ def _obj(**p):
 S, I, B = {"type": "string"}, {"type": "integer"}, {"type": "boolean"}
 _one = _obj(value=S, quote=S, why=S)
 GUESS_SCHEMA = _obj(sheet=_one, layer=_one, kind=_one)
-GUESS = """엑셀 문서 하나를 등록하려고 한다. 사람이 정할 세 가지를 네가 먼저 제안한다: 읽을 시트, 정보층, 문서 종류.
-입력은 시트마다 앞쪽 행을 적힌 그대로 옮긴 것과, 정보층마다 다루는 종류와 그 정의다.
-
-- sheet.value: 읽을 시트의 이름. 같은 꼴의 행이 이어지는 본 표가 있는 시트다.
-- layer.value: 정보층의 이름(입력 「정보층」의 열쇠 가운데 하나). 그 안의 종류 이름을 적지 않는다. 표가 주로 말하는 것이 그 층의 정의와 맞아야 한다. 정의로 가를 수 없으면 빈 글로 둔다.
-- kind.value: 문서가 스스로 밝힌 종류의 이름(제목이나 시트 이름에 적힌 글자). 적혀 있지 않으면 빈 글로 둔다. 지어내지 않는다.
-- quote: 그렇게 본 근거가 되는 칸 하나의 글자를 그대로 옮긴다. 여러 칸을 잇지 않는다. 근거가 없으면 value와 quote를 모두 비운다.
-- why: 까닭을 쉬운 한국어 한 문장으로.
-틀린 제안보다 빈 답이 낫다."""
 
 SHAPE_SCHEMA = _obj(notes={"type": "array", "items": _obj(what=S, rows=S, quote=S)})
-SHAPE = """표를 다음 규칙으로 읽으려고 한다: 한 행이 한 건이고, 한 칸에는 한 가지 사실만 있고, 열의 이름은 header에만 있다.
-이 규칙으로 읽으면 한 건이 갈라지거나, 여러 건이 하나로 합쳐지거나, 다른 뜻의 값이 섞이는 곳이 있는지 본다. 입력은 시트의 행을 적힌 그대로 옮긴 것이다. 병합한 칸은 첫 칸에만 적고 범위를 붙였다.
-「읽지 않는 행」은 이 규칙으로는 건너뛰게 되는 행이다. 거기에 데이터 행을 알아듣는 데 필요한 글이 있으면 그것도 적는다. 병합, 빈칸, 「〃」, 한 칸에 쉼표로 나열한 값은 이미 따로 처리하므로 적지 않는다. 값이 옳은지, 빠졌는지도 여기서 보지 않는다. 읽는 규칙이 맞지 않는 구조만 본다.
-
-- 실제로 보이는 곳만 notes에 적는다. what은 무엇이 어떻게 규칙과 다른지 쉬운 한국어 한 문장, rows는 그 행 번호, quote는 그 행의 한 칸에 적힌 글자 그대로다.
-- 같은 까닭은 한 번만 적는다. 없으면 빈 목록으로 답한다. 추측으로 적지 않는다."""
 
 EDIT = _obj(do={"type": "string", "enum": ["col", "blank", "multi", "rows", "edge_add", "edge_del"]}, col=S,
             **{"as": {"type": "string", "enum": ["", "coord", "kind", "point", "value", "text", "meta", "skip"]}}, name=S, to=S, by_model=B,
             meaning=S, on=B, header_from=I, header_to=I, start=I, end=I, skip={"type": "array", "items": I}, rel=S, other=S)
 TALK_SCHEMA = _obj(answer=S, edits={"type": "array", "items": EDIT})
-TALK = """너는 표 양식을 등록하는 화면을 돕는다. 사용자는 코드를 모르는 실무자다. 입력은 표의 원문, 지금 판정(열마다의 뜻), 막힌 것, 고를 수 있는 것, 사용자의 말, 사용자가 화면에서 짚은 곳이다.
-묻는 말이면 원문과 지금 판정을 근거로 답하고 edits를 비운다. 고치라는 말이면 고칠 것을 edits에 적는다. 뜻이 갈리면 고치지 말고 되묻는다.
-
-고침(edits)의 꼴. 쓰지 않는 칸은 빈 글, 0, false, 빈 목록으로 둔다.
-- do=col: col 열의 뜻을 바꾼다. as는
-  coord(공정 위치. name은 「고를 수 있는 것」의 공정 위치에서) · kind(값마다 따로 세우는 대상. name은 종류에서) · point(이미 골격에 있는 대상을 가리킨다. name은 종류에서) ·
-  value(다른 열의 대상에 붙는 비교할 값. to는 그 대상의 열) · text(다른 열의 대상에 붙는 설명 글. to는 그 대상의 열) · meta(문서 정보) · skip(읽지 않음).
-  by_model은 value가 모델이나 라인에 따라 달라질 때만 true다.
-- do=blank: col 열의 빈칸의 뜻을 meaning으로 바꾼다(빈칸의 뜻에서).
-- do=multi: col 열의 한 칸에 값이 여러 개 들어 있으면 on=true.
-- do=rows: header_from, header_to, start, end, skip으로 행을 다시 정한다. 바꾸지 않는 번호도 지금 값으로 모두 채운다.
-- do=edge_add, edge_del: col과 other 사이의 관계 rel을 더하거나 뺀다. 방향은 「관계」에 적힌 대로 col에서 other로다. 공정은 "공정"이라고 적는다.
-
-지킬 것
-- 말한 것만 고친다. 「고를 수 있는 것」에 없는 이름을 만들지 않는다. 없으면 없다고 답한다.
-- 문서의 값은 고칠 수 없다. 여기서는 읽는 방법만 정한다.
-- answer는 쉬운 한국어 존댓말로 짧게 쓴다. 원문을 들 때는 칸의 글자를 그대로 옮긴다. 고침은 사용자가 눌러야 들어가므로 바꿨다고 하지 말고 바꿀 안이라고 말한다. 내부 이름(coord, kind 같은 말)은 쓰지 않는다."""
 
 
 # ---------------------------------------------------------------- 자리
@@ -116,6 +61,7 @@ class Work:
         from core.state import catalog
         from core.state.bootstrap import COORD_CATEGORY
         self.T, self.BL, self.SM, self.catalog, self.process = table, blocks, samples, catalog, COORD_CATEGORY
+        self.set = job["set"]
         self.file, self.layer, self.dt = job["file"], job["layer"], re.sub(r"[^\w가-힣]+", "_", job["kind"]).strip("_") or "form"
         try:
             raw, bind = table.sample_raw(self.file, {n: ("read" if n == job["sheet"] else "ref") for n in job["sheets"]}, self.dt, self.layer)
@@ -398,10 +344,10 @@ class Work:
     def shape(self, ans):
         from core.llm import gateway
         d, h = ans["data"], ans["header"]
-        rows = [r for r in range(d["start"], d["end"] + 1) if r not in d["skip"] and self.s.filled(r)][:60]
-        left = [r for r in range(h["to"] + 1, self.s.R + 1) if self.s.filled(r) and (r in d["skip"] or not d["start"] <= r <= d["end"])][:20]
+        rows = [r for r in range(d["start"], d["end"] + 1) if r not in d["skip"] and self.s.filled(r)][:self.set["shape_rows"]]
+        left = [r for r in range(h["to"] + 1, self.s.R + 1) if self.s.filled(r) and (r in d["skip"] or not d["start"] <= r <= d["end"])][:self.set["shape_left_rows"]]
         try:
-            out = gateway.chat([{"role": "system", "content": SHAPE}, {"role": "user", "content": json.dumps({"header": [self.s.line(r) for r in range(h["from"], h["to"] + 1)], "데이터 행": [self.s.line(r) for r in rows],
+            out = gateway.chat([{"role": "system", "content": llm.text("screen_shape")}, {"role": "user", "content": json.dumps({"header": [self.s.line(r) for r in range(h["from"], h["to"] + 1)], "데이터 행": [self.s.line(r) for r in rows],
                                                                                                                         "읽지 않는 행": [self.s.line(r) for r in left]}, ensure_ascii=False)}],
                                json_schema=SHAPE_SCHEMA, point="table_map")
         except Exception:                                                 # noqa: BLE001 — 참고일 뿐이라 판정을 멈추지 않는다
@@ -665,7 +611,7 @@ class Work:
         st, _b = self.state(ans, sc, dec, offer=False)
         d, h = ans["data"], ans["header"]
         live = [r for r in range(1, self.s.R + 1) if self.s.filled(r)]
-        see = [r for r in live if r <= h["to"]] + [r for r in live if r > h["to"]][:60]
+        see = [r for r in live if r <= h["to"]] + [r for r in live if r > h["to"]][:self.set["talk_rows"]]
         data = {"원문": [self.s.line(r) for r in see], "끝 행들": [self.s.line(r) for r in live[-5:] if r not in see],
                 "지금 판정": {"header": st["rows"]["header"], "데이터": {k: d[k] for k in ("start", "end", "skip")},
                           "열": [{"열": c["col"], "이름": c["head"], "뜻": [{k: v for k, v in m.items() if k not in ("field", "optional")} for m in c["ms"]] or ("모르겠음" if c["state"] == "unsure" else "읽지 않음"),
@@ -674,7 +620,7 @@ class Work:
                 "막힌 것": [b["title"] for b in st["blocks"]],
                 "고를 수 있는 것": {"공정 위치": COORD, "종류": self.voc["카테고리"], "허용 관계": [[p["src"], p["rel"], p["dst"]] for p in self.voc["관계 패턴"]], "빈칸의 뜻": st["choose"]["blanks"]},
                 "짚은 곳": pick or "없음", "사용자의 말": text}
-        msgs = [{"role": "system", "content": TALK}, *past, {"role": "user", "content": json.dumps(data, ensure_ascii=False)}]
+        msgs = [{"role": "system", "content": llm.text("screen_talk")}, *past, {"role": "user", "content": json.dumps(data, ensure_ascii=False)}]
         had, why, told = {b["key"] for b in st["blocks"]}, None, False
         for turn in range(3):
             out = gateway.chat(msgs, json_schema=TALK_SCHEMA, point="table_map")
@@ -729,13 +675,6 @@ def pages(job):
 
 
 PRE_SCHEMA = _obj(answer=S, sheet=S, layer=S, kind=S, header_from=I, header_to=I)
-PRE = """너는 표 양식을 등록하는 화면을 돕는다. 사용자는 코드를 모르는 실무자다. 아직 판정하기 전이라 사용자는 읽을 시트, 정보층, 문서 종류를 고르고 있다. header 행도 미리 정해 둘 수 있다.
-입력은 시트마다의 원문, 정보층마다 다루는 종류와 정의, 지금 고른 것, 사용자가 짚은 곳, 사용자의 말이다.
-
-- 묻는 말이면 원문과 정의를 근거로 답하고 나머지 칸은 빈 글과 0으로 둔다.
-- 무엇으로 하자는 말이거나 골라 달라는 말이면 그 칸만 채운다. sheet와 layer는 입력에 있는 이름만 쓴다. header_from과 header_to는 행 번호다. 바꾸지 않는 칸은 비운다.
-- 열의 뜻을 정하는 일은 「판정 시작」을 누른 뒤에 한다. 그런 말이면 그렇게 알려 준다.
-- answer는 쉬운 한국어 존댓말로 짧게 쓴다. 채운 칸은 사용자가 눌러야 들어가므로 바꿨다고 하지 말고 안이라고 말한다."""
 
 
 def pretalk(job):
@@ -745,9 +684,9 @@ def pretalk(job):
     from core.state.config_grammar import read_json
     all_ = pages(job)
     lay = {x: catalog.asked(read_json(paths.layers(x, "config.json"))) for x in job["layers"]}
-    data = {"시트들": [{"시트": n, "행": [s.line(r) for r in range(1, s.R + 1) if s.filled(r)][:40 if n == job["now"].get("sheet") else 12]} for n, s in all_.items()],
+    data = {"시트들": [{"시트": n, "행": [s.line(r) for r in range(1, s.R + 1) if s.filled(r)][:job["set"]["pretalk_rows" if n == job["now"].get("sheet") else "pretalk_other_rows"]]} for n, s in all_.items()],
             "정보층": lay, "지금 고른 것": job["now"], "짚은 곳": job.get("pick") or "없음", "사용자의 말": job["text"]}
-    out = gateway.chat([{"role": "system", "content": PRE}, *(job.get("past") or []), {"role": "user", "content": json.dumps(data, ensure_ascii=False)}], json_schema=PRE_SCHEMA, point="sheet_role")
+    out = gateway.chat([{"role": "system", "content": llm.text("screen_pretalk")}, *(job.get("past") or []), {"role": "user", "content": json.dumps(data, ensure_ascii=False)}], json_schema=PRE_SCHEMA, point="sheet_role")
     put = {k: out[k] for k, ok in (("sheet", out["sheet"] in all_), ("layer", out["layer"] in lay), ("kind", bool(out["kind"].strip()))) if ok and out[k] != job["now"].get(k)}
     s = all_.get(put.get("sheet") or job["now"].get("sheet"))
     a, z = out["header_from"], out["header_to"] or out["header_from"]
@@ -762,9 +701,9 @@ def guess(job):
     from core.state import catalog
     from core.state.config_grammar import read_json
     all_ = pages(job)
-    page = [{"시트": n, "행": [s.line(r) for r in range(1, s.R + 1) if s.filled(r)][:20]} for n, s in all_.items()]
+    page = [{"시트": n, "행": [s.line(r) for r in range(1, s.R + 1) if s.filled(r)][:job["set"]["guess_rows"]]} for n, s in all_.items()]
     lay = {x: catalog.asked(read_json(paths.layers(x, "config.json"))) for x in job["layers"]}
-    out = gateway.chat([{"role": "system", "content": GUESS}, {"role": "user", "content": json.dumps({"시트들": page, "정보층": lay}, ensure_ascii=False)}],
+    out = gateway.chat([{"role": "system", "content": llm.text("screen_guess")}, {"role": "user", "content": json.dumps({"시트들": page, "정보층": lay}, ensure_ascii=False)}],
                        json_schema=GUESS_SCHEMA, point="sheet_role")
     home = {c: x for x in lay for c in read_json(paths.layers(x, "config.json")).get("categories") or {}}
     if out["layer"]["value"] not in lay:                                  # 층 대신 그 안의 종류를 답하기도 한다
@@ -812,7 +751,7 @@ def main():
         f.reconfigure(encoding="utf-8")
     job = json.loads(sys.stdin.read())
     if job.get("log"):
-        record(job["log"])
+        llm.record(job["log"], "register")
     try:
         out = {"ok": True, **run(job)}
     except Bad as e:

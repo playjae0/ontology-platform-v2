@@ -14,7 +14,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "platform" / "backend"))
-import plat_llm  # noqa: E402
+import llm  # noqa: E402
 import project as PJ  # noqa: E402
 import service  # noqa: E402
 from service import env_of  # noqa: E402
@@ -170,9 +170,9 @@ def t_ask(root):
                {"answer": "안", "edits": [{"file": "common", "old": old, "new": '"common_version": '}]},
                {"answer": "바꿀 안입니다", "edits": [{"file": "common", "old": old, "new": '"common_version": 2'}]}]
     sent = []
-    keep = plat_llm.config, plat_llm.chat
-    plat_llm.config = lambda _p: {"by_point": {}}
-    plat_llm.chat = lambda _c, _pt, m, *_a, **_k: (sent.append([dict(x) for x in m]), json.dumps(answers[len(sent) - 1]))[1]
+    keep = llm.ready, llm.ask
+    llm.ready = lambda _p: True
+    llm.ask = lambda _e, m, *_a: (sent.append([dict(x) for x in m]), answers[len(sent) - 1])[1]
     try:
         r = p.ask("판을 올려 줘")
         assert len(sent) == 3 and "번 나온다" in sent[1][-1]["content"] and T["common"] in json.loads(sent[0][1]["content"])["파일"]["common"]
@@ -186,7 +186,19 @@ def t_ask(root):
         assert [m["content"] for m in sent[-1][1:3]] == ["판을 올려 줘", "바꿀 안입니다"], "앞 대화를 보내지 않았다"
         assert refused(lambda: p.accept(r["sha"], r["after"]))
     finally:
-        plat_llm.config, plat_llm.chat = keep
+        llm.ready, llm.ask = keep
+
+
+def t_settings(root):
+    """화면 쪽 숫자는 프로젝트의 settings.json에서 바꾼다. 없는 이름과 틀린 값은 그렇다고 말한다."""
+    p = make(root)
+    assert p.settings()["talk_rows"] == 60
+    f = p.root / "settings.json"
+    f.write_text('{"talk_rows": 5}', encoding="utf-8")
+    assert p.settings()["talk_rows"] == 5 and p.settings()["undo"] == 20
+    for bad in ('{"talk_row": 5}', '{"talk_rows": 0}', '{"talk_rows": "5"}', "[]", "{"):
+        f.write_text(bad, encoding="utf-8")
+        assert refused(p.settings), bad
 
 
 def t_gather(root):

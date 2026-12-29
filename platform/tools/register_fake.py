@@ -38,5 +38,5 @@ def chat(messages, **k):
     return out
 
 
-gateway.ask, gateway.chat, W.record = ask, chat, lambda _log: None
+gateway.ask, gateway.chat, W.llm.record = ask, chat, lambda *_a: None
 W.main()
