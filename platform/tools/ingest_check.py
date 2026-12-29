@@ -275,7 +275,19 @@ def t_decide(root):
     assert c.files() == was and not v["put"] and not v["back"], "넣은 것을 되돌렸는데 그 뒤에 정한 것이 남았다"
 
 
-TESTS = [t_ahead, t_decide, t_variant, t_read, t_put, t_empty, t_learn, t_undo, t_fail, t_guard, t_talk]
+def t_first(root):
+    """등록한 양식이 하나도 없어도 문서를 올리고, 거기서 양식 등록으로 이어진다. 목록에는 등록이 필요하다고 나온다."""
+    r = RC.Case(root, ready=False)
+    i = IG.Ingest(r.p)
+    assert "올려" in i.view()["guide"]["now"]
+    i.add(DOC, RC.xlsx([*HEAD, ["노칭", "버 높이", "12", None]], ["표지"]))
+    v = i.view(DOC)
+    assert not v["form"] and v["no"]["near"] == [] and i.view()["docs"][0]["need"] and PC.refused(lambda: i.put(DOC)), v["no"]
+    r.r.take(DOC)
+    assert r.r.view(DOC)["back"] and not r.r.view(DOC)["form"].get("base")
+
+
+TESTS = [t_first, t_ahead, t_decide, t_variant, t_read, t_put, t_empty, t_learn, t_undo, t_fail, t_guard, t_talk]
 
 
 def main():

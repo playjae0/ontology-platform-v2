@@ -901,7 +901,7 @@ def guide(v):
         more = f" 이것 말고 {len(v['need']) - 1}가지가 더 있습니다." if len(v["need"]) > 1 else ""
         return {"step": 1, "now": n["what"] + more, "todo": n["how"], "target": n["key"]}
     if not v["dirty"] and v["applied"]:
-        return {"step": 4, "now": "적용되어 있습니다.", "todo": "준비가 끝났습니다. 「양식 등록으로」를 눌러 다음으로 가세요. 고칠 것이 있으면 항목을 누르거나 여기에 말로 적으면 됩니다.", "target": "facts"}
+        return {"step": 4, "now": "적용되어 있습니다.", "todo": "준비가 끝났습니다. 「문서 인입으로」를 눌러 다음으로 가세요. 고칠 것이 있으면 항목을 누르거나 여기에 말로 적으면 됩니다.", "target": "facts"}
     if not chk:
         return {"step": 2, "now": "필요한 파일이 모두 있습니다.", "todo": "검사를 누르세요. 임시 사본에서 실제로 적용해 보고 걸리는 것을 알려 드립니다.", "target": "check"}
     if chk["stops"]:

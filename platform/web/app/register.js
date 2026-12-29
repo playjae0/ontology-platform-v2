@@ -88,8 +88,8 @@ function setup() {
   if (!V.applied) { B.innerHTML = '<div class="problem"><b>준비가 끝나지 않았습니다.</b>층 설정과 공정 골격을 먼저 적용해야 합니다.</div><p><a class="go" href="/prepare">준비 화면으로</a></p>'; return; }
   const f = form ??= {sheet: '', layer: '', kind: '', base: '', ...(V.form || V.setup)}, g = f.base ? null : V.guess, s = V.setup, same = s && ['sheet', 'layer', 'kind', 'base'].every(k => (s[k] || '') === f[k].trim()), bases = V.forms.filter(x => !x.of);
   const cls = k => g?.[k]?.put && g[k].value === f[k] ? 'got' : note && !f[k] ? 'need' : '', off = busy ? 'disabled' : '', opt = (v, t, on, d) => `<option value="${esc(v)}" ${on ? 'selected' : ''} ${d ? 'disabled' : ''}>${esc(t)}</option>`;
-  B.innerHTML = `<form id="sform">${f.base ? Var.steps() : ''}<div class="line">
-    <label>표본<select name="sample" ${off}>${V.samples.map(n => opt(n, n, n === V.name)).join('') || '<option>없음</option>'}<option value="+">표본 넣기…</option>${V.name ? '<option value="-">이 표본 빼기…</option>' : ''}</select></label>${V.forms.length ? `<a class="mini forms" href="/schema">확정한 양식 ${V.forms.length}</a>` : ''}
+  B.innerHTML = `<form id="sform"><div class="crumb"><a href="/ingest">문서 인입</a> › 양식 등록</div>${f.base ? Var.steps() : ''}<div class="line">
+    <label>표본<select name="sample" ${off}>${V.samples.map(n => opt(n, n, n === V.name)).join('') || '<option>없음</option>'}${V.name ? '<option value="-">이 표본 빼기…</option>' : ''}</select></label>${V.forms.length ? `<a class="mini forms" href="/schema">확정한 양식 ${V.forms.length}</a>` : ''}
       ${V.sheets && bases.length ? `<label>등록 방법<select name="base" ${off || (V.done ? 'disabled title="바꾸려면 확정을 먼저 취소하세요"' : '')}>${opt('', '새 양식으로', !f.base)}${bases.map(x => opt(x.dt, `${x.kind}의 변형으로${x.sample ? ` (표본 ${x.sample})` : ''}`, x.dt === f.base)).join('')}</select></label>` : ''}${V.back && !V.done?.now ? `<a class="mini" href="/ingest#${encodeURIComponent(V.name)}">인입으로 돌아가기</a>` : ''}</div>
     ${V.sheets ? `<div class="line">${f.base ? '' : `<label class="${cls('layer')}">정보층<select name="layer" ${off}>${opt('', '고르세요', !f.layer)}${V.layers.map(x => opt(x.name, `${x.name} (${x.cats.join(', ')})`, x.name === f.layer)).join('')}</select></label>`}
     <label class="${cls('sheet')}">시트<select name="sheet" ${off}>${opt('', '고르세요', !f.sheet)}${V.sheets.map(x => opt(x.name, x.name + (x.hidden ? ' (숨긴 시트)' : ''), x.name === f.sheet, x.hidden)).join('')}</select></label>
@@ -190,7 +190,7 @@ function tools() {
 }
 function doc() {
   const D = $('doc'), s = sheetNow(), S = st();
-  if (!V.samples.length) { D.innerHTML = '<div id="drop" tabindex="0" role="button"><b>표본 엑셀 파일을 놓거나 눌러서 고르세요</b><span>프로젝트 폴더에만 저장됩니다. 넣는 것만으로는 LLM에 보내지 않습니다.</span></div>'; return; }
+  if (!V.samples.length) { D.innerHTML = '<p>등록할 문서가 없습니다. 문서 인입에서 올리면 여기로 이어집니다.</p><p><a class="go" href="/ingest">문서 인입으로</a></p>'; return; }
   if (!s) { D.innerHTML = V.name ? '<p class="sub">시트를 고르면 원문이 보입니다.</p>' : ''; return; }
   const box = document.querySelector('.gridbox'), y = box && box.dataset.s === V.name + s.name && [box.scrollLeft, box.scrollTop], h = hidden(), q = asks(), R = S?.rows || (V.rows ? {header: V.rows.header, start: V.rows.data.start, end: V.rows.data.end, skip: V.rows.data.skip, unread: []} : null);
   const need = new Set(q.flatMap(t => t.kind === 'empty' || t.kind === 'lost' ? t.cols : t.col || [])), rows = new Set(q.flatMap(t => t.r ? t.rows : [])), ns = new Set((V.notes || []).flatMap(n => nums(n.rows))), un = new Set(R?.unread);
@@ -274,12 +274,6 @@ function render() {
 const bigMap = () => dialog('이 양식의 온톨로지', `<div class="fmap">${Form.svg(st(), {big: true, may: may(st()), all: keep('unused'), pick: node})}</div>${node ? Form.info(st(), node, true) : ''}${unusedBox(st())}<p class="sub">실선은 정해진 관계, 초록 점선은 이을 수 있지만 아직 정하지 않은 관계입니다. 속이 빈 것은 이 표본에 값이 없는 열입니다. 동그라미를 누르면 정의와 붙은 열이, 작은 점을 누르면 그 열이 보입니다.</p>`, 'big');
 
 // ---------------------------------------------------------------- 누르기
-async function put(f) {
-  if (!f) return;
-  if (f.size > 25e6) { note = '파일이 너무 큽니다(25MB까지).'; render(); return; }
-  const data = await new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result.split(',')[1] || ''); r.readAsDataURL(f); });
-  const d = await act('sample', {name: f.name, data}, '여는 중입니다.'); if (d?.ok) show(d.out.name);
-}
 async function show(n) {
   busy = '여는 중입니다.'; note = ''; menu = L = node = null; at = -1; render();
   try {
@@ -335,11 +329,9 @@ $('tools').onclick = e => {
   else if (b.id === 'make') make();
 };
 $('doc').onclick = e => {
-  if (e.target.closest('#drop')) { $('file').click(); return; }
   const th = e.target.closest('th'); if (!th || busy) return;
   const m = th.dataset.c ? {c: th.dataset.c} : th.dataset.r ? {r: +th.dataset.r} : null; open(m && JSON.stringify(m) !== JSON.stringify(menu) ? m : null);
 };
-$('doc').onkeydown = e => { if (e.target.id === 'drop' && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); $('file').click(); } };
 document.addEventListener('pointerdown', e => { if (menu && !e.target.closest('#menu,.grid th,#next,#notes,aside,#llm,#book')) open(null); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && menu) open(null); });
 addEventListener('resize', place);
@@ -350,11 +342,10 @@ $('ontobody').onkeydown = $('dlg').onkeydown = mapKey; $('ontobody').onchange = 
 $('dlg').onclick = e => { if (e.target.closest('[data-shut]') || e.target === $('dlg')) $('dlg').close(); else if (e.target.closest('[data-done]')) seal(e.target.closest('[data-done]').dataset.done); else mapClick(e); };
 document.addEventListener('click', e => { const b = e.target.closest('[data-book]'); if (b) { book(b.dataset.book === '1' && !(b.closest('#onto') && keep('book'))); place(); } });
 $('big').onclick = bigMap;
-$('file').onchange = e => { put(e.target.files[0]); e.target.value = ''; };
 
 $('setup').onchange = async e => {
   const t = e.target, v = t.value;
-  if (t.name === 'sample') { if (v === '+') { t.value = V.name || ''; $('file').click(); } else if (v === '-') { t.value = V.name; if (confirm(`${V.name}과(와) 그 등록 초안을 지울까요?`)) { const d = await act('drop_sample', {}); if (d?.ok) boot(); } } else show(v); }
+  if (t.name === 'sample') { if (v === '-') { t.value = V.name; if (confirm(`${V.name}과(와) 그 등록 초안을 지울까요?`)) { const d = await act('drop_sample', {}); if (d?.ok) boot(); } } else show(v); }
   else if (t.name === 'model') { keep('model', v); }
   else if (t.name === 'base') { const b = V.forms.find(x => x.dt === v); Object.assign(form, {base: v, layer: b?.layer || '', kind: v}); if (!V.state) render(); else setup(); }
   else if (t.name) { form[t.name] = v; if (!V.state) render(); else { setup(); book(); } }
@@ -368,9 +359,6 @@ $('setup').onsubmit = async e => {
   form = null; at = -1; const j = await act('judge', {model: model()}, `${model()}이(가) ${f.base ? '등록한 양식의 역할마다 맞는 열을 찾고' : 'header 행과 열의 역할을 찾고'} 코드가 검사하는 중입니다. 30초쯤 걸립니다.`);
   if (j?.ok && f.base && !keep('hide:' + V.name + ':' + V.setup.sheet)) { setHidden({r: Array.from({length: V.state.rows.header[0] - 1}, (_, i) => i + 1), c: blanks()}); render(); }      // 처음 맞춘 뒤에는 볼 것만 남긴다. 「다시 보이기」로 되돌린다
 };
-const main = document.querySelector('main');
-main.ondragover = e => e.preventDefault();
-main.ondrop = e => { e.preventDefault(); if (V?.applied && !busy) put(e.dataTransfer.files[0]); };
 
 // ---------------------------------------------------------------- 코파일럿
 function changes(a, b) {

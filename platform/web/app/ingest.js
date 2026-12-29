@@ -44,12 +44,25 @@ function render() {
 }
 function setup() {
   const f = V.form;
-  $('setup').innerHTML = !V.docs.length || !V.ready || !V.forms.length ? '' : `<form><div class="line">
-    <label>문서<select id="which"><option value="">문서 목록</option>${V.docs.map(d => `<option ${d.name === V.name ? 'selected' : ''} value="${esc(d.name)}">${esc(d.name)}${d.put ? ` (${d.put.in}/${d.put.rows}행 들어감)` : ''}</option>`).join('')}</select></label>
-    ${B('id="up"', '문서 올리기')}
+  $('setup').innerHTML = !V.ready ? '' : `<form>${steps()}<div class="line">
+    ${V.docs.length ? `<label>문서<select id="which"><option value="">문서 목록</option>${V.docs.map(d => `<option ${d.name === V.name ? 'selected' : ''} value="${esc(d.name)}">${esc(d.name)}${d.put ? ` (${d.put.in}/${d.put.rows}행 들어감)` : ''}</option>`).join('')}</select></label>${B('id="up"', '문서 올리기')}` : ''}
+    ${B('id="how"', '넣는 방법')}
     ${V.name && f ? `<label ${V.suggest && V.coord === V.suggest ? 'class="got"' : ''}>이 문서의 공정<select id="coord"><option value="">정하지 않음</option>${V.tree.filter(t => t.depth < 2 || t.id === V.coord).map(t => `<option value="${esc(t.id)}" ${t.id === V.coord ? 'selected' : ''}>${'　'.repeat(t.depth)}${esc(t.name)}</option>`).join('')}</select></label>
       <span class="sub">양식 ${esc(f.dt)}${f.variant ? '의 변형' : ''} · 정보층 ${esc(f.layer)} · 시트 ${esc(f.sheet)}${V.suggest && V.coord === V.suggest ? '<br>공정은 파일이나 시트 이름에서 찾았습니다. 다르면 바꾸세요.' : ''}</span>` : ''}
     ${V.name && !V.put ? B('id="dropd"', '목록에서 빼기') : ''}</div></form>`;
+}
+// 문서 하나가 지나는 길. 표는 맞는 양식이 없으면 등록을 거친다
+function steps() {
+  if (!V.name) return '';
+  const c = V.count, i = V.no ? 0 : c.names && !(V.put && !c.todo) ? 1 : !V.put || c.todo ? 2 : c.names ? 1 : V.later.length ? 3 : 4;
+  return `<ol class="steps">${[V.no ? '양식 등록' : '양식 맞음', '공정 맞추기', '넣기', '확인할 것'].map((t, k) => `<li ${k === i ? 'aria-current="step"' : k < i ? 'class="past"' : ''}>${t}</li>`).join('')}</ol>`;
+}
+function how() {
+  const D = $('dlg');
+  D.innerHTML = `<div class="pickbox"><div class="top"><h2>문서를 넣는 방법</h2>${B('data-close="1"', '닫기')}</div>
+    <h3>표 (엑셀)</h3><ol><li>문서를 올립니다. 등록한 양식과 열 이름이 같으면 바로 읽습니다.</li><li>맞는 양식이 없으면 <b>먼저 양식을 등록합니다.</b> 어느 열이 공정이고 이름이고 값인지 LLM이 찾고 사람이 확인합니다. 양식마다 한 번만 하면 됩니다.<br><span class="sub">종류는 같은데 열 이름만 다르면 「변형」, 처음 보는 종류면 「새 양식」입니다.</span></li><li>골격에 없는 공정 이름을 맞추고 넣습니다.</li></ol>
+    <h3>산문 (엑셀 글, PPT)</h3><p>양식을 등록하지 않습니다. 어느 정보층으로 읽을지만 고릅니다. <span class="sub">아직 만들지 않았습니다.</span></p></div>`;
+  D.onclick = e => { if (e.target === D || e.target.closest('[data-close]')) D.close(); }; D.showModal();
 }
 function tools() {
   const c = V.count, p = V.put; if (!c) { $('tools').innerHTML = ''; return; }
@@ -69,16 +82,15 @@ function fore() {
 function sheet() {
   const D = $('doc');
   if (!V.ready) { D.innerHTML = '<div class="problem"><b>준비가 끝나지 않았습니다.</b>정보층과 공정 골격을 먼저 적용해야 합니다.</div><p><a class="go" href="/prepare">준비로</a></p>'; return; }
-  if (!V.forms.length) { D.innerHTML = '<div class="problem"><b>등록한 양식이 없습니다.</b>문서를 읽으려면 그 문서의 양식을 먼저 확정해야 합니다.</div><p><a class="go" href="/register">양식 등록으로</a></p>'; return; }
   if (!V.name) {
     D.innerHTML = `<div class="doclist"><div id="drop" tabindex="0" role="button" aria-label="문서 고르기"><b>문서를 여기에 놓거나 눌러서 고르세요</b><span>엑셀 한 개씩. 올리면 읽어 보기만 합니다.</span></div>
       ${kinds()}
-      ${V.docs.length ? `<h2>올린 문서</h2>${V.docs.map(d => `<div class="one"><button class="lnk" data-open="${esc(d.name)}">${esc(d.name)}</button><span class="sub">${d.put ? `${d.put.rows}행 가운데 ${d.put.in}행 들어감 · ${esc(d.put.at)}` : '아직 넣지 않음'}</span></div>`).join('')}` : ''}
-      ${V.samples.length ? `<h2>양식 등록에 쓴 표본</h2>${V.samples.map(s => `<div class="one"><span>${esc(s)}</span>${B(`data-take="${esc(s)}"`, '이 표본을 문서로 넣기')}</div>`).join('')}` : ''}</div>`;
+      ${V.docs.length ? `<h2>올린 문서</h2>${V.docs.map(d => `<div class="one"><button class="lnk" data-open="${esc(d.name)}">${esc(d.name)}</button><span class="sub">${d.put ? `${d.put.rows}행 가운데 ${d.put.in}행 들어감 · ${esc(d.put.at)}` : d.need ? '양식 등록 필요' : '아직 넣지 않음'}</span></div>`).join('')}` : ''}
+      ${V.samples.length ? `<h2>양식 등록에만 쓴 문서</h2>${V.samples.map(s => `<div class="one"><span>${esc(s)}</span>${B(`data-take="${esc(s)}"`, '넣기')}</div>`).join('')}` : ''}</div>`;
     return;
   }
-  if (V.no?.near?.length) { noForm(D); return; }
-  if (V.no) { D.innerHTML = `<div class="problem"><b>${esc(V.no.why)}</b>이 문서로 양식을 등록하면 넣을 수 있습니다.<details><summary>자세히</summary><pre>${esc(V.no.raw)}</pre></details></div><p><a class="go" href="/register">양식 등록으로</a></p>`; return; }
+  if (V.no?.near) { noForm(D); return; }
+  if (V.no) { D.innerHTML = `<div class="problem"><b>${esc(V.no.why)}</b><details><summary>자세히</summary><pre>${esc(V.no.raw)}</pre></details></div>${/xls[xm]$/i.test(V.name) ? `<p>${B('data-as=""', '이 문서로 양식 등록하기', true)}</p>` : ''}`; return; }
   const s = G?.sheets.find(x => x.name === V.form.sheet); if (!s) { D.innerHTML = ''; return; }
   const old = D.querySelector('.gridbox'), at = old && [old.scrollTop, old.scrollLeft];
   const by = Object.fromEntries(V.rows.map(r => [r.row, r])), L = V.layout, used = new Set([...L.skip, ...L.meta]);
@@ -94,7 +106,7 @@ function sheet() {
 let K = null;
 function kinds() {
   if (!K) { K = []; fetch('/api/schemas', {cache: 'no-store'}).then(r => r.json()).then(d => { K = d.types || []; if (!V.name) render(); }).catch(() => {}); }
-  return `<h2>등록한 문서 종류</h2>${K.map(t => `<div class="one"><a href="/schema#${encodeURIComponent(t.dt)}">${esc(t.kind)}</a><span class="sub">${esc(t.layer)} 층 · 양식 ${t.forms.length}개 · 넣은 문서 ${t.docs.filter(d => d.put).length}개</span></div>`).join('')}<p class="sub">맞는 양식이 없는 문서도 올릴 수 있습니다. 올린 뒤 변형이나 새 양식으로 등록합니다.</p>`;
+  return `<h2>등록한 표 양식</h2>${K.length ? '' : '<p class="sub">아직 없습니다. 처음 올린 표로 등록합니다.</p>'}${K.map(t => `<div class="one"><a href="/schema#${encodeURIComponent(t.dt)}">${esc(t.kind)}</a><span class="sub">${esc(t.layer)} 층 · 양식 ${t.forms.length}개 · 넣은 문서 ${t.docs.filter(d => d.put).length}개</span></div>`).join('')}${K.length ? '<p class="sub">이 가운데 맞는 것이 없는 표는 올린 뒤 양식부터 등록합니다.</p>' : ''}`;
 }
 // 맞는 양식이 없을 때: 어느 양식의 변형인지, 새 양식인지 사람이 고른다. 가까운 순서로 모두 보인다
 let F = null;
@@ -106,11 +118,11 @@ function noForm(D) {
     return `<div class="card"><div class="t"><b>${esc(f?.kind || dt)}</b>${i === 0 && x.hit ? '<span class="tag">이름이 가장 많이 같음</span>' : ''}<span class="sub">${say(x)}${f?.sample ? ` · 표본 ${esc(f.sample)}` : ''}${xs.length > 1 ? ` · 변형 ${xs.length - 1}개 있음` : ''}</span></div>
       <div class="a">${B(`data-roles="${esc(dt)}"`, '역할 보기')}${B(`data-as="${esc(dt)}" data-sheet="${esc(x.sheet)}"`, '이 양식의 변형으로 맞추기', true)}</div>
       <details class="more"><summary>다른 열 보기</summary><dl>${list('이 문서에만 있는 이름', x.new)}${list('등록한 양식에만 있는 이름', x.gone)}</dl></details></div>`; };
-  const s = G?.sheets.find(x => x.name === V.no.near[0].sheet);
-  D.innerHTML = `<div class="pickform"><h2>이 문서와 열 이름이 똑같은 양식이 없습니다. 어떻게 등록할까요?</h2>
-    <p class="sub">같은 종류의 문서인데 열 이름이나 순서만 다르면 <b>변형</b>입니다. 열 이름이 달라도 역할이 같으면 되고, 역할마다 맞는 열은 다음 화면에서 LLM이 찾고 직접 고칩니다. 한 번 등록하면 같은 header의 문서는 묻지 않고 읽습니다.</p>
+  const s = G?.sheets.find(x => x.name === V.no.near[0]?.sheet) || G?.sheets[0];
+  D.innerHTML = `<div class="pickform"><h2>${V.no.near.length ? '맞는 양식이 없습니다. 어떻게 등록할까요?' : '처음 넣는 표입니다. 양식부터 등록합니다.'}</h2>
+    <p class="sub">${V.no.near.length ? '종류는 같고 열 이름만 다르면 <b>변형</b>입니다. ' : ''}한 번 등록하면 다음부터 같은 양식은 바로 읽습니다.</p>
     ${Object.entries(by).map(card).join('')}
-    <div class="card"><div class="t"><b>새 양식으로 등록</b><span class="sub">위의 어느 것과도 종류가 다르거나, 등록한 역할에 없는 새 정보를 꼭 넣어야 할 때</span></div><div class="a">${B('data-as=""', '새 양식으로 등록')}</div></div></div>
+    <div class="card"><div class="t"><b>새 양식으로 등록</b><span class="sub">${V.no.near.length ? '종류가 다르거나, 위 양식에 없는 정보를 넣어야 할 때' : '어느 열이 공정이고 이름이고 값인지 LLM이 찾고 확인합니다'}</span></div><div class="a">${B('data-as=""', '새 양식으로 등록')}</div></div></div>
     ${s ? Sheet.html(s) : ''}`;
 }
 async function rolesBox(dt) {
@@ -280,6 +292,7 @@ document.addEventListener('click', e => {
   if (b.id === 'up' || b.id === 'drop') $('file').click();
   else if (s.open) open(s.open);
   else if (s.take) post('add', {name: s.take}, '문서를 가져오는 중입니다.').then(d => d.ok && open(d.out.name));
+  else if (b.id === 'how') how();
   else if (b.id === 'dropd') { if (confirm(`「${V.name}」을 목록에서 뺄까요? 정한 이름도 지워집니다.`)) post('drop', {}).then(d => d.ok && open()); }
   else if (s.tab) { tab = s.tab; render(); }
   else if ('as' in s) handOver(s.as, s.sheet);
@@ -306,5 +319,5 @@ $('askf').onsubmit = async e => { e.preventDefault(); const t = $('ask').value; 
 $('ask').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('askf').requestSubmit(); } };
 addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.id === 'drop') { e.preventDefault(); $('file').click(); } });
 addEventListener('dragover', e => e.preventDefault());
-addEventListener('drop', e => { e.preventDefault(); if (V?.ready && V.forms.length) upload(e.dataTransfer.files[0]); });
+addEventListener('drop', e => { e.preventDefault(); if (V?.ready ) upload(e.dataTransfer.files[0]); });
 open(decodeURIComponent(location.hash.slice(1)) || null);

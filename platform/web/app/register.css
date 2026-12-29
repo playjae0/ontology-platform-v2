@@ -16,7 +16,7 @@
 #setup .need select,#setup .need input{border-color:var(--t,#c9213d);box-shadow:0 0 0 1px #c9213d}
 #setup .got select,#setup .got input{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
 #setup button{min-height:36px;padding:4px 12px}
-.says{display:grid;gap:3px;background:var(--mist);border-radius:8px;padding:8px 12px;font-size:13.5px;margin-top:8px}
+.says{display:grid;gap:3px;border-top:1px solid var(--line);padding:6px 0 0;font-size:13.5px;margin-top:8px}
 .says b{margin-right:4px}
 #notice:empty{display:none}
 #notice .problem{margin:0}
@@ -28,8 +28,8 @@
 #tools .q{font-weight:700;color:#fff;background:#c9213d;border-color:#c9213d}
 #tools .ok{font-weight:700;color:var(--acc)}
 #tools .gap{flex:1}
-.pill{display:inline-block;background:var(--t);color:#fff;border-radius:6px;padding:1px 7px;font:600 12px/1.5 Consolas,ui-monospace,monospace;overflow-wrap:anywhere}
-.pill.c0{background:none;color:var(--sub);box-shadow:inset 0 0 0 1px var(--line)}
+.pill{color:color-mix(in srgb,var(--t) 72%,var(--ink));font-weight:700;font-size:12.5px;overflow-wrap:anywhere}
+.pill.c0{color:var(--sub);font-weight:400}
 
 /* 원문 */
 table.grid{border-collapse:separate;border-spacing:0;font-size:13px;table-layout:fixed}
@@ -86,7 +86,7 @@ table.grid{border-collapse:separate;border-spacing:0;font-size:13px;table-layout
 .fmap .cat{text-anchor:middle;font-weight:700;font-size:10px;fill:#fff}
 .fmap .void circle,.fmap circle.void{fill:var(--bg);stroke:var(--t);stroke-width:1.5}.fmap .void .cat{fill:var(--t)}
 .fmap .pick circle{stroke:var(--ink);stroke-width:3}.fmap [data-node]{cursor:pointer}
-.info{border:1px solid var(--line);border-radius:8px;padding:8px 11px;margin:6px 0}.info dl{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;margin:4px 0 0}.info dd{margin:0}
+.info{border-top:1px solid var(--line);padding:8px 0;margin:6px 0}.info dl{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;margin:4px 0 0}.info dd{margin:0}
 button.lnk{border:0;background:none;padding:0;min-height:0;color:var(--acc);text-decoration:underline;font:inherit;text-align:left}
 .made,.made ul{list-style:none;margin:0;padding:0}.made ul{margin-left:12px;padding-left:12px;border-left:2px solid var(--line)}.made li{margin:6px 0}.made .rel{font:600 12px Consolas,monospace;color:var(--sub)}.made>li{border-top:1px solid var(--line);padding-top:6px}.clash td{background:var(--warnbg)}
 .seal{position:sticky;bottom:-16px;background:var(--bg);border-top:1px solid var(--line);margin:12px -20px -16px;padding:10px 20px 14px;display:grid;gap:8px}.seal .says,.seal .problem{margin:0;max-height:24vh;overflow:auto}.seal .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0}.seal .ok{color:var(--acc);font-weight:700}
@@ -116,7 +116,8 @@ button.lnk{border:0;background:none;padding:0;min-height:0;color:var(--acc);text
 .work .chat{height:auto;min-height:0}
 .work .chat>.top{padding:6px 16px}
 #pick{flex:1 0 100%;font-size:13px;color:var(--sub)}#askf{flex-wrap:wrap;padding:8px 12px}#ask{flex:1;width:auto}
-.tag{font-size:12.5px;color:var(--sub);border:1px solid var(--line);border-radius:6px;padding:1px 6px}
+.tag{font-size:12.5px;color:var(--sub)}
+.crumb{font-size:13px;color:var(--sub)}.crumb a{color:inherit}
 .msg.me .tag{color:#fff;border-color:#fff8}
 .chk{display:flex;gap:8px;align-items:center;color:var(--ink);margin:8px 0 0}
 table.ba{width:100%;border-collapse:collapse;font-size:13.5px;margin-top:8px;white-space:normal}.ba td,.ba th{text-align:left;vertical-align:top;padding:5px 6px;border-top:1px solid var(--line)}.ba th{color:var(--sub);font-weight:500}

@@ -121,8 +121,9 @@ class Ingest:
         types = _read(P.state / "registry" / "doc_types.json") or {}
         rows = []
         for n in self.docs():
-            x = self.load(n).get("put")
-            rows.append({"name": n, "put": x and {"at": x["at"], "in": len(x["result"]["in"]), "rows": x["result"]["rows"]}})
+            d = self.load(n)
+            x, r = d.get("put"), d.get("read")
+            rows.append({"name": n, "need": bool(r) and not r.get("form"), "put": x and {"at": x["at"], "in": len(x["result"]["in"]), "rows": x["result"]["rows"]}})
         out = {"ready": bool(P.applied()), "forms": sorted(types), "docs": rows, "samples": [s for s in P.samples() if s not in self.docs()],
                "llm": llm.ready(P.live), "name": None, "chat": [], "picks": {}, "names": []}
         if name and out["ready"]:
@@ -372,10 +373,8 @@ def guide(v):
     """코파일럿의 안내 — 지금 무엇을 하면 되나."""
     if not v["ready"]:
         return {"now": "준비가 끝나지 않았습니다.", "todo": "준비 화면에서 정보층과 골격을 먼저 적용해 주세요."}
-    if not v["forms"]:
-        return {"now": "등록한 양식이 없습니다.", "todo": "양식 등록 화면에서 양식을 확정하면 그 양식의 문서를 넣을 수 있습니다."}
     if not v["name"]:
-        return {"now": "넣을 문서를 올려 주세요.", "todo": "등록한 양식 가운데 맞는 것을 찾아 읽어 봅니다. 읽기만 하고 그래프에는 아직 넣지 않습니다."}
+        return {"now": "넣을 문서를 올려 주세요.", "todo": "표는 양식마다 처음 한 번 등록합니다. 등록한 양식과 맞으면 바로 읽습니다."}
     if v["no"]:
         return {"now": v["no"]["why"], "todo": "가까운 양식이 있으면 그 양식의 변형으로 맞추고, 처음 보는 모양이면 새 양식으로 등록하세요. 등록하면 이 문서로 돌아옵니다." if v["no"].get("near") else "원문을 확인하고 필요하면 새 양식으로 등록하세요."}
     c, p = v["count"], v["put"]

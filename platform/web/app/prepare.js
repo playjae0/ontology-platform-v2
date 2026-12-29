@@ -129,7 +129,7 @@ function render() {
   const f = $('facts');
   f.hidden = !V.applied;
   if (V.applied) f.innerHTML = `<h2>지금 적용된 것</h2>${nums(V.applied)}${V.docs ? `<p class="sub">넣은 문서 ${V.docs}건</p>` : ''}
-    <div class="row"><a class="go" href="/register">양식 등록으로</a><a class="ghost" href="#mapbox">온톨로지 맵 보기</a>${V.dirty ? '<span class="sub">고치던 내용은 아직 적용되지 않았습니다.</span>' : ''}</div>`;
+    <div class="row"><a class="go" href="/ingest">문서 인입으로</a><a class="ghost" href="#mapbox">온톨로지 맵 보기</a>${V.dirty ? '<span class="sub">고치던 내용은 아직 적용되지 않았습니다.</span>' : ''}</div>`;
   $('items').innerHTML = V.items.length ? V.items.map(itemHtml).join('') + (V.made ? `<div class="item"><div class="head"><b>공통 설정</b><span class="sub">층 설정의 공통 내용에서 자동으로 만듭니다.</span><span class="st">자동</span><span></span></div>
     ${V.made.text ? `<details class="more"><summary>만들어진 내용 보기</summary><pre>${esc(V.made.text)}</pre></details>` : ''}</div>` : '') : '<p class="sub">아직 없습니다.</p>';
   document.querySelectorAll('.treebox details').forEach(d => { d.querySelector('summary').addEventListener('click', e => { if (!find.trim() && !e.target.closest('.n')) d.open ? shut.add(d.dataset.path) : shut.delete(d.dataset.path); }); });
@@ -247,7 +247,7 @@ function talk() {
   const g = V.guide, now = g.now + g.todo, c = V.chat;
   if (now !== guideWas) { guideWas = now; guideAt = c.length; }
   guideAt = Math.min(guideAt, c.length);
-  const gb = `<div class="msg now"><b>${esc(g.now)}</b>${esc(g.todo)}<div class="row">${g.step === 4 ? '<a class="go" href="/register">양식 등록으로</a>' : '<button class="mini" data-where="1">어디인지 보기</button>'}
+  const gb = `<div class="msg now"><b>${esc(g.now)}</b>${esc(g.todo)}<div class="row">${g.step === 4 ? '<a class="go" href="/ingest">문서 인입으로</a>' : '<button class="mini" data-where="1">어디인지 보기</button>'}
     ${V.can_gather ? '<button class="mini" data-gather="1" title="층 설정만 있으면 공통 설정을 자동으로 만들게 합니다">공통 설정을 층 설정에서 만들기</button>' : ''}</div></div>`;
   const parts = c.map(bubble); parts.splice(guideAt, 0, gb);
   if (waiting) parts.push(`${waiting.text ? `<div class="msg me">${esc(waiting.text)}</div>` : ''}<div class="msg sub" id="wait">${esc(waiting.say)}</div>`);

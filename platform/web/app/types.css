@@ -14,7 +14,9 @@
 .rt th,.rt td{text-align:left;vertical-align:top;padding:5px 14px 5px 0;border-bottom:1px solid var(--line)}
 .rt thead th{position:sticky;top:-16px;background:var(--bg);font-weight:700;border-bottom-color:var(--ink);padding-top:16px;z-index:1}
 .rt thead small{display:block;font-weight:400;color:var(--sub)}
-.rt .g th{padding-top:18px;font-size:13px;color:var(--t);border-bottom-color:var(--line)}
+.rt .g th{padding-top:18px;font-size:13px;color:color-mix(in srgb,var(--t) 72%,var(--ink));border-bottom-color:var(--line)}
+.rt .g button{border:0;background:none;padding:0;min-height:0;color:inherit;font-weight:700}.rt .g span{color:var(--sub);font-weight:400}
+.rt .ex td{background:var(--mist);color:var(--sub);font-size:13px;border-bottom-color:var(--line)}.rt tr.on td{border-bottom-color:transparent}
 .rt tr[data-f]{cursor:pointer}.rt tr[data-f]:hover td{background:var(--soft)}.rt tr.on td{background:var(--mist)}
 .rt .no{color:var(--sub)}.rt sup{color:var(--bad);font-weight:700}
 .rt a{color:inherit;text-decoration-color:var(--line);text-underline-offset:3px}.rt a:hover{text-decoration-color:currentColor}

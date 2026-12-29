@@ -23,7 +23,7 @@ def view(P, reg, ing):
         except Refused as e:                                                    # 확정한 때의 사본이 없는 양식
             f["why"] = str(e)
             continue
-        f.update(cols=[{**c, "ex": [1]} for c in k["cols"]], edges=k["edges"], choose={"cats": cats, "rels": [], "process": k["result"]["process"]}, unread=sum(not c["ms"] for c in k["cols"]))
+        f.update(sheet=k["setup"]["sheet"], rows=k["rows"], cols=[{**c, "ex": [1]} for c in k["cols"]], edges=k["edges"], choose={"cats": cats, "rels": [], "process": k["result"]["process"]}, unread=sum(not c["ms"] for c in k["cols"]))
     for t in out.values():
         for i, f in enumerate(t["forms"]):
             for c in f["cols"] or []:
