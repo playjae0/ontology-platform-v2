@@ -27,4 +27,4 @@ python platform/backend/service.py --project <레포 밖 폴더> --live <llm.jso
 | `tools/prepare_check.py`, `register_check.py` | 화면별 시험(LLM의 답은 가짜) |
 | `docs/` | 가이드, 합격 기준, 변경 이력, 화면 설명 |
 
-기능과 저장 자리의 지도는 [`docs/25_구조_지도.md`](docs/25_구조_지도.md), 프롬프트, 모델, 조건을 바꾸는 자리는 [`docs/24_어디서_무엇을_고치나.md`](docs/24_어디서_무엇을_고치나.md), 진행 상황은 [`STATUS.md`](STATUS.md)에 있다.
+기능과 저장 자리의 지도는 [`docs/25_구조_지도.md`](docs/25_구조_지도.md), 파일마다의 설명은 [`docs/26_코드_폴더와_파일.md`](docs/26_코드_폴더와_파일.md), 프롬프트, 모델, 조건을 바꾸는 자리는 [`docs/24_어디서_무엇을_고치나.md`](docs/24_어디서_무엇을_고치나.md), 진행 상황은 [`STATUS.md`](STATUS.md)에 있다.
