@@ -53,7 +53,7 @@ class Register:
         (P.root / "log").mkdir(exist_ok=True)
         job = {"act": act, "file": str(P.root / "samples" / name), "log": str(P.root / "log" / "register.jsonl"), "set": P.settings(), **kw}
         if d and d.get("setup"):
-            job.update({k: d["setup"][k] for k in ("sheet", "layer", "kind")}, sheets=[s["name"] for s in d["sheets"]],
+            job.update({k: d["setup"].get(k) for k in ("sheet", "layer", "kind", "base")}, sheets=[s["name"] for s in d["sheets"]],
                        draft=d.get("draft"), dec=d.get("dec") or {}, notes=d.get("notes"))
         try:
             r = subprocess.run([sys.executable, str(WORK)], input=json.dumps(job, ensure_ascii=False), cwd=str(WORK.parents[2]), env={**P.env_of(P.state), **self._model(model)},
@@ -88,6 +88,8 @@ class Register:
     def _form(self, d, form):
         """정하는 중인 시트, 층, 종류. 화면에서 고르던 것을 함께 받아 둔다."""
         now = {"sheet": "", "layer": "", "kind": "", **(d.get("form") or {})}
+        if now.get("base") or (form or {}).get("base"):
+            raise Refused("먼저 「역할 맞추기」를 눌러 주세요. 그다음부터 말로 고칠 수 있습니다.")
         now.update({k: str(v)[:60] for k, v in (form or {}).items() if k in now})
         d["form"] = now
         return now
@@ -116,9 +118,7 @@ class Register:
         if not name or not applied:
             return base
         d = self.load(name)
-        if not d.get("sheets"):
-            d["sheets"] = self.work(name, "sheets")["sheets"]
-            d["form"] = {"sheet": next((s["name"] for s in d["sheets"] if s["main"]), ""), "layer": "", "kind": ""}
+        if self._sheets(name, d):
             self.save(name, d)
         if d.get("draft") and d["state"].get("v") != STATE_V:       # 앞 판의 화면이 저장한 초안 — 정한 것은 그대로 두고 보이는 꼴만 새로 만든다
             d.update({k: v for k, v in self.work(name, "edit", d, ops=[]).items() if k in KEEP})
@@ -127,23 +127,65 @@ class Register:
         out = {**base, "name": name, **{k: d.get(k) for k in ("sheets", "setup", "guess", "state", "notes", "chat", "rev", "form", "runs")},
                "rows": (d.get("dec") or {}).get("rows") if not d.get("state") else None,
                "undo": [x["what"] for x in d["undo"][-1:]], "stale": bool(d.get("state")) and d.get("cfg") not in (sha, P.sha(applied))}
+        out["back"] = (P.state / "raw" / name).is_file()                   # 문서 인입에 올려 둔 문서다 — 등록하면 거기로 돌아가 넣는다
         out["done"] = {"at": d["done"]["at"], "now": d["done"]["key"] == self._key(d)} if d.get("done") else None
         out["guide"] = guide(out)
         return out
 
-    def setup(self, name, sheet, layer, kind):
-        """사람이 정하는 셋. 바뀌면 앞 판정은 쓸 수 없으므로 비운다."""
+    def _sheets(self, name, d):
+        if d.get("sheets"):
+            return False
+        d["sheets"] = self.work(name, "sheets")["sheets"]
+        d["form"] = {"sheet": next((s["name"] for s in d["sheets"] if s["main"]), ""), "layer": "", "kind": ""}
+        return True
+
+    def _base(self, dt):
+        """변형을 딸릴 양식."""
+        x = next((x for x in self.forms() if x["dt"] == dt), None)
+        if not x:
+            raise Refused("확정한 양식 목록에 없습니다. 다른 양식을 골라 주세요.")
+        return x
+
+    def take(self, name, base=None, sheet=None):
+        """문서 인입에 올린 문서를 이 화면으로 가져온다. `base`가 있으면 그 양식의 변형으로, 없으면 새 양식으로 등록한다. 판정은 아직 하지 않는다."""
+        raw = self.P.state / "raw" / str(name)
+        if name not in ([p.name for p in raw.parent.iterdir()] if raw.parent.is_dir() else []):
+            raise Refused("문서 인입에 없는 문서입니다.")
+        with self.lock:
+            data, own = raw.read_bytes(), self.P.root / "samples" / name
+            if not own.is_file():
+                self.P.add_sample(name, data)
+            elif own.read_bytes() != data:
+                raise Refused(f"양식 등록에 이름이 같고 내용이 다른 표본 「{name}」이 있습니다. 문서의 파일 이름을 바꿔 다시 올려 주세요.")
+            d = self.load(name)
+            self._sheets(name, d)
+            f = d["form"] = {"sheet": "", "layer": "", "kind": "", **(d.get("form") or {})}
+            if sheet in [s["name"] for s in d["sheets"] if not s["hidden"]]:
+                f["sheet"] = sheet
+            if base:
+                x = self._base(base)
+                f.update(base=base, layer=x["layer"], kind=base)
+            elif f.pop("base", None):
+                f.update(layer="", kind="")
+            self.save(name, d)
+
+    def setup(self, name, sheet, layer, kind, base=None):
+        """사람이 정하는 것. 바뀌면 앞 판정은 쓸 수 없으므로 비운다. `base`가 있으면 그 양식의 변형이고, 정보층과 종류는 그 양식의 것이다."""
         with self.lock:
             d, kind = self.load(name), str(kind or "").strip()
+            if base:
+                layer, kind = self._base(base)["layer"], base
             if sheet not in [s["name"] for s in d.get("sheets") or [] if not s["hidden"]]:
                 raise Refused("읽을 시트를 골라 주세요.")
             if f"config:{layer}" not in self.P.applied():
                 raise Refused("정보층을 골라 주세요.")
             if not kind:
                 raise Refused("문서 종류를 적어 주세요. 예를 들어 관리계획서처럼 부르는 이름이면 됩니다.")
-            new = {"sheet": sheet, "layer": layer, "kind": kind[:60]}
+            new = {"sheet": sheet, "layer": layer, "kind": kind[:60], **({"base": base} if base else {})}
             old = d.get("setup")
-            if old and (old["sheet"], old["layer"]) != (sheet, layer):
+            if d.get("done") and old and old.get("base") != new.get("base"):
+                raise Refused("이 표본으로 확정한 것이 있어 등록 방법을 바꿀 수 없습니다. 「결과 보고 확정」에서 확정을 먼저 취소해 주세요.")
+            if old and (old["sheet"], old["layer"], old.get("base")) != (sheet, layer, new.get("base")):
                 for k in (*KEEP, "notes", "cfg", "runs"):
                     d.pop(k, None)
                 d["undo"], d["chat"] = [], []
@@ -257,15 +299,16 @@ class Register:
         t.replace(f)
 
     def forms(self):
-        out = []
-        for dt, e in (_read(self.P.state / "registry" / "doc_types.json") or {}).items():
-            k = _read(self._kept(dt)) or {}
-            r, name = k.get("result"), k.get("sample") or next((n for n in self.P.samples() if ((self.load(n).get("done") or {}).get("dt")) == dt), None)
-            d = self.load(name) if name in self.P.samples() else {}
-            done = d.get("done") or {}
-            mine = done.get("dt") == dt
-            out.append({"dt": dt, "layer": e.get("layer"), "sample": name, "here": mine, "now": mine and done["key"] == self._key(d), "kind": (k.get("setup") or d.get("setup") or {}).get("kind") or dt, "at": k.get("at") or done.get("at") or "",
-                        "n": [len(r["nodes"]), len(r["edges"]), sum(len(x["values"]) for x in r["nodes"])] if r else None})
+        """확정한 양식마다 하나. 변형은 `dt`가 「종류@자리」이고 `of`가 원래 양식이다."""
+        done = {(x.get("done") or {}).get("dt"): (n, x) for n in self.P.samples() for x in [self.load(n)]}
+        out, name_of = [], {}
+        for of, e in (_read(self.P.state / "registry" / "doc_types.json") or {}).items():
+            for dt in (of, *(f"{of}@{v}" for v in e.get("variants") or {})):
+                k, (name, d) = _read(self._kept(dt)) or {}, done.get(dt) or (None, {})
+                r, mine, name = k.get("result"), name is not None, k.get("sample") or name
+                name_of.setdefault(of, (k.get("setup") or d.get("setup") or {}).get("kind") or of)
+                out.append({"dt": dt, "of": of if dt != of else None, "layer": e.get("layer"), "sample": name, "here": mine, "now": mine and d["done"]["key"] == self._key(d), "kind": name_of[of],
+                            "at": k.get("at") or (d.get("done") or {}).get("at") or "", "n": [len(r["nodes"]), len(r["edges"]), sum(len(x["values"]) for x in r["nodes"])] if r else None})
         return out
 
     def form(self, dt):
@@ -372,6 +415,8 @@ class Register:
 def guide(v):
     """코파일럿의 안내 — 지금 무엇을 하면 되나."""
     st = v["state"]
+    if (v["setup"] or v["form"] or {}).get("base"):
+        return guide_variant(v, st)
     if not v["setup"]:
         return {"now": "시트, 층, 문서 종류를 고르고 「판정 시작」을 누르세요.", "todo": "판정하면 header 행과 열마다의 역할이 원문 위에 표시됩니다. 고르기 어려우면 「추천」을 누르거나 여기에 물어보세요. 어느 쪽이든 표본의 내용이 사내 LLM으로 전송됩니다.", "target": "setup"}
     if not st:
@@ -385,3 +430,20 @@ def guide(v):
         say = ", ".join(x for x in (f"막힌 것 {b}개" if b else "", f"확인할 것 {t}개" if t else "") if x)
         return {"now": f"판정했습니다. {say}가 남았습니다.", "todo": "header 행이 맞는지 먼저 보고, 표 위의 「다음」을 눌러 빨간 표시를 차례로 정해 주세요. 열 머리나 행 번호를 누르면 언제든 바꿀 수 있고, 여기에 말로 적어도 됩니다. 다 정하지 않아도 「결과 보고 확정」을 누르면 지금 상태의 결과를 보고 확정할 수 있습니다.", "target": "todo"}
     return {"now": "표의 모양과 열의 뜻을 모두 정했습니다.", "todo": "표 위의 「결과 보고 확정」을 누르면 이대로 읽은 노드와 관계가 보입니다. 맞으면 거기서 확정하세요.", "target": "result"}
+
+
+def guide_variant(v, st):
+    """변형 모드의 안내."""
+    if not st:
+        return {"now": "이 문서를 이미 등록한 양식의 변형으로 맞춥니다.", "todo": "「역할 맞추기」를 누르면 LLM이 역할마다 맞는 열을 이 문서에서 찾습니다. 이때 문서의 내용이 사내 LLM으로 전송됩니다. 다른 양식이 더 가까우면 위에서 바꾸세요.", "target": "judge"}
+    if v["stale"]:
+        return {"now": "맞춘 뒤에 정보층 설정이 바뀌었습니다.", "todo": "「다시 맞추기」를 눌러 주세요. 직접 정한 것은 그대로 남습니다.", "target": "judge"}
+    if (v.get("done") or {}).get("now"):
+        return {"now": "변형으로 등록했습니다.", "todo": "이제 header가 같은 문서는 묻지 않고 읽습니다. " + ("「인입으로 돌아가기」를 누르면 이 문서를 넣을 수 있습니다." if v["back"] else "「문서 인입으로」를 누르면 문서를 넣을 수 있습니다."), "target": "result"}
+    rs = [r for r in st["roles"] if r["as"] != "meta"]
+    say = f"역할 {len(rs)}개 가운데 {sum(bool(r['cols']) for r in rs)}개의 열을 찾았습니다."
+    if st["blocks"]:
+        return {"now": say, "todo": "꼭 있어야 하는 것이 남았습니다. 오른쪽 위의 표에서 빨간 역할의 열을 골라 주세요. 맞는 열이 없으면 다른 양식이거나 새 양식입니다.", "target": "todo"}
+    if st["todo"]:
+        return {"now": say, "todo": "오른쪽 위의 표에서 노란 역할을 확인해 주세요. 이 문서에 없는 역할이면 「이 문서에는 없음」을 고르면 됩니다. 그대로 두고 등록해도 없는 것으로 봅니다.", "target": "todo"}
+    return {"now": say, "todo": "역할마다 열이 맞는지 보고 「결과 보고 등록」을 눌러 주세요.", "target": "result"}

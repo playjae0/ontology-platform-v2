@@ -157,14 +157,14 @@ class Handler(BaseHTTPRequestHandler):
                 "assign": lambda: P.assign(b["layer"]), "revert": P.revert, "check": P.check, "apply": lambda: P.apply(b["sha"]),
                 "ask": lambda: P.ask(b["text"]), "accept": lambda: P.accept(b["sha"], b["after"])}
         G, n = self.reg, b.get("name")
-        regs = {"setup": lambda: G.setup(n, b["sheet"], b["layer"], b["kind"]), "guess": lambda: G.guess(n, b.get("form"), b.get("model")), "judge": lambda: G.judge(n, b.get("model")),
+        regs = {"setup": lambda: G.setup(n, b["sheet"], b["layer"], b["kind"], b.get("base")), "take": lambda: G.take(n, b.get("base"), b.get("sheet")), "guess": lambda: G.guess(n, b.get("form"), b.get("model")), "judge": lambda: G.judge(n, b.get("model")),
                 "edit": lambda: G.edit(n, b["ops"], b.get("what") or "고침"), "undo": lambda: G.undo(n), "ask": lambda: G.ask(n, b["text"], b.get("pick"), b.get("form"), b.get("model")),
                 "answer": lambda: G.answer(n, bool(b["yes"])), "clear": lambda: G.clear(n),
                 "result": lambda: G.result(n), "confirm": lambda: G.confirm(n), "unconfirm": lambda: G.unconfirm(n)}
         D = self.ing
         ings = {"add": lambda: D.add(n, data() if "data" in b else None), "drop": lambda: D.drop(n), "coord": lambda: D.coord(n, b["coord"]),
                 "pick": lambda: D.pick(n, b["keys"], b["do"], b.get("to"), b.get("why")), "put": lambda: D.put(n), "undo": lambda: D.undo(n),
-                "ask": lambda: D.ask(n, b["text"], b.get("key")), "answer": lambda: D.answer(n, bool(b["yes"]), b.get("key")), "clear": lambda: D.clear(n)}
+                "decide": lambda: D.decide(n, b["id"], b.get("to")), "back": lambda: D.back(n), "ask": lambda: D.ask(n, b["text"], b.get("key")), "answer": lambda: D.answer(n, bool(b["yes"]), b.get("key")), "clear": lambda: D.clear(n)}
         name = self.path[len("/api/prepare/"):] if self.path.startswith("/api/prepare/") else None
         view = P.view
         if self.path.startswith("/api/register/"):

@@ -15,7 +15,7 @@ const Sheet = (() => {
     L.sort((a, b) => a - b);
     return Math.round(Math.max(min, Math.min(MAX, L.length ? L[Math.floor((L.length - 1) * .9)] + 1 : 0) * 7.4 + 16));
   }
-  // mark = {head(열 글자) → 머리 글, col(열) → class, row(행) → {cls, tag}, hideR, hideC: Set, min: 열의 최소 픽셀}
+  // mark = {head(열 글자) → 머리 글, col(열) → class, cell(행, 열) → 칸에 더할 class, row(행) → {cls, tag}, hideR, hideC: Set, min: 열의 최소 픽셀}
   function html(s, mark = {}) {
     const nr = Math.min(s.max_row, MAXR), nc = Math.min(s.max_col, MAXC), hr = mark.hideR || new Set(), hc = mark.hideC || new Set();
     const R = [], Cs = [], span = {}, cover = new Set(), flat = new Set(), from = {};
@@ -36,7 +36,7 @@ const Sheet = (() => {
       for (const c of Cs) {
         const id = `${r},${c}`; if (cover.has(id)) continue;
         const p = span[id];
-        h += `<td class="${cls[c]}"${p ? ` rowspan="${p[0]}" colspan="${p[1]}"` : ''}>${esc(text(s.cells?.[from[id] || col(c) + r]))}</td>`;
+        h += `<td class="${cls[c]}${mark.cell?.(r, col(c)) || ''}"${p ? ` rowspan="${p[0]}" colspan="${p[1]}"` : ''}>${esc(text(s.cells?.[from[id] || col(c) + r]))}</td>`;
       }
       h += '</tr>';
     }
@@ -44,5 +44,6 @@ const Sheet = (() => {
       ${s.max_row > nr || s.max_col > nc ? `<p class="sub">${s.max_row}행, ${s.max_col}열 가운데 ${nr}행, ${nc}열까지 보입니다. 판정은 전체로 합니다.</p>` : ''}`;
   }
   const empty = s => { const out = []; for (let c = 1; c <= Math.min(s.max_col, MAXC); c++) { const k = col(c); if (!Array.from({length: s.max_row}, (_, i) => text(s.cells?.[k + (i + 1)]).trim()).some(Boolean)) out.push(k); } return out; };
-  return {html, col, idx, empty};
+  const filled = (s, r) => Object.keys(s.cells || {}).some(a => at(a)[0] === r && text(s.cells[a]).trim());
+  return {html, col, idx, empty, filled};
 })();

@@ -19,6 +19,7 @@ python platform/backend/service.py --project <레포 밖 폴더> --live <llm.jso
 | `backend/project.py`, `tree_edit.py`, `draft_text.py` | 준비 화면: 층 설정, 공통 설정, 공정 골격 |
 | `backend/registering.py` | 양식 등록 화면: 초안, 되돌리기, 확정한 양식 |
 | `backend/register_work.py` | 양식 등록의 일꾼(자식 프로세스). 엔진의 등록 기능을 쓴다 |
+| `backend/register_variant.py` | 그 일꾼의 변형 모드. 이미 등록한 양식의 역할에 다른 양식의 열을 맞춘다 |
 | `backend/ingesting.py` | 문서 인입 화면: 문서 목록, 정한 이름, 넣기, 되돌리기 |
 | `backend/ingest_work.py` | 문서 인입의 일꾼(자식 프로세스). 엔진의 읽기와 넣기를 쓴다 |
 | `backend/engine.py`, `map_dump.py` | 엔진 명령 부르기, 온톨로지 맵의 재료 |

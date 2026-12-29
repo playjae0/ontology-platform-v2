@@ -4,6 +4,7 @@
 원본은 `<프로젝트>/state/raw/`에 두고, 정한 것은 `<프로젝트>/ingest/<문서>.json` 하나에 둔다.
 정한 이름은 「넣기」를 누를 때만 엔진에 적는다. 그래서 그 전에는 마음대로 바꿀 수 있다.
 넣기 전에 상태를 `history/`에 복사해 두고, 실패하면 그대로 되돌린다. 마지막에 넣은 것은 그 뒤에 바뀐 것이 없으면 사람이 되돌릴 수 있다.
+넣은 뒤 「확실하지 않은 값」을 정하는 것(`decide`)도 같다: 마지막 하나를 되돌릴 수 있고, 넣은 것을 되돌리면 그 뒤에 정한 것도 함께 되돌아간다.
 """
 from __future__ import annotations
 
@@ -35,8 +36,8 @@ TALK_SCHEMA = _o(answer=_S, picks={"type": "array", "items": _o(no={"type": "int
 class Ingest:
     def __init__(self, project):
         self.P, self.dir, self.raw = project, project.root / "ingest", project.state / "raw"
-        self.lock = threading.Lock()
-        self.last = self.dir / "last.json"
+        self.lock, self.by = threading.Lock(), WORK.stat().st_mtime_ns      # by: 읽는 코드가 바뀌면 전에 읽어 둔 것을 쓰지 않는다
+        self.last, self.step = self.dir / "last.json", self.dir / "step.json"      # 마지막에 넣은 것, 그 뒤에 마지막으로 정한 것
 
     # ------------------------------------------------------------ 저장
     def docs(self):
@@ -106,9 +107,9 @@ class Ingest:
         """읽은 것이 지금 골격과 양식으로 읽은 것이 아니면 다시 읽는다."""
         key = self._print()
         r = d.get("read") or {}
-        if r.get("at") != key or r.get("form") and "layout" not in r:
+        if r.get("at") != key or r.get("by") != self.by:
             kw = {"coord": d["coord"]} if "coord" in d else {}
-            d["read"] = {**self.work("read", name, **kw), "at": key}
+            d["read"] = {**self.work("read", name, **kw), "at": key, "by": self.by}
             keys = {x["key"] for x in d["read"].get("names") or []}
             d["picks"] = {k: v for k, v in d["picks"].items() if k in keys or v.get("put")}
             self.save(name, d)
@@ -127,9 +128,9 @@ class Ingest:
         if name and out["ready"]:
             with self.lock:
                 d = self._fresh(name, self.load(name))
-            r, last = d["read"], _read(self.last)
-            out.update({"name": name, **{k: r.get(k) for k in ("form", "no", "coord", "suggest", "names", "rows", "tree", "layout")}, "picks": d["picks"], "chat": d["chat"], "put": d.get("put"),
-                        "undo": bool(last and last["name"] == name and last["print"] == self._print())})
+            r, last, step, now = d["read"], _read(self.last), _read(self.step), self._print()
+            out.update({"name": name, **{k: r.get(k) for k in ("form", "no", "coord", "suggest", "names", "rows", "tree", "layout", "later")}, "picks": d["picks"], "chat": d["chat"], "put": d.get("put"),
+                        "undo": bool(last and last["name"] == name and last["print"] == now), "back": step["what"] if step and step["name"] == name and step["print"] == now else None})
             out["count"] = count(out) if r.get("form") else None
         out["guide"] = guide(out)
         return out
@@ -191,9 +192,8 @@ class Ingest:
                 raise Refused("읽은 뒤에 골격이나 양식이 바뀌었습니다. 다시 읽었으니 확인하고 다시 눌러 주세요.")
             keys = {x["key"] for x in d["read"]["names"]}
             todo = {k: v for k, v in d["picks"].items() if k in keys and not v.get("put")}
-            for old in (P.root / "history").glob("*-ingest"):              # 앞 문서의 것은 이제 되돌릴 수 없다
-                shutil.rmtree(old, ignore_errors=True)
-            self.last.unlink(missing_ok=True)
+            self._forget("-ingest", self.last)                             # 앞 문서의 것은 이제 되돌릴 수 없다
+            self._forget("-step", self.step)
             bak = P.backup("-ingest", KEEPS)
             try:
                 out = self.work("put", name, coord=d["read"]["coord"], picks=list(todo.values()))
@@ -224,6 +224,53 @@ class Ingest:
             d.update(put=last["was"]["put"], picks=last["was"]["picks"], read=None)
             self.save(name, d)
             self.last.unlink()
+            self._forget("-step", self.step)
+
+    def _forget(self, tail, note):
+        """되돌리는 데 쓰던 사본과 그 쪽지를 지운다."""
+        for old in (self.P.root / "history").glob("*" + tail):
+            shutil.rmtree(old, ignore_errors=True)
+        note.unlink(missing_ok=True)
+
+    def _follow(self, name, was):
+        """이 문서를 넣은 뒤 정한 것 때문에 상태가 바뀌었다 — 넣은 것은 여전히 되돌릴 수 있다."""
+        last = _read(self.last)
+        if last and last["name"] == name and last["print"] == was:
+            self.last.write_text(json.dumps({**last, "print": self._print()}, ensure_ascii=False), encoding="utf-8")
+
+    def decide(self, name, node, to=None):
+        """넣은 뒤 「확실하지 않은 값」 하나: `to`와 합치거나(같은 것), 따로 둔다(다른 것)."""
+        P = self.P
+        with P.lock, self.lock:
+            d, was = self.load(name), self._print()
+            r = d.get("read") or {}
+            x = next((x for x in r.get("later") or [] if x.get("id") == node and x["kind"] == "uncertain_match"), None)
+            if not x or r["at"] != was:
+                raise Refused("그사이 내용이 바뀌었습니다. 다시 골라 주세요.")
+            self._forget("-step", self.step)
+            bak = P.backup("-step", KEEPS)
+            try:
+                self.work("decide", name, id=node, to=to or None, doc_id=r["doc_id"])
+            except BaseException:
+                P.restore(bak)
+                raise
+            finally:
+                P.unmark()
+            self._follow(name, was)
+            near = next((y["name"] for y in x["near"] if y["id"] == to), None)
+            what = f"「{x['name']}」을 「{near}」과 합침" if near else f"「{x['name']}」을 다른 것으로 둠"
+            self.step.write_text(json.dumps({"name": name, "bak": bak.name, "print": self._print(), "what": what}, ensure_ascii=False), encoding="utf-8")
+
+    def back(self, name):
+        """마지막에 정한 「확실하지 않은 값」 하나를 되돌린다."""
+        P = self.P
+        with P.lock, self.lock:
+            step, was = _read(self.step), self._print()
+            if not step or step["name"] != name or step["print"] != was or not (P.root / "history" / step["bak"]).is_dir():
+                raise Refused("그 뒤에 바뀐 것이 있어 되돌릴 수 없습니다.")
+            P.restore(P.root / "history" / step["bak"])
+            self._follow(name, was)
+            self._forget("-step", self.step)
 
     # ------------------------------------------------------------ 대화
     def ask(self, name, text, key=None):
@@ -308,7 +355,7 @@ def count(v):
     out = {"rows": len(v["rows"]), "in": 0, "hold": 0, "out": 0, "names": 0, "empty": sum(r["empty"] for r in v["rows"])}
     kind = {x["key"]: x["kind"] for x in v["names"]}
     for r in v["rows"]:
-        if r["empty"]:                                                     # 공정 칸이 빈 행은 문서의 공정을 정해야 들어간다
+        if r["empty"] or r["bare"]:                                        # 공정 칸이 빈 행은 문서의 공정을 정해야 들어간다
             out["hold"] += 1
             continue
         do = (v["picks"].get(r["key"]) or {}).get("do")
@@ -330,10 +377,12 @@ def guide(v):
     if not v["name"]:
         return {"now": "넣을 문서를 올려 주세요.", "todo": "등록한 양식 가운데 맞는 것을 찾아 읽어 봅니다. 읽기만 하고 그래프에는 아직 넣지 않습니다."}
     if v["no"]:
-        return {"now": v["no"]["why"], "todo": "이 문서로 양식을 등록한 뒤 다시 오면 됩니다."}
+        return {"now": v["no"]["why"], "todo": "가까운 양식이 있으면 그 양식의 변형으로 맞추고, 처음 보는 모양이면 새 양식으로 등록하세요. 등록하면 이 문서로 돌아옵니다." if v["no"].get("near") else "원문을 확인하고 필요하면 새 양식으로 등록하세요."}
     c, p = v["count"], v["put"]
     if p and not c["todo"]:
-        n = len(p["result"]["in"])
+        n, ask = len(p["result"]["in"]), sum(x["kind"] == "uncertain_match" for x in v["later"])
+        if ask and not c["names"]:
+            return {"now": f"{p['result']['rows']}행 가운데 {n}행을 넣었습니다. 같은 것인지 확실하지 않은 이름이 {ask}개 있습니다.", "todo": "「확인할 것」에서 이미 있는 것과 견주어 같은지 다른지 정해 주세요. 정하지 않으면 따로 있는 채로 남습니다."}
         return {"now": f"{p['result']['rows']}행 가운데 {n}행을 넣었습니다." + (f" {len(p['result']['left'])}행은 들어가지 않았습니다." if p["result"]["left"] else ""),
                 "todo": "남은 이름을 정하고 「다시 넣기」를 누르면 그 행도 들어갑니다." if c["names"] else EMPTY.format(c["empty"]) if c["empty"] else "더 정할 이름이 없습니다."}
     if c["names"]:

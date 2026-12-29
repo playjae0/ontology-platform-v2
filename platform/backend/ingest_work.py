@@ -6,7 +6,7 @@
 읽기, 골격과 맞추기, 넣기는 엔진의 함수를 바로 부른다. 엔진의 인입 명령(`run.py ingest-file`)은 쓰지 않는다: 그 명령은 LLM에 묻지 않은
 공정 이름을 「판단 못 받음」으로 표시하고, 사람이 정한 것보다 그 표시를 먼저 본다.
 
-`read`는 그래프, 골격, 보류 목록에 쓰지 않고 LLM도 부르지 않는다.
+`read`는 그래프, 골격, 보류 목록에 쓰지 않고 LLM도 부르지 않는다. `decide`는 넣은 뒤 「확실하지 않은 값」 하나를 사람이 정한 대로 합치거나 따로 둔다.
 """
 from __future__ import annotations
 
@@ -16,8 +16,10 @@ import json
 import re
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import llm
+from register_work import Work
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
@@ -72,6 +74,25 @@ def choose(file):
     return sel, None
 
 
+def near(file):
+    """등록한 표 양식마다 이 문서와 얼마나 겹치나 — 가까운 것부터. 고르는 것은 사람이다."""
+    from cli.parse import load_adapter
+    from cli.register.table import _maps_of
+    from core.state import registry, store
+    from parser import preflight, reader
+    shs = [s for s in reader.read(str(file)).get("sheets") or [] if s.get("state", "visible") == "visible" and s.get("cells")]
+    out = []
+    for dt in store.read(store.DOC_TYPES, {}):
+        for slot, p, m in _maps_of(dt):
+            ad = load_adapter(str(p))
+            for s in shs:
+                f = preflight.match(ad, s)
+                out.append({"dt": dt if slot == registry.BASE_VARIANT else f"{dt}@{slot}", "of": dt, "sheet": s.get("name"), "hit": f["overlap"], "all": sum(1 for x in m["header_labels"] if x),
+                            "gone": f["gone"], "new": f["new"]})
+    out.sort(key=lambda x: (-x["hit"] / max(1, x["all"] + len(x["new"])), x["dt"]))
+    return [x for i, x in enumerate(out) if x["dt"] not in {y["dt"] for y in out[:i]}]
+
+
 def parse(file, sel, coord):
     from cli.doc_coord import Named
     from cli.parse import load_adapter
@@ -85,23 +106,50 @@ def parse(file, sel, coord):
     return res.envelope
 
 
+class Seen(Work):
+    """등록한 양식으로 이 문서를 읽은 모습 — 뜻과 관계를 적는 일만 등록 화면의 것을 쓴다."""
+
+    def __init__(self, cols, process):
+        self.s, self.process = SimpleNamespace(cols=cols), process
+
+
 def layout(file, sel):
-    """이 문서에서 header 위의 행과, 그래프에 쓰이지 않는 열 — `{top, skip, meta}`. 자리는 등록한 때가 아니라 이 문서에서 읽은 자리다.
-    등록할 때 없던 열은 사람이 정한 적이 없으므로 넣지 않는다."""
+    """이 문서의 header 행, 열마다의 역할, 관계. 자리는 등록한 때가 아니라 이 문서에서 읽은 자리다.
+    `skip`, `meta`는 처음에 숨길 열이다. 등록할 때 없던 열은 사람이 정한 적이 없으므로 넣지 않는다. `lack`은 이 양식이 읽지 않는 스키마의 역할이다."""
     from cli.parse import load_adapter
+    from cli.register.samples import vocab
     from core.state import registry
+    from core.state.bootstrap import COORD_CATEGORY
     from parser import preflight, reader, table_read
-    ad = load_adapter(str(sel["adapter"]))
-    fit = preflight.check(ad, reader.read(str(file)))[1].get("fit")
+    ad, raw = load_adapter(str(sel["adapter"])), reader.read(str(file))
+    fit = preflight.check(ad, raw)[1].get("fit")
     m = getattr(table_read.at(ad, fit) if fit else ad, "map", None) or {}
-    fields = (registry.schema_of(sel["doc_type"]) or {}).get("fields") or {}
-    new, out = set((fit or {}).get("rest") or []), {"top": (preflight.span(m.get("header_row")) or (1, 1))[0], "skip": [], "meta": []}
-    for c, fs in (m.get("columns") or {}).items():
+    sc = registry.schema_of(sel["doc_type"]) or {}
+    fields, sh = sc.get("fields") or {}, next(x for x in raw["sheets"] if x.get("name") == sel["sheet"])
+    head = list(preflight.span(m.get("header_row")) or (1, 1))
+    names, mc = preflight.merged_names(sh, head), m.get("columns") or {}
+    cols = sorted({*names, *mc}, key=table_read._cidx)
+    w, ans, sc = Seen(cols, COORD_CATEGORY), {"columns": [{"col": c, "field": f} for c in cols for f in mc.get(c) or []]}, {"fields": fields, "edges": sc.get("edges") or []}
+    new, out = set((fit or {}).get("rest") or []), {"top": head[0], "header": head, "skip": [], "meta": []}
+    for c, fs in mc.items():
         if not fs and c not in new:
             out["skip"].append(c)
         elif fs and all((fields.get(f) or {}).get("role") == "meta" for f in fs):
             out["meta"].append(c)
+    full = {re.sub(r"\d+$", "", a) for a, v in (sh.get("cells") or {}).items() if int(re.search(r"\d+$", a).group()) > head[1] and str((v.get("value") if isinstance(v, dict) else v) or "").strip()}
+    was, bl = {v: k for k, v in ((fit or {}).get("columns") or {}).items()}, table_read.meanings(m)      # was: 이 문서의 열 → 등록할 때의 열
+    out["cols"] = [{"col": c, "head": names.get(c) or "", "ms": w.meaning(ans, sc, c), "ex": [1] * (c in full), "was": was.get(c), "must": any(bl.get(f) == table_read.MUST for f in mc.get(c) or [])} for c in cols]
+    out["sample"] = Path(str(m.get("sample") or "").replace("\\", "/")).name or None
+    out["edges"] = [{"a": a, "rel": r, "b": b} for a, r, b in w.edges(ans, sc) if a and b]
+    on = {x["field"] for x in ans["columns"]}
+    out["lack"] = [f for f, x in fields.items() if f not in on and x.get("role") != "meta"]
+    out["choose"] = {"cats": vocab(sc_layer(sel))["카테고리"], "rels": [], "process": COORD_CATEGORY}
     return out
+
+
+def sc_layer(sel):
+    from core.state import registry
+    return (registry.lookup(sel["doc_type"]) or {}).get("layer") or (registry.schema_of(sel["doc_type"]) or {}).get("layer")
 
 
 def _row(loc):
@@ -131,6 +179,123 @@ def names_of(env):
     return out
 
 
+def bare(canonical):
+    return str(canonical).rsplit(_sep(), 1)[-1]
+
+
+def values(n, skip=None):
+    """노드에 있는 값 `{이름: 글}` — 적용 범위가 여럿이면 함께 적는다. `skip` 문서에서만 온 값은 뺀다."""
+    out = {}
+    for name, items in (n.get("attrs") or {}).items():
+        got = [x for x in items if {str(p).split("#", 1)[0] for p in x.get("provenance") or []} != {skip}]
+        if got:
+            out[name] = " / ".join(str(x.get("value")) + (f" ({', '.join(str(v) for v in x['context'].values())})" if x.get("context") else "") for x in got)
+    return out
+
+
+def like(name, nodes, most=5):
+    """이름이 비슷한 것부터 — 보여 줄 차례를 정할 뿐, 같은지는 여기서 정하지 않는다."""
+    from difflib import SequenceMatcher
+    return sorted(nodes, key=lambda n: -SequenceMatcher(None, name, bare(n["canonical"])).ratio())[:most]
+
+
+def ahead(env, sel):
+    """지금 넣으면 행마다 어느 공정에 붙고, 이름마다 새로 만드는지 이미 있는 것에 합치는지 — `{행: {at, pre: [{f, key, do, ...}]}}`.
+    엔진이 넣을 때 쓰는 함수로 LLM 없이 미리 본다. `ask`는 같은 공정에 다른 이름이 있어 넣을 때 LLM이 견주는 것이다."""
+    from core.build.build import Builder
+    from core.build.entry import _entity_surfaces, plan_resolve
+    from core.state import registry
+    from core.state.bootstrap import COORD_CATEGORY, load_config, open_graph
+    from parser.normalizer import coord_refs
+    lay, did, sc = sc_layer(sel), env["doc_id"], registry.schema_of(sel["doc_type"]) or {}
+    b = Builder(open_graph(lay), load_config(lay), None, did, lay)
+    b.doc_coord = env.get("doc_coord")
+    fields, out = sc.get("fields") or {}, {}
+    docs = lambda n: {str(p).split("#", 1)[0] for p in n.get("provenance") or []}                              # noqa: E731
+    for r in env["records"]:
+        ref, up = r.get("process_ref"), r.get("process_group")
+        one = coord_refs(ref or up)
+        nid, g = b.resolve_anchor(one[0], COORD_CATEGORY, "(미리 봄)", defer=[], group=up if ref else None) if len(one) == 1 else (None, None)
+        out[_row(r["source_locator"])] = {"at": g.get(nid)["canonical"] if nid else None, "pre": []}
+    for m in _entity_surfaces(env, {**sc, "layer": lay}):
+        d = plan_resolve(b, m, detail=True)
+        if not d:
+            continue
+        g, (hit, pool, _gated), rec = d["eb"].g, d["pre"], m["row"]
+        x = {"f": m["field"], "key": d["key"], "do": "new"}
+        if hit:
+            n = g.get(hit[0]["id"])
+            has, others = values(n, did), sorted(docs(n) - {did})
+            x.update(do="in" if others else "mine", name=bare(n["canonical"]), docs=others, has=has, diff=[])
+            for f, s in fields.items():                                    # 적용 범위가 붙는 값은 견주지 않는다: 범위가 다르면 달라도 된다
+                a = s.get("attr_name")
+                if s.get("attach_to_field") == m["field"] and s.get("role") == "attribute" and not s.get("contextual") and rec.get(f) not in (None, "", []) and has.get(a) not in (None, str(rec[f])):
+                    x["diff"].append({"name": a, "old": has[a], "new": str(rec[f])})
+        else:
+            near = [n for n in (g.get(c["id"]) for c in pool) if docs(n) != {did}]
+            if near:
+                x.update(do="ask", near=[{"name": bare(n["canonical"]), "has": values(n)} for n in like(m["surface"], near)], all=len(near))
+        out[_row(rec["source_locator"])]["pre"].append(x)
+    return out
+
+
+def queue(did):
+    """이 문서를 넣은 뒤 사람이 볼 것 — 엔진의 보류 목록에서 아직 정하지 않은 것. 골격의 이름은 이름 맞추기에 있으므로 뺀다."""
+    from cli.ops_review import items
+    from core.state import store
+    from core.state.bootstrap import open_graph
+    from core.state.status import is_live
+    unsure, gs, out = {x["node_id"]: x for x in items()}, {}, []
+    for x in store.read(store.QUEUE, []):
+        p, kind = x.get("payload") or {}, x["kind"]
+        whose = x.get("doc_id") or str(p.get("provenance") or "").split("#", 1)[0]             # 사람이 합치다 생긴 것에는 문서 이름이 없다
+        if whose != did or x.get("resolution") or kind in ("orphan_anchor", "auto_node"):
+            continue
+        o = {"kind": kind, "say": LATER.get(kind, "그 밖에 확인할 것"), "row": _row(p.get("provenance")), "why": None if kind in LATER else _plain(x.get("reason"))}
+        lay = p.get("layer") or sc_home(p.get("node_id"))
+        g = gs.setdefault(lay, open_graph(lay)) if lay else None
+        n = g.get(p["node_id"]) if g and p.get("node_id") else None
+        if n:
+            o.update(id=n["id"], name=bare(n["canonical"]), at=n.get("scope"), has=values(n))
+        if kind == "uncertain_match":
+            if not n or not is_live(n) or n["id"] not in unsure:
+                continue
+            first = unsure[n["id"]]["near_id"]
+            same = [y for y in g.nodes.values() if y["id"] != n["id"] and is_live(y) and y.get("category") == n["category"] and y.get("scope") == n.get("scope")]
+            best = like(o["name"], same, 12)
+            best.sort(key=lambda y: y["id"] != first)
+            o["near"] = [{"id": y["id"], "name": bare(y["canonical"]), "has": values(y), "llm": y["id"] == first} for y in best]
+        elif kind == "spec_conflict":
+            o.update(attr=p.get("attr"), old=str(p.get("existing")), new=str(p.get("incoming")))
+        out.append(o)
+    return out
+
+
+def sc_home(nid):
+    from core.state.bootstrap import open_graph
+    from router import discover
+    return next((lay for lay in discover() if nid and open_graph(lay).get(nid)), None)
+
+
+def decide(job):
+    """확실하지 않은 값 하나 — `to`가 있으면 그것과 합치고, 없으면 서로 다른 것으로 둔다."""
+    from cli import ops_review
+    from core.state import ops, store
+    from core.state.bootstrap import open_graph
+    from core.state.status import is_live
+    x = next((x for x in queue(job["doc_id"]) if x["kind"] == "uncertain_match" and x["id"] == job["id"]), None)
+    if not x or job["to"] and job["to"] not in {y["id"] for y in x["near"]}:
+        raise Bad("그사이 내용이 바뀌었습니다. 다시 골라 주세요.")
+    r = next(r for r in ops_review.items() if r["node_id"] == job["id"])
+    try:
+        ops_review.decide({**r, "near_id": job["to"] or None}, "m" if job["to"] else "c", ACTOR)
+    except ops.OpRefused as e:
+        raise Bad(f"정한 대로 하지 못했습니다. {_plain(e)}") from None
+    if job["to"] and not is_live(open_graph(r["layer"]).get(job["to"]) or {}):          # 합쳐져 없어진 쪽에도 물음이 있었으면 함께 닫는다
+        store.resolve_item("uncertain_match", lambda p: p.get("node_id") == job["to"], actor=ACTOR, decision="merged", at=store._now())
+    return {}
+
+
 def read(job):
     from cli import doc_coord
     from core.state import registry
@@ -138,7 +303,7 @@ def read(job):
     nodes = tree()
     sel, no = choose(job["file"])
     if no:
-        return {"form": None, "no": no, "tree": nodes}
+        return {"form": None, "no": {**no, "near": near(job["file"]) if Path(job["file"]).suffix.lower() in (".xlsx", ".xlsm") else []}, "tree": nodes}
     sug, part = tagger.suggest_doc_coord(Path(job["file"]).name, doc_coord._nodes(), sheets=[sel["sheet"]])
     coord = job["coord"] if "coord" in job else sug
     if coord and coord not in {n["id"] for n in nodes}:
@@ -151,10 +316,16 @@ def read(job):
         return {"form": None, "no": {"why": why, "raw": _plain(raw)}, "tree": nodes}
     names = names_of(env)
     held = {r: x["key"] for x in names for r in x["rows"]}
-    rows = [{"row": _row(r["source_locator"]), "ref": r.get("process_ref"), "group": r.get("process_group"), "key": held.get(_row(r["source_locator"])),
-             "empty": not (r.get("process_ref") or r.get("process_group"))} for r in env["records"]]
-    return {"no": None, "tree": nodes, "coord": coord, "suggest": sug, "names": names, "rows": rows, "layout": layout(job["file"], sel), "doc_id": sel["doc_id"],
-            "form": {"dt": sel["doc_type"], "layer": (registry.schema_of(sel["doc_type"]) or {}).get("layer"), "sheet": sel["sheet"],
+    pre, lay = ahead(env, sel), layout(job["file"], sel)
+    mine = {c["col"]: [m["field"] for m in c["ms"] if m.get("field") and m["as"] != "meta" and m.get("name") != "context"] for c in lay["cols"]}
+    own = [m["field"] for c in lay["cols"] for m in c["ms"] if m["as"] == "kind"]
+    known = {*((registry.schema_of(sel["doc_type"]) or {}).get("fields") or {}), "context"}
+    rows = [{"row": _row(r["source_locator"]), "ref": r.get("process_ref"), "group": r.get("process_group"), "key": held.get(_row(r["source_locator"])), **pre[_row(r["source_locator"])],
+             "bare": bool(own) and not any(r.get(f) for f in own),             # 세울 이름이 하나도 없는 행 — 공정을 알아도 들어갈 것이 없다
+             "nil": [c for c, fs in mine.items() if fs and all(r.get(f) in (None, "", [], {}) for f in fs)],
+             "empty": not (r.get("process_ref") or r.get("process_group")), "v": {f: v for f, v in r.items() if f in known and v not in (None, "", [], {})}} for r in env["records"]]
+    return {"no": None, "tree": nodes, "coord": coord, "suggest": sug, "names": names, "rows": rows, "layout": lay, "later": queue(sel["doc_id"]), "doc_id": sel["doc_id"],
+            "form": {"dt": sel["doc_type"], "layer": (registry.schema_of(sel["doc_type"]) or {}).get("layer"), "sheet": sel["sheet"], "variant": (sel.get("basis") or {}).get("variant", registry.BASE_VARIANT) != registry.BASE_VARIANT,
                      "new": (sel.get("basis") or {}).get("new") or []}}
 
 
@@ -196,7 +367,6 @@ LATER = {"uncertain_match": "같은 것인지 확실하지 않은 값", "spec_co
 
 def result(env):
     """넣은 결과를 그래프에서 직접 센다. 「들어간 행」은 그 행에서 나온 노드나 관계가 그래프에 있는 행이다."""
-    from core.state import store
     from core.state.bootstrap import open_graph
     from router import discover
     did, seen, new, rel = env["doc_id"], set(), {}, 0
@@ -213,12 +383,7 @@ def result(env):
             seen |= {_row(p) for p in got}
             rel += bool(got)
     rows = [_row(r["source_locator"]) for r in env["records"]]
-    later = {}
-    for x in store.read(store.QUEUE, []):
-        if x.get("doc_id") == did and not x.get("resolution") and x["kind"] not in ("orphan_anchor", "auto_node"):
-            w = LATER.get(x["kind"], "그 밖에 확인할 것")
-            later[w] = later.get(w, 0) + 1
-    return {"rows": len(rows), "in": [r for r in rows if r in seen], "left": [r for r in rows if r not in seen], "nodes": new, "edges": rel, "later": later}
+    return {"rows": len(rows), "in": [r for r in rows if r in seen], "left": [r for r in rows if r not in seen], "nodes": new, "edges": rel}
 
 
 def put(job):
@@ -251,7 +416,7 @@ def main():
     said = io.StringIO()
     try:
         with contextlib.redirect_stdout(said):                            # 엔진이 화면에 쓰는 글은 버린다
-            out = {"ok": True, **{"read": read, "put": put}[job["act"]](job)}
+            out = {"ok": True, **{"read": read, "put": put, "decide": decide}[job["act"]](job)}
     except Bad as e:
         out = {"ok": False, "why": str(e)}
     except SystemExit as e:
