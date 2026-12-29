@@ -2,31 +2,34 @@
 // 폴더는 목록에서만 나눈다. 원본의 자리와 넣는 방법은 바뀌지 않는다.
 'use strict';
 const Docs = (() => {
-  let at = null, q = '', st = '', naming = null, K = null;                // at: 보는 폴더(null 모두, '' 폴더 밖), naming: 이름을 적는 중인 폴더('' 새 폴더)
-  const sel = new Set(), STATE = {need: '양식 등록 필요', none: '아직 넣지 않음', part: '일부 들어감', all: '모두 들어감', later: '확인할 것 있음'};
+  let at = null, q = '', st = '', naming = null, K = null;                // at: 보는 폴더(null 모두, '' 폴더 밖), naming: 이름을 적는 중 {of: 폴더, was: 고치면 지금 이름}
+  const under = (v, f) => (v + '/').startsWith(f + '/'), leaf = f => f.split('/').at(-1), say = f => f.replaceAll('/', ' › '), inside = (d, f) => f === null || (f ? under(d.at, f) : !d.at);
+  const sel = new Set(), shut = new Set(), STATE = {need: '양식 등록 필요', none: '아직 넣지 않음', part: '일부 들어감', all: '모두 들어감', later: '확인할 것 있음'};
   const state = d => !d.put ? d.need ? 'need' : 'none' : d.put.in < d.put.rows ? 'part' : 'all', kind = dt => K?.find(t => t.dt === dt)?.kind || dt || '';
-  const shown = () => V.docs.filter(d => (at === null || d.at === at) && (!q || d.name.toLowerCase().includes(q.toLowerCase())) && (!st || (st === 'later' ? d.later : state(d) === st)));
+  const shown = () => V.docs.filter(d => inside(d, at) && (!q || d.name.toLowerCase().includes(q.toLowerCase())) && (!st || (st === 'later' ? d.later : state(d) === st)));
   const load = () => { if (!K) { K = []; fetch('/api/schemas', {cache: 'no-store'}).then(r => r.json()).then(d => { K = d.types || []; if (!V.name) { side(); list(); } }).catch(() => {}); } };
 
   function html() {
-    load(); if (at && !V.folders.includes(at)) at = null; if (naming && !V.folders.includes(naming)) naming = null;
+    load(); if (at && !V.folders.includes(at)) at = null; if (naming?.of && !V.folders.includes(naming.of)) naming = null;
     if (!V.docs.length && !V.folders.length) return `${drop('문서를 여기에 놓거나 눌러서 고르세요')}${taken()}`;
-    const n = f => V.docs.filter(d => f === null || d.at === f).length, b = (f, t) => `<button type="button" data-at="${f === null ? '*' : esc(f)}" aria-pressed="${at === f}"><span>${esc(t)}</span><small>${n(f)}</small></button>`;
-    const name = was => `<form class="fname"><input type="text" name="to" maxlength="40" value="${esc(was)}" placeholder="폴더 이름" aria-label="폴더 이름"><button class="mini">${was ? '바꾸기' : '만들기'}</button><button type="button" class="mini" data-noname="1">그만두기</button></form>`;
-    return `<div class="shelf"><nav class="folds" aria-label="폴더">${b(null, '모든 문서')}${V.folders.map(f => naming === f ? name(f) : b(f, f)).join('')}${V.folders.length ? b('', '폴더 밖') : ''}
-        ${naming === '' ? name('') : '<button type="button" class="new" data-newfold="1">＋ 새 폴더</button>'}</nav>
-      <section aria-label="문서 목록"><div class="top"><h2>${at === null ? '모든 문서' : esc(at || '폴더 밖')}</h2>${at ? `${B('data-rename="1"', '이름 바꾸기')}${B('data-dropfold="1"', '폴더 지우기')}` : ''}
+    const n = f => V.docs.filter(d => inside(d, f)).length, kid = f => V.folders.some(x => x !== f && under(x, f)), pad = f => (f.split('/').length - 1) * 16;
+    const b = (f, t, x = '') => `<button type="button" data-at="${f === null ? '*' : esc(f)}" aria-pressed="${at === f}" ${f ? 'draggable="true"' : ''}><span>${esc(t)}</span><small>${n(f)}</small></button>${x}`;
+    const name = (was, p) => `<form class="fname" style="margin-left:${p}px"><input type="text" name="to" maxlength="40" value="${esc(was)}" placeholder="${was ? '폴더 이름' : '새 폴더 이름'}" aria-label="폴더 이름"><button class="mini">${was ? '바꾸기' : '만들기'}</button><button type="button" class="mini" data-noname="1">그만두기</button></form>`;
+    const one = f => `${naming?.was && naming.of === f ? name(naming.was, pad(f)) : `<div class="fold1" style="padding-left:${pad(f)}px">${kid(f) ? `<button type="button" class="tw" data-shut="${esc(f)}" aria-expanded="${!shut.has(f)}" aria-label="${esc(leaf(f))} ${shut.has(f) ? '펴기' : '접기'}">${shut.has(f) ? '▸' : '▾'}</button>` : '<span class="tw"></span>'}${b(f, leaf(f))}</div>`}${naming && !naming.was && naming.of === f ? name('', pad(f) + 16) : ''}`;
+    return `<div class="shelf"><nav class="folds" aria-label="폴더">${b(null, '모든 문서')}${V.folders.filter(f => ![...shut].some(x => x !== f && under(f, x))).map(one).join('')}${V.folders.length ? b('', '폴더 밖') : ''}
+        ${naming && !naming.of ? name('', 0) : '<button type="button" class="new" data-newfold="">＋ 새 폴더</button>'}</nav>
+      <section aria-label="문서 목록"><div class="top"><h2>${at === null ? '모든 문서' : esc(say(at) || '폴더 밖')}</h2>${at ? `${B(`data-newfold="${esc(at)}"`, '하위 폴더 만들기')}${B('data-rename="1"', '이름 바꾸기')}${B('data-dropfold="1"', '폴더 지우기')}` : ''}
           <input type="search" id="docq" value="${esc(q)}" placeholder="문서 이름으로 찾기" aria-label="문서 찾기"><select id="docst" aria-label="상태로 거르기"><option value="">상태 모두</option>${Object.entries(STATE).map(([k, t]) => `<option value="${k}" ${k === st ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
-        ${drop(`여기에 문서를 놓거나 눌러서 올리기${at ? ` (「${esc(at)}」에 들어갑니다)` : ''}`)}<div id="docrows">${rows()}</div>${taken()}</section></div>`;
+        ${drop(`여기에 문서를 놓거나 눌러서 올리기${at ? ` (「${esc(leaf(at))}」에 들어갑니다)` : ''}`)}<div id="docrows">${rows()}</div>${taken()}</section></div>`;
   }
   const drop = t => `<div id="drop" tabindex="0" role="button"><b>${t}</b><span>엑셀 파일. 여러 개를 한 번에 올려도 됩니다. 올리면 읽어 보기만 합니다.</span></div>`;
   const taken = () => V.samples.length ? `<details class="more"><summary>양식 등록에만 쓴 문서 ${V.samples.length}개</summary>${V.samples.map(s => `<div class="one"><span>${esc(s)}</span>${B(`data-take="${esc(s)}"`, '인입 목록에 넣기')}</div>`).join('')}</details>` : '';
   function rows() {
     const L = shown(); [...sel].forEach(n => { if (!L.some(d => d.name === n)) sel.delete(n); });
     if (!L.length) return `<p class="sub">${q || st ? '조건에 맞는 문서가 없습니다.' : at ? '빈 폴더입니다. 다른 폴더의 문서를 왼쪽의 폴더 이름 위로 끌어 놓으세요.' : '문서가 없습니다.'}</p>`;
-    const move = sel.size ? `<b>${sel.size}개 고름</b><label>옮길 폴더 <select id="moveto"><option value="*">고르세요</option>${V.folders.filter(f => f !== at).map(f => `<option value="${esc(f)}">${esc(f)}</option>`).join('')}${at === '' ? '' : '<option value="">폴더 밖으로</option>'}</select></label>${V.folders.length ? '' : '<span class="sub">먼저 왼쪽에서 폴더를 만드세요.</span>'}` : '<span class="sub">문서를 폴더로 옮기려면 왼쪽 칸을 고르거나, 줄을 폴더로 끌어 놓으세요.</span>';
+    const move = sel.size ? `<b>${sel.size}개 고름</b><label>옮길 폴더 <select id="moveto"><option value="*">고르세요</option>${V.folders.filter(f => f !== at).map(f => `<option value="${esc(f)}">${esc(say(f))}</option>`).join('')}${at === '' ? '' : '<option value="">폴더 밖으로</option>'}</select></label>${V.folders.length ? '' : '<span class="sub">먼저 왼쪽에서 폴더를 만드세요.</span>'}` : '<span class="sub">문서를 폴더로 옮기려면 왼쪽 칸을 고르거나, 줄을 폴더로 끌어 놓으세요.</span>';
     return `<div class="moving">${move}</div><table class="list docs"><thead><tr><th><input type="checkbox" data-allsel="1" aria-label="보이는 문서 모두 고르기" ${sel.size === L.length ? 'checked' : ''}></th><th>문서</th><th>양식</th><th>상태</th><th>올린 날</th></tr></thead><tbody>${L.map(d => { const s = state(d); return `<tr draggable="true" data-doc="${esc(d.name)}"><td><input type="checkbox" data-sel="${esc(d.name)}" aria-label="${esc(d.name)} 고르기" ${sel.has(d.name) ? 'checked' : ''}></td>
-      <td><button type="button" class="lnk" data-open="${esc(d.name)}">${esc(d.name)}</button>${at === null && d.at ? `<small>${esc(d.at)}</small>` : ''}</td><td>${esc(kind(d.form))}</td><td><span class="${s === 'need' ? 'badtx' : s === 'all' ? 'ok' : ''}">${d.put ? `${d.put.rows}행 가운데 ${d.put.in}행 들어감` : STATE[s]}</span>${d.later ? `<small>확인할 것 ${d.later}</small>` : ''}</td><td class="sub">${esc(d.up)}</td></tr>`; }).join('')}</tbody></table>`;
+      <td><button type="button" class="lnk" data-open="${esc(d.name)}">${esc(d.name)}</button>${d.at && d.at !== at ? `<small>${esc(say(d.at))}</small>` : ''}</td><td>${esc(kind(d.form))}</td><td><span class="${s === 'need' ? 'badtx' : s === 'all' ? 'ok' : ''}">${d.put ? `${d.put.rows}행 가운데 ${d.put.in}행 들어감` : STATE[s]}</span>${d.later ? `<small>확인할 것 ${d.later}</small>` : ''}</td><td class="sub">${esc(d.up)}</td></tr>`; }).join('')}</tbody></table>`;
   }
   const list = () => { const D = $('docrows'); if (D) D.innerHTML = rows(); };
 
@@ -51,16 +54,17 @@ const Docs = (() => {
   function click(e) {
     const b = e.target.closest('button'), s = b?.dataset; if (!s) return false;
     if ('at' in s) { at = s.at === '*' ? null : s.at; sel.clear(); render(); }
-    else if (s.newfold) { naming = ''; render(); document.querySelector('.fname input').focus(); }
-    else if (s.rename) { naming = at; render(); document.querySelector('.fname input').select(); }
+    else if ('shut' in s) { shut.has(s.shut) ? shut.delete(s.shut) : shut.add(s.shut); render(); }
+    else if ('newfold' in s) { naming = {of: s.newfold}; shut.delete(s.newfold); render(); document.querySelector('.fname input').focus(); }
+    else if (s.rename) { naming = {of: at, was: leaf(at)}; render(); document.querySelector('.fname input').select(); }
     else if (s.noname) { naming = null; render(); }
-    else if (s.dropfold) { const n = V.docs.filter(d => d.at === at).length; if (confirm(`「${at}」 폴더를 지울까요?${n ? ` 안의 문서 ${n}개는 지워지지 않고 「폴더 밖」으로 갑니다.` : ''}`)) folder({do: 'drop', of: at}); }
+    else if (s.dropfold) { const n = V.docs.filter(d => inside(d, at)).length, k = V.folders.filter(f => f !== at && under(f, at)).length, up = at.split('/').slice(0, -1).join('/'); if (confirm(`「${leaf(at)}」 폴더를 지울까요?${k ? ` 하위 폴더 ${k}개도 지워집니다.` : ''}${n ? ` 문서 ${n}개는 지워지지 않고 「${up ? leaf(up) : '폴더 밖'}」으로 갑니다.` : ''}`)) folder({do: 'drop', of: at}).then(d => { if (d.ok) { at = up || null; render(); } }); }
     else return false;
     return true;
   }
   document.addEventListener('submit', async e => {
-    if (!e.target.matches('.fname')) return; e.preventDefault(); const was = naming, to = e.target.elements.to.value.trim(); if (!to) return;
-    const d = await folder(was ? {do: 'name', of: was, to} : {do: 'new', to}); if (!d.ok) return; naming = null; if (was) at = to; render();
+    if (!e.target.matches('.fname')) return; e.preventDefault(); const x = naming, to = e.target.elements.to.value.trim(); if (!to) return;
+    const d = await folder({do: x.was ? 'name' : 'new', of: x.of, to}); if (!d.ok) return; naming = null; if (x.was) at = [...x.of.split('/').slice(0, -1), to.replace(/\s+/g, ' ')].join('/'); render();
   });
   document.addEventListener('change', e => {
     const t = e.target, s = t.dataset;
@@ -71,11 +75,11 @@ const Docs = (() => {
   });
   document.addEventListener('input', e => { if (e.target.id === 'docq') { q = e.target.value.trim(); list(); } });
   const move = async (docs, to) => { const d = await folder({do: 'move', docs, to}, '옮기는 중입니다.'); if (d.ok) { sel.clear(); render(); } };
-  let held = null;                                                        // 끌고 있는 문서
-  const over = e => held && e.target.closest?.('.folds [data-at]:not([data-at="*"])'), lit = x => document.querySelectorAll('.folds .into').forEach(y => y !== x && y.classList.remove('into'));
-  document.addEventListener('dragstart', e => { const r = e.target.closest?.('[data-doc]'); held = r && !busy ? sel.has(r.dataset.doc) ? [...sel] : [r.dataset.doc] : null; if (held) { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', held.join('\n')); } });
+  let held = null;                                                        // 끌고 있는 것: {docs: [문서]} 또는 {fold: 폴더}. 폴더를 「모든 문서」에 놓으면 맨 위로 간다
+  const over = e => { const x = held && e.target.closest?.('.folds [data-at]'), t = x?.dataset.at; return !x || (held.fold ? t === '' || under(t, held.fold) : t === '*') ? null : x; }, lit = x => document.querySelectorAll('.folds .into').forEach(y => y !== x && y.classList.remove('into'));
+  document.addEventListener('dragstart', e => { const r = e.target.closest?.('[data-doc]'), f = e.target.closest?.('.folds [data-at]')?.dataset.at; held = busy ? null : r ? {docs: sel.has(r.dataset.doc) ? [...sel] : [r.dataset.doc]} : f ? {fold: f} : null; if (held) { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', held.fold || held.docs.join('\n')); } });
   document.addEventListener('dragover', e => { const x = over(e); lit(x); x?.classList.add('into'); });
-  document.addEventListener('drop', e => { const x = over(e); if (x) move(held, x.dataset.at); });
+  document.addEventListener('drop', e => { const x = over(e), h = held, was = at; if (!x) return; if (h.docs) return move(h.docs, x.dataset.at); const to = x.dataset.at === '*' ? '' : x.dataset.at; folder({do: 'nest', of: h.fold, to}, '옮기는 중입니다.').then(d => { if (d.ok) { if (was && under(was, h.fold)) at = [to, leaf(h.fold) + was.slice(h.fold.length)].filter(Boolean).join('/'); shut.delete(to); render(); } }); });
   document.addEventListener('dragend', () => { held = null; lit(null); });
   return {html, kinds, click, now: () => at || '', forget: () => { K = null; }};
 })();

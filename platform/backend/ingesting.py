@@ -62,45 +62,47 @@ class Ingest:
 
     # ------------------------------------------------------------ 폴더
     def folders(self):
-        """`{"names": [폴더], "at": {문서: 폴더}}` — 목록에서만 나눈다. 원본의 자리와 넣는 방법은 바뀌지 않는다."""
+        """`{"names": [폴더], "at": {문서: 폴더}}` — 폴더는 「위/아래」 꼴의 경로다. 목록에서만 나눈다. 원본의 자리와 넣는 방법은 바뀌지 않는다."""
         return _read(self.tree) or {"names": [], "at": {}}
 
     def _folders(self, d):
+        d["names"].sort(key=lambda n: n.casefold().split("/"))
         self.dir.mkdir(exist_ok=True)
         t = self.tree.with_suffix(".tmp")
         t.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
         t.replace(self.tree)
 
     def folder(self, do, of=None, to=None, docs=()):
-        """폴더 만들기(new), 이름 바꾸기(name), 지우기(drop, 문서는 남는다), 문서 옮기기(move). `to`가 비면 폴더 밖이다."""
+        """새 폴더(new, `of` 아래에 `to`), 이름 바꾸기(name), 폴더 옮기기(nest, `to` 아래로), 지우기(drop, 문서는 바로 위로 간다), 문서 옮기기(move). 빈 경로는 맨 위다."""
         with self.lock:
-            d, to = self.folders(), " ".join(str(to or "").split())
-            if do in ("name", "drop") and of not in d["names"] or do == "move" and to and to not in d["names"]:
+            d, of, to = self.folders(), str(of or ""), " ".join(str(to or "").split())
+            names, up = d["names"], of.rpartition("/")[0]
+            if do in ("name", "nest", "drop") and of not in names or do == "new" and of and of not in names or do in ("nest", "move") and to and to not in names:
                 raise Refused("없는 폴더입니다.")
-            if do in ("new", "name"):
-                if not to or len(to) > 40:
-                    raise Refused("폴더 이름은 1자에서 40자까지입니다.")
-                if any(n.casefold() == to.casefold() and n != of for n in d["names"]):
-                    raise Refused(f"「{to}」 폴더가 이미 있습니다.")
-            if do == "new":
-                d["names"].append(to)
-            elif do == "name":
-                d["names"] = [to if n == of else n for n in d["names"]]
-                d["at"] = {k: to if v == of else v for k, v in d["at"].items()}
-            elif do == "drop":
-                d["names"].remove(of)
-                d["at"] = {k: v for k, v in d["at"].items() if v != of}
-            elif do == "move":
+            if do in ("new", "name") and (not to or len(to) > 40 or "/" in to):
+                raise Refused("폴더 이름은 1자에서 40자까지이고 「/」는 쓸 수 없습니다.")
+            if do == "nest" and f"{to}/".startswith(f"{of}/"):
+                raise Refused("폴더를 자기 안으로 옮길 수 없습니다.")
+            if do == "move":
                 have = set(self.docs())
-                for n in docs:
-                    if n not in have:
-                        raise Refused("없는 문서입니다.")
-                    d["at"].pop(n, None)
-                    if to:
-                        d["at"][n] = to
+                if any(n not in have for n in docs):
+                    raise Refused("없는 문서입니다.")
+                d["at"] = {k: v for k, v in d["at"].items() if k not in docs} | ({n: to for n in docs} if to else {})
+            elif do == "drop":
+                d["names"] = [n for n in names if not f"{n}/".startswith(f"{of}/")]
+                d["at"] = {k: up if f"{v}/".startswith(f"{of}/") else v for k, v in d["at"].items()}
+            elif do in ("new", "name", "nest"):
+                new = "/".join(x for x in ((of, to) if do == "new" else (up, to) if do == "name" else (to, of.rpartition("/")[2])) if x)
+                if any(n.casefold() == new.casefold() and (do == "new" or n != of) for n in names):
+                    raise Refused(f"같은 자리에 「{new.rpartition('/')[2]}」 폴더가 이미 있습니다.")
+                if do == "new":
+                    names.append(new)
+                else:                                                      # 아래에 딸린 것도 함께 옮긴다
+                    turn = lambda n: new + n[len(of):] if f"{n}/".startswith(f"{of}/") else n      # noqa: E731
+                    d["names"], d["at"] = [turn(n) for n in names], {k: turn(v) for k, v in d["at"].items()}
             else:
                 raise Refused("할 수 없는 일입니다.")
-            d["names"].sort(key=str.casefold)
+            d["at"] = {k: v for k, v in d["at"].items() if v}
             self._folders(d)
 
     def add(self, name, raw=None, folder=None):

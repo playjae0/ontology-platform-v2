@@ -290,7 +290,20 @@ def t_folder(root):
     assert at()["둘째.xlsx"] == "다"
     i.drop("둘째.xlsx")
     assert "둘째.xlsx" not in i.folders()["at"]
-    i.folder("drop", of="다")
+    i.folder("new", of="다", to="라")
+    i.folder("new", of="다/라", to="마")
+    i.folder("new", to="바")
+    i.folder("move", to="다/라/마", docs=[DOC])
+    assert PC.refused(lambda: i.folder("new", of="다", to="라")) and PC.refused(lambda: i.folder("new", to="사/아")) and PC.refused(lambda: i.folder("nest", of="다", to="다/라"))
+    i.folder("nest", of="다/라", to="바")
+    i.folder("name", of="바", to="하")
+    assert i.view()["folders"] == ["다", "하", "하/라", "하/라/마"] and at() == {DOC: "하/라/마"}, i.folders()
+    i.folder("nest", of="하/라/마")
+    assert at() == {DOC: "마"}
+    i.folder("nest", of="마", to="하/라")
+    i.folder("drop", of="하/라")
+    assert i.view()["folders"] == ["다", "하"] and at() == {DOC: "하"}, i.folders()       # 문서는 바로 위 폴더로 간다
+    i.folder("drop", of="하")
     assert at() == {DOC: ""} and i._print() == was and (i.raw / DOC).read_bytes() == raw
     line = i.view()["docs"][0]
     assert line["form"] and not line["need"] and line["put"] is None and line["up"], line

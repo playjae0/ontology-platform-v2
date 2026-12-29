@@ -381,6 +381,10 @@ class Work:
         ans["blank"] = [{**x, "approve": ""} for x in ans["blank"]]
         ans, sc = self.fresh(ans, {**sc, "edges": list(sc.get("edges") or [])})
         self.heads(ans)
+        if not self.schema:                                               # 공정 자체를 설명하는 열 — 값과 글은 이름(entity)에만 붙는다. 읽지 않는다고 알리고 확인받는다
+            for c in self.s.cols:
+                if any((sc["fields"].get(x["field"]) or {}).get("attach_to_field", "").lstrip("@") in ("process_ref", "process_group") for x in ans["columns"] if x["col"] == c):
+                    self.put(ans, sc, c, [], "이름이 아니라 공정 자체를 설명하는 열입니다. 이 정보층에는 넣을 곳이 없습니다.")
         un = {x["col"] for x in ans["unread"] if x["state"] == self.T.UNSURE}
         self.raw = {c: {"ms": self.meaning(ans, sc, c), "state": "unsure" if c in un else "read" if any(x["col"] == c for x in ans["columns"]) else "skip"} for c in self.s.cols}
         self.raw_rows = [ans["header"]["from"], ans["header"]["to"], ans["data"]["start"], ans["data"]["end"]]

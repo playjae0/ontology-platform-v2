@@ -228,6 +228,16 @@ def t_adrift(root):
     assert "adrift" not in kinds(s) and len(s["edges"]) == 2, (s["edges"], s["todo"])
 
 
+def t_of_process(root):
+    """이름이 아니라 공정 자체를 설명하는 열은 붙일 곳이 없다. 읽지 않음으로 두고 까닭을 보여 확인받는다."""
+    m = copy.deepcopy(FAKE["map"])
+    m["fields"] = [{**f, "attach_to_field": "@process_ref"} if f["name"] == "spec" else f for f in m["fields"]]
+    assert m["fields"] != FAKE["map"]["fields"]
+    s = Case(root, map=m).do("judge")
+    t = [t for t in s["todo"] if t.get("col") == "C"]
+    assert [x["kind"] for x in t] == ["drop"] and "공정 자체" in json.dumps(s, ensure_ascii=False), s["todo"]
+
+
 def t_shared(root):
     """두 열이 한 항목으로 묶였을 때 한 열을 같은 뜻으로 다시 골라도 값이 떨어지지 않고, 대상이 사라지면 어디에 붙일지 묻는다."""
     rows = [[*r, x] for r, x in zip(copy.deepcopy(ROWS), (None, "제품 항목", None, None, None, None))]
@@ -450,7 +460,7 @@ def t_variant_talk(root):
     assert role(c.v("answer", True), "spec")["cols"] == ["E"]
 
 
-TESTS = [t_adrift, t_variant, t_variant_need, t_variant_talk, t_setup, t_judge, t_lock, t_undo, t_carry, t_talk, t_before, t_wire, t_shared, t_result, t_stop, t_confirm, t_same_name, t_empty, t_parent]
+TESTS = [t_adrift, t_of_process, t_variant, t_variant_need, t_variant_talk, t_setup, t_judge, t_lock, t_undo, t_carry, t_talk, t_before, t_wire, t_shared, t_result, t_stop, t_confirm, t_same_name, t_empty, t_parent]
 
 
 def main():

@@ -85,6 +85,10 @@ function guessOp(S, o) {
 const FIELD = {sheet: '시트', layer: '정보층', kind: '문서 종류'};
 let wide = false;                                                      // 판정한 뒤에는 고른 것을 한 줄로 접는다. 「바꾸기」로 편다
 const same = () => { const s = V.setup, f = form || V.form || s; return !!s && ['sheet', 'layer', 'kind', 'base'].every(k => (s[k] || '') === (f[k] || '').trim()); };
+function steps() {                                                      // 새 양식이 지나는 길. 변형의 것은 variant.js에 있다
+  const S = V.state, i = V.done?.now ? 3 : !S ? 0 : S.todo.length || S.blocks.length ? 1 : 2;
+  return `<ol class="steps">${['시트와 정보층 고르기', '열 역할 정하기', '결과 보고 확정', '인입에서 넣기'].map((t, k) => `<li ${k === i ? 'aria-current="step"' : k < i ? 'class="past"' : ''}>${k < i ? '✓ ' : ''}${t}</li>`).join('')}</ol>`;
+}
 function setup() {
   const B = $('setup');
   if (!V.applied) { B.innerHTML = '<div class="problem"><b>준비가 끝나지 않았습니다.</b>층 설정과 공정 골격을 먼저 적용해야 합니다.</div><p><a class="go" href="/prepare">준비 화면으로</a></p>'; return; }
@@ -95,7 +99,7 @@ function setup() {
   const chosen = [['시트', f.sheet], ...(f.base ? [['변형', `${kindOf(f.base)}의 변형`]] : [['정보층', f.layer], ['문서 종류', f.kind]])];
   B.innerHTML = `<form id="sform"><div class="crumb"><span><a href="/ingest">문서 인입</a> › 양식 등록</span>${V.name && !V.done?.now ? `<a href="/ingest${V.back ? '#' + encodeURIComponent(V.name) : ''}">인입으로 돌아가기</a>` : ''}</div>
     ${V.samples.length ? `<select name="sample" class="docname" aria-label="등록하는 문서" title="등록하는 문서. 누르면 다른 문서로 바꿉니다" ${off}>${V.samples.map(n => opt(n, n, n === V.name)).join('')}${V.name ? '<option value="-">이 문서를 등록에서 빼기…</option>' : ''}</select>` : ''}
-    ${f.base ? Var.steps() : ''}
+    ${f.base ? Var.steps() : steps()}
     ${!V.sheets ? '' : fold ? `<div class="line fold"><dl class="chosen">${chosen.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl><button type="button" class="lnk" data-wide="1">바꾸기</button>${run}</div>`
     : `<div class="line">${bases.length ? `<label>등록 방법<select name="base" ${off || (V.done ? 'disabled title="바꾸려면 확정을 먼저 취소하세요"' : '')}>${opt('', '새 양식으로', !f.base)}${bases.map(x => opt(x.dt, `${x.kind}의 변형으로`, x.dt === f.base)).join('')}</select></label>` : ''}
       <label class="${cls('sheet')}">시트<select name="sheet" ${off}>${opt('', '고르세요', !f.sheet)}${V.sheets.map(x => opt(x.name, x.name + (x.hidden ? ' (숨긴 시트)' : ''), x.name === f.sheet, x.hidden)).join('')}</select></label>
@@ -119,7 +123,7 @@ function askHtml(t) {
     case 'block': return q(esc(t.title), `${esc(t.why)}${t.hit.length ? `<details class="more"><summary>걸린 곳</summary>${t.hit.map(esc).join('<br>')}</details>` : ''}`, t.opts.map(o => B(`data-key="${esc(t.key)}" data-i="${o.i}"`, esc(o.label))).join(''));
     case 'unsure': return q('LLM이 정하지 못했습니다. 아래에서 역할을 골라 주세요.', esc(t.text), '');
     case 'empty': return q(`이 표본에 값이 하나도 없는 열이 ${t.cols.length}개 있습니다.`, `${t.cols.map(c => `${c} ${esc(nm(c))}`).join(', ')}<br>쓸 열이면 역할을 정하고, 아니면 읽지 않아도 됩니다.`, B(`data-skips="${t.cols.join()}"`, '모두 skip으로') + B(`data-skip="${t.col}"`, '이 열만 skip으로'));
-    case 'lost': return q(`남은 ${t.cols.length}개 열이 어디에 붙을지 정해지지 않았습니다.`, `${t.cols.map(c => `${c} ${esc(nm(c))}`).join(', ')}<br>값과 글은 entity 열에만 붙일 수 있습니다. 공정에 바로 붙이는 것은 아직 만들지 않았습니다.${t.opts.length ? ' 어느 열에 붙일까요?' : ' entity 열을 먼저 정해 주세요.'}`, t.opts.map(o => B(`data-tie="${o}" data-cols="${t.cols.join()}"`, `${t.cols.length}개 모두 ${o} ${esc(nm(o))}에 붙이기`)).join('') + B(`data-skips="${t.cols.join()}"`, `${t.cols.length}개 모두 읽지 않기`));
+    case 'lost': return q(`남은 ${t.cols.length}개 열이 어디에 붙을지 정해지지 않았습니다.`, `${t.cols.map(c => `${c} ${esc(nm(c))}`).join(', ')}<br>값과 글은 entity 열에만 붙습니다.${t.opts.length ? ' 어느 열에 붙일까요?' : ' entity 열을 먼저 정해 주세요.'}`, t.opts.map(o => B(`data-tie="${o}" data-cols="${t.cols.join()}"`, `${t.cols.length}개 모두 ${o} ${esc(nm(o))}에 붙이기`)).join('') + B(`data-skips="${t.cols.join()}"`, `${t.cols.length}개 모두 읽지 않기`));
     case 'drop': return q('LLM이 이 열을 읽지 않으려고 합니다. 괜찮은가요?', esc(t.text), B(`data-skip="${t.col}"`, '네, 읽지 않습니다'));
     case 'carry': return q(`빈칸 ${t.n}개는 윗행과 같다는 뜻인가요?`, `${t.rows.join(', ')}행${t.n > t.rows.length ? ' 등' : ''}이 비어 있습니다. LLM은 그렇게 보았지만 직접 정해 주세요.`, B(`data-blank="${t.col}" data-m="윗행과 같음"`, '네, 윗행과 같습니다') + B(`data-blank="${t.col}" data-m="값 없음"`, '값이 없는 것입니다') + B(`data-blank="${t.col}" data-m="있어야 하는데 없음"`, '빠뜨린 것입니다'));
     case 'loose': return q('이 대상이 아직 어디에도 이어지지 않았습니다.', t.opts.length ? '설정에서 허용한 관계 가운데 고르세요. 오른쪽 그림의 초록 점선을 눌러도 됩니다.' : st().proc ? '지금 다른 열과 이을 수 있는 관계가 설정에 없습니다.' : '이 표에 <span class="pill c1">process_ref</span>(공정 이름)로 정한 열이 없습니다. 공정이 적힌 열이 있으면 그 역할로 정해 주세요. 공정이 제목 행이나 시트 이름에 적혀 있으면 다음 단계의 전용 읽기 코드가 필요합니다.',
@@ -207,11 +211,13 @@ const sheetNow = () => G?.sheets.find(x => x.name === (st() ? V.setup.sheet : fo
 function tools() {
   const T = $('tools'), S = st(), s = sheetNow(); if (!s) { T.innerHTML = ''; return; }
   const q = asks(), h = hidden(), n = V.notes || [], e = blanks().filter(c => !h.c.includes(c)), R = S?.rows, un = S && !S.roles ? S.cols.filter(c => c.state === 'unsure').length : 0;
-  T.innerHTML = `${!S ? `<span>${V.rows ? `header를 ${span(V.rows.header)}으로 정해 두었습니다.` : '행 번호를 누르거나 끌어서 header 행을 미리 정해 둘 수 있습니다. 정하지 않으면 LLM이 찾습니다.'}</span>` : `${q.length ? `<button id="next" class="mini q">정할 것 ${q.reduce((s, t) => s + (t.cols?.length || 1), 0)}개 · 다음 ▶</button>` : '<span class="ok">✓ 정할 것이 없습니다</span>'}
-    <span class="sub">header ${span(R.header)}, 데이터 ${R.start}~${R.end}행. ${S.cols.length}개 열 가운데 ${S.cols.filter(c => c.state === 'read').length}개 읽음${un ? `, 미정 ${un}개` : ''}</span>${n.length ? B('id="notes"', `참고 ${n.length}`) : ''}`}
-    ${sending ? '<span class="sub">검사하는 중…</span>' : ''}<span class="gap"></span>
-    ${h.r.length || h.c.length ? B('id="showall"', `숨긴 ${[h.r.length && `행 ${h.r.length}`, h.c.length && `열 ${h.c.length}`].filter(Boolean).join(', ')} 다시 보이기`) : ''}${e.length ? B('id="hideempty"', `값 없는 열 ${e.length}개 숨기기`) : ''}
-    ${S ? `${B('id="make"', S.roles ? '결과 보고 등록' : '결과 보고 확정', !V.done?.now)}${V.done ? `<span class="${V.done.now ? 'ok' : 'tag'}">${V.done.now ? S.roles ? '✓ 변형으로 등록함' : '✓ 확정함' : S.roles ? '등록한 뒤 고침' : '확정한 뒤 고침'}</span>` : ''}${V.done?.now ? goIn('go mini') : ''}${B('id="undo"' + (V.undo.length && !sending ? ` title="${esc(V.undo[0])}"` : ' disabled'), '되돌리기')}${B('id="cmp"' + (V.runs?.length > 1 ? '' : ' disabled title="다른 모델을 골라 한 번 더 판정하면 견주어 볼 수 있습니다"'), '모델 비교')}` : ''}`;
+  const l = (d, t) => `<button type="button" class="lnk" ${d}>${t}</button>`, done = V.done?.now;
+  const see = [h.r.length || h.c.length ? l('id="showall"', `숨긴 ${[h.r.length && `행 ${h.r.length}`, h.c.length && `열 ${h.c.length}`].filter(Boolean).join(', ')} 다시 보이기`) : '', e.length ? l('id="hideempty"', `값 없는 열 ${e.length}개 숨기기`) : ''].join('');
+  if (!S) { T.innerHTML = `<span>${V.rows ? `header를 ${span(V.rows.header)}으로 정해 두었습니다.` : '행 번호를 누르거나 끌어서 header 행을 미리 정해 둘 수 있습니다. 정하지 않으면 LLM이 찾습니다.'}</span><span class="gap"></span>${see}`; return; }
+  T.innerHTML = `${q.length ? `<button id="next" class="todo">정할 것 <b>${q.reduce((s, t) => s + (t.cols?.length || 1), 0)}</b> 다음</button>` : '<span class="ok">✓ 정할 것이 없습니다</span>'}
+    <span class="sub">header ${span(R.header)}, 데이터 ${R.start}~${R.end}행, ${S.cols.length}개 열 가운데 ${S.cols.filter(c => c.state === 'read').length}개 읽음${un ? `, 미정 ${un}개` : ''}</span>${n.length ? l('id="notes"', `LLM이 본 참고 ${n.length}`) : ''}${sending ? '<span class="sub">검사하는 중…</span>' : ''}<span class="gap"></span>
+    ${see}${l('id="undo"' + (V.undo.length && !sending ? ` title="${esc(V.undo[0])}"` : ' disabled'), '되돌리기')}${V.runs?.length > 1 ? l('id="cmp"', '모델 비교') : ''}
+    ${V.done ? `<span class="${done ? 'ok' : 'tag'}">${done ? S.roles ? '✓ 변형으로 등록함' : '✓ 확정함' : S.roles ? '등록한 뒤 고침' : '확정한 뒤 고침'}</span>` : ''}${done ? B('id="make"', '결과 보기') + goIn('go') : `<button id="make" class="go">${S.roles ? '결과 보고 등록' : '결과 보고 확정'}</button>`}`;
 }
 function doc() {
   const D = $('doc'), s = sheetNow(), S = st();
@@ -220,7 +226,7 @@ function doc() {
   const box = document.querySelector('.gridbox'), y = box && box.dataset.s === V.name + s.name && [box.scrollLeft, box.scrollTop], h = hidden(), q = asks(), R = S?.rows || (V.rows ? {header: V.rows.header, start: V.rows.data.start, end: V.rows.data.end, skip: V.rows.data.skip, unread: []} : null);
   const need = new Set(q.flatMap(t => t.kind === 'empty' || t.kind === 'lost' ? t.cols : t.col || [])), rows = new Set(q.flatMap(t => t.r ? t.rows : [])), ns = new Set((V.notes || []).flatMap(n => nums(n.rows))), un = new Set(R?.unread);
   D.innerHTML = Sheet.html(s, {hideR: new Set(h.r), hideC: new Set(h.c), min: S ? 132 : 64,
-    head: c => { const x = C(c); return `<span class="let"><span>${c}</span>${need.has(c) ? '<span class="need">?</span>' : x?.lock ? '<span class="lk">✓</span>' : ''}</span>${x ? `<span class="nm">${esc(x.head)}</span><button class="rb" aria-haspopup="true">${esc(roles(x))}</button>${x.ms[0]?.to && !S.roles ? `<span class="to">→ ${x.ms[0].to} ${esc(nm(x.ms[0].to))}</span>` : ''}` : S ? '' : '<button class="rb" hidden></button>'}`; },
+    head: c => { const x = C(c); return `<span class="let"><span>${c}</span>${need.has(c) ? '<span class="need">정하기</span>' : x?.lock ? '<span class="lk">✓</span>' : ''}</span>${x ? `<span class="nm">${esc(x.head)}</span><button class="rb" aria-haspopup="true">${esc(roles(x))}</button>${x.ms[0]?.to && !S.roles ? `<span class="to">→ ${x.ms[0].to} ${esc(nm(x.ms[0].to))}</span>` : ''}` : S ? '' : '<button class="rb" hidden></button>'}`; },
     col: c => { const x = C(c); return x ? tone(x) + (menu?.c === c ? ' on' : '') : ''; },
     row: r => !R ? {cls: menu?.r === r ? 'on' : ''} : {cls: (r >= R.header[0] && r <= R.header[1] ? 'hd' : r < R.header[0] ? 'pre' : R.skip.includes(r) || un.has(r) ? 'off' : '') + (menu?.r === r ? ' on' : ''),
       tag: rows.has(r) ? '물음' : r >= R.header[0] && r <= R.header[1] ? 'header' : r === R.start ? '시작' : R.skip.includes(r) || un.has(r) ? '안 읽음' : ns.has(r) ? '참고' : r === R.end ? '끝' : ''}});
