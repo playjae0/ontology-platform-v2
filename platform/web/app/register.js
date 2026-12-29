@@ -11,7 +11,8 @@ const model = () => (V.models.includes(keep('model')) ? keep('model') : V.models
 
 // ---------------------------------------------------------------- 스키마 이름으로 적기
 const role1 = m => m.as === 'coord' ? m.name : m.as === 'kind' || m.as === 'point' ? `${AS2[m.as]} · ${m.name}` : AS2[m.as];
-const isVar = () => !!(st() ? V.setup?.base : form?.base), goIn = cls => `<a class="${cls}" href="/ingest${V.back ? '#' + encodeURIComponent(V.name) : ''}">${V.back ? '인입으로 돌아가 이 문서 넣기' : '문서 인입으로'}</a>`;
+const isVar = () => !!(st() ? V.setup?.base : form?.base), CAME = new URLSearchParams(location.search),      // CAME: 문서 인입에서 어느 열을 고치러 왔나(col, from)
+  goIn = (cls, to = CAME.get('from') || (V.back ? V.name : '')) => `<a class="${cls}" href="/ingest${to ? '#' + encodeURIComponent(to) : ''}">${CAME.get('from') ? '보던 문서로 돌아가기' : V.back ? '인입으로 돌아가 이 문서 넣기' : '문서 인입으로'}</a>`;
 const roles = c => V.state?.roles ? c.ms.map(m => Var.label(Var.of(m.field) || {label: m.field})).join(', ') || (st().new.some(n => n.col === c.col) ? '새 열, 읽지 않음' : '읽지 않음') : c.state === 'unsure' ? '미정' : c.ms.length ? c.ms.map(role1).join(', ') : 'skip';
 const tone = c => c.state === 'unsure' && !V.state?.roles ? 'cu' : c.ms.length ? ROLE[AS2[c.ms[0].as]].cls : 'c0';
 const full = (c, S = st()) => roles(c) + (S.roles ? [] : c.ms).filter(m => m.to).map(m => ` → ${m.to} ${S.cols.find(x => x.col === m.to)?.head || ''}${m.by_model ? ' (모델마다)' : ''}`).join('') + (c.multi ? ', 한 칸에 여러 값' : '') + (c.blank && c.empty ? `, 빈칸은 ${BLANK[c.blank.m]}` : '');
@@ -434,7 +435,7 @@ $('log').onclick = async e => { const b = e.target.closest('[data-yes]'); if (!b
 $('clear').onclick = () => { if (!busy && confirm('대화를 지울까요? 판정은 그대로 있습니다.')) act('clear', {}, '지우는 중입니다.'); };
 
 async function boot() {
-  try { V = await (await fetch('/api/register', {cache: 'no-store'})).json(); G = form = menu = null; const h = decodeURIComponent(location.hash.slice(1)), n = V.samples.includes(h) ? h : V.samples[0]; if (V.applied && n) await show(n); else render(); }
+  try { V = await (await fetch('/api/register', {cache: 'no-store'})).json(); G = form = menu = null; const h = decodeURIComponent(location.hash.slice(1)), n = V.samples.includes(h) ? h : V.samples[0]; if (V.applied && n) await show(n); else render(); const c = CAME.get('col'); if (c && n === h && C(c)) open({c}, true); else if (c && !note) { note = '고치려던 열을 찾지 못했습니다. 그 양식의 표본이 지워졌는지 확인하세요.'; render(); } }
   catch (e) { $('doc').innerHTML = '<div class="problem"><b>서버에 연결하지 못했습니다.</b></div>'; }
 }
 boot();

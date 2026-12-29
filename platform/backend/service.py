@@ -164,7 +164,7 @@ class Handler(BaseHTTPRequestHandler):
         D = self.ing
         ings = {"add": lambda: D.add(n, data() if "data" in b else None), "drop": lambda: D.drop(n), "coord": lambda: D.coord(n, b["coord"]),
                 "pick": lambda: D.pick(n, b["keys"], b["do"], b.get("to"), b.get("why")), "put": lambda: D.put(n), "undo": lambda: D.undo(n),
-                "ask": lambda: D.ask(n, b["text"], b.get("key")), "answer": lambda: D.answer(n, bool(b["yes"]), b.get("key")), "clear": lambda: D.clear(n)}
+                "decide": lambda: D.decide(n, b["id"], b.get("to")), "back": lambda: D.back(n), "ask": lambda: D.ask(n, b["text"], b.get("key")), "answer": lambda: D.answer(n, bool(b["yes"]), b.get("key")), "clear": lambda: D.clear(n)}
         name = self.path[len("/api/prepare/"):] if self.path.startswith("/api/prepare/") else None
         view = P.view
         if self.path.startswith("/api/register/"):

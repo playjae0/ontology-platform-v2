@@ -15,7 +15,7 @@ const Sheet = (() => {
     L.sort((a, b) => a - b);
     return Math.round(Math.max(min, Math.min(MAX, L.length ? L[Math.floor((L.length - 1) * .9)] + 1 : 0) * 7.4 + 16));
   }
-  // mark = {head(열 글자) → 머리 글, col(열) → class, row(행) → {cls, tag}, hideR, hideC: Set, min: 열의 최소 픽셀}
+  // mark = {head(열 글자) → 머리 글, col(열) → class, cell(행, 열) → 칸에 더할 class, row(행) → {cls, tag}, hideR, hideC: Set, min: 열의 최소 픽셀}
   function html(s, mark = {}) {
     const nr = Math.min(s.max_row, MAXR), nc = Math.min(s.max_col, MAXC), hr = mark.hideR || new Set(), hc = mark.hideC || new Set();
     const R = [], Cs = [], span = {}, cover = new Set(), flat = new Set(), from = {};
@@ -36,7 +36,7 @@ const Sheet = (() => {
       for (const c of Cs) {
         const id = `${r},${c}`; if (cover.has(id)) continue;
         const p = span[id];
-        h += `<td class="${cls[c]}"${p ? ` rowspan="${p[0]}" colspan="${p[1]}"` : ''}>${esc(text(s.cells?.[from[id] || col(c) + r]))}</td>`;
+        h += `<td class="${cls[c]}${mark.cell?.(r, col(c)) || ''}"${p ? ` rowspan="${p[0]}" colspan="${p[1]}"` : ''}>${esc(text(s.cells?.[from[id] || col(c) + r]))}</td>`;
       }
       h += '</tr>';
     }

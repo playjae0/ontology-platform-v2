@@ -215,7 +215,62 @@ def t_variant(root):
     assert "넣은 문서" in PC.refused(lambda: r.unconfirm(RC.V))
 
 
-TESTS = [t_variant, t_read, t_put, t_empty, t_learn, t_undo, t_fail, t_guard, t_talk]
+def t_ahead(root):
+    """넣기 전에 이름마다 새로 만드는지, 있던 것에 합치는지, LLM이 견줄지를 값의 차이와 함께 보인다. 저절로 맞춘 공정과 빈 칸, 등록할 때의 열도 보인다."""
+    m = RC.FAKE["map"]
+    r = RC.Case(root, map={**m, "fields": [m["fields"][0], RC.field("spec", "attribute", attach_to_field="item", attr_name="규격")]})
+    r.do("judge")
+    r.do("confirm")
+    i = IG.Ingest(r.p)
+    i.add(DOC, RC.xlsx([*HEAD, ["노칭", "버 높이", "12", None]], ["표지"]))
+    v = i.view(DOC)
+    tree = {t["id"]: t for t in v["tree"]}
+    assert "노칭" in [tree[v["rows"][0]["at"]]["name"], *tree[v["rows"][0]["at"]]["aliases"]] and [x["do"] for x in v["rows"][0]["pre"]] == ["new"], v["rows"]
+    i.put(DOC)
+    v = i.view(DOC)
+    assert [x["do"] for x in v["rows"][0]["pre"]] == ["mine"] and v["later"] == [], v["rows"]
+    i.add("둘째.xlsx", RC.xlsx([*HEAD, ["노칭", "버 높이", "15", None], ["노칭", "버의 높이", "12", None], ["노칭", "버 높이", None, None], ["처음 보는 공정", "폭", "1", None], ["노칭", None, "3", None]], ["표지"]))
+    was = {f: f.read_bytes() for f in (r.p.state / "data").rglob("*.json")}
+    v = i.view("둘째.xlsx")
+    assert was == {f: f.read_bytes() for f in (r.p.state / "data").rglob("*.json")}, "미리 보기만 했는데 그래프나 보류 목록이 바뀌었다"
+    a, b, c, d, e = v["rows"]
+    assert e["bare"] and "B" in e["nil"] and v["count"]["in"] == 3 and v["count"]["hold"] == 2, (e, v["count"])
+    assert a["pre"][0]["do"] == "in" and a["pre"][0]["docs"] == ["점검표"] and a["pre"][0]["diff"] == [{"name": "규격", "old": "12", "new": "15"}], a
+    assert b["pre"][0]["do"] == "ask" and [x["name"] for x in b["pre"][0]["near"]] == ["버 높이"] and b["pre"][0]["near"][0]["has"] == {"규격": "12"}, b
+    assert c["pre"][0]["diff"] == [] and c["nil"] == ["C"] and a["nil"] == [] and d["at"] is None and d["key"] and not d["pre"], (c, d)
+    assert [x["was"] for x in v["layout"]["cols"]][:3] == ["A", "B", "C"] and v["layout"]["sample"] == "표본.xlsx", v["layout"]
+
+
+def t_decide(root):
+    """확실하지 않은 이름은 합치거나 따로 둔다. 하나씩 되돌릴 수 있고, 넣은 것을 되돌리면 함께 되돌아간다. 견줄 수 없는 것과는 합치지 않는다(물음은 지어서 넣었다)."""
+    top = next(t["id"] for t in Case.tree if sum(x["up"] == t["id"] for x in Case.tree) >= 2)
+    some = [t["name"] for t in Case.tree if t["up"] == top][:2]
+    c = Case(root, [[some[0], "버 높이", "12", None], [some[1], "버의 높이", "12", None]])
+    was = c.files()
+    c.do("put")
+    g, q = c.p.state / "data" / "process" / "graph.json", c.p.state / "data" / "review_queue.json"
+    data = json.loads(g.read_text(encoding="utf-8"))
+    a, b = (next(n for n in data["nodes"].values() if n.get("base_name") == x) for x in ("버 높이", "버의 높이"))
+    b.update(scope=a["scope"], canonical=a["canonical"].replace("버 높이", "버의 높이"))
+    g.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    q.write_text(json.dumps([*json.loads(q.read_text(encoding="utf-8")), {"kind": "uncertain_match", "doc_id": "점검표", "reason": "", "payload": {
+        "node_id": b["id"], "canonical": b["canonical"], "surface": "버의 높이", "provenance": b["provenance"][0], "layer": "process"}}], ensure_ascii=False), encoding="utf-8")
+    c.i.last.write_text(json.dumps({**json.loads(c.i.last.read_text(encoding="utf-8")), "print": c.i._print()}), encoding="utf-8")
+    v = c.view()
+    assert [(x["name"], x["row"], [y["name"] for y in x["near"]]) for x in v["later"]] == [("버의 높이", 4, ["버 높이"])] and v["undo"], v["later"]
+    assert "확실하지 않은" in v["guide"]["now"] and PC.refused(lambda: c.i.decide(DOC, b["id"], "없는 것"))
+    before, n0 = c.files(), sum("canonical" in n and "merged_into" not in n for n in c.graph()[0])
+    v = c.do("decide", b["id"], a["id"])
+    assert not v["later"] and v["undo"] and "합침" in v["back"] and sum("canonical" in n and "merged_into" not in n for n in c.graph()[0]) == n0 - 1, v["later"]
+    v = c.do("back")
+    assert c.files() == before and len(v["later"]) == 1 and v["undo"] and not v["back"]
+    v = c.do("decide", b["id"], None)
+    assert not v["later"] and "다른 것" in v["back"] and next(n for n in c.graph()[0] if n["id"] == b["id"])["status"] == "confirmed"
+    v = c.do("undo")
+    assert c.files() == was and not v["put"] and not v["back"], "넣은 것을 되돌렸는데 그 뒤에 정한 것이 남았다"
+
+
+TESTS = [t_ahead, t_decide, t_variant, t_read, t_put, t_empty, t_learn, t_undo, t_fail, t_guard, t_talk]
 
 
 def main():
