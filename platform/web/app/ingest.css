@@ -33,3 +33,10 @@
 .pickbox li button:disabled{background:none}
 .pickbox small{color:var(--sub);margin-left:8px}
 #dlg:has(.pickbox){width:min(640px,96vw)}
+/* 맞는 양식이 없을 때 고르는 곳. 아래에 원문이 함께 보인다 */
+.pickform{flex:0 1 auto;max-height:58%;overflow:auto;display:grid;gap:8px;align-content:start}
+.pickform h2{font-size:17px;margin:0}.pickform>p{margin:0;max-width:90ch}
+.card{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;align-items:center;border:1px solid var(--line);border-radius:9px;padding:9px 13px}
+.card .t{display:flex;gap:2px 10px;flex-wrap:wrap;align-items:baseline}.card .a{display:flex;gap:6px;flex-wrap:wrap}
+.card details{grid-column:1/-1;margin:0}.card dl,.rolelist{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 12px;margin:4px 0 0;font-size:13.5px}.card dd,.rolelist dd{margin:0}.card dt,.rolelist dt{color:var(--sub)}
+#doc:has(.pickform) .gridbox{min-height:160px}

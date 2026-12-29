@@ -185,7 +185,34 @@ def t_talk(root):
     assert v["picks"][c.key("새공정가")]["do"] == "new" and v["chat"][-1]["edit"]["state"] == "done"
 
 
-TESTS = [t_read, t_put, t_empty, t_learn, t_undo, t_fail, t_guard, t_talk]
+def t_variant(root):
+    """맞는 양식이 없으면 등록한 양식을 가까운 순서로 모두 보인다. 변형으로 등록하고 오면 다시 올리지 않아도 읽고, 넣은 뒤에는 그 변형을 거둘 수 없다."""
+    c = Case(root, [["노칭", "버 높이", "12", None]])
+    c.i.add(RC.V, RC.xlsx(RC.VROWS, ["표지"]))
+    v = c.i.view(RC.V)
+    assert not v["form"] and [(x["dt"], x["sheet"], x["hit"]) for x in v["no"]["near"]] == [("점검표", "표", 0)] and "규격" in v["no"]["near"][0]["gone"], v["no"]
+    f = root / "fake.json"
+    f.write_text(json.dumps({**RC.FAKE, **RC.VMAP}, ensure_ascii=False), encoding="utf-8")
+    env = c.p.env_of
+    c.p.env_of = lambda s: {**env(s), "REGISTER_FAKE": str(f)}
+    r = RC.RG.Register(c.p)
+    r._need_llm = lambda: None
+    r.take(RC.V, "점검표", "표")
+    a = r.view(RC.V)
+    assert a["back"] and a["form"] == {"sheet": "표", "layer": "process", "kind": "점검표", "base": "점검표"} and not a["state"], a["form"]
+    r.setup(RC.V, "표", "", "", "점검표")
+    r.judge(RC.V)
+    r.edit(RC.V, [{"do": "role", "field": "spec", "cols": ["E"]}])
+    r.confirm(RC.V)
+    v = c.i.view(RC.V)
+    assert v["form"]["dt"] == "점검표" and v["count"]["rows"] == 2 and v["count"]["in"] == 2, (v["no"], v["count"])
+    c.i.add("다음달.xlsx", RC.xlsx([*RC.VROWS[:2], ["1", "노칭", "폭", "다", "80"]], ["표지"]))
+    assert c.i.view("다음달.xlsx")["count"]["in"] == 1, "header가 같은 다음 문서를 읽지 못했다"
+    c.i.put(RC.V)
+    assert "넣은 문서" in PC.refused(lambda: r.unconfirm(RC.V))
+
+
+TESTS = [t_variant, t_read, t_put, t_empty, t_learn, t_undo, t_fail, t_guard, t_talk]
 
 
 def main():

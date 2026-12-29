@@ -390,6 +390,20 @@ def add_variant(doc_type, name, *, adapter, adapter_version, approved_by, approv
     return vs[name]
 
 
+def drop_variant(doc_type, name):
+    """더한 변형 하나를 거둔다 — 기본 변형은 `unregister`로만 거둔다. 대응표 파일은 부르는 쪽이 지운다."""
+    reg = _registered()
+    vs = dict((reg.get(doc_type) or {}).get("variants") or {})
+    if name not in vs:
+        return False
+    del vs[name]
+    e = reg[doc_type] = {k: v for k, v in reg[doc_type].items() if k != "variants"}
+    if vs:
+        e["variants"] = vs
+    store.write(store.DOC_TYPES, reg)
+    return True
+
+
 FORM_MAP = "map"
 
 

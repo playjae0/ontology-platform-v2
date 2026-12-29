@@ -330,7 +330,7 @@ def guide(v):
     if not v["name"]:
         return {"now": "넣을 문서를 올려 주세요.", "todo": "등록한 양식 가운데 맞는 것을 찾아 읽어 봅니다. 읽기만 하고 그래프에는 아직 넣지 않습니다."}
     if v["no"]:
-        return {"now": v["no"]["why"], "todo": "이 문서로 양식을 등록한 뒤 다시 오면 됩니다."}
+        return {"now": v["no"]["why"], "todo": "가까운 양식이 있으면 그 양식의 변형으로 맞추고, 처음 보는 모양이면 새 양식으로 등록하세요. 등록하면 이 문서로 돌아옵니다." if v["no"].get("near") else "원문을 확인하고 필요하면 새 양식으로 등록하세요."}
     c, p = v["count"], v["put"]
     if p and not c["todo"]:
         n = len(p["result"]["in"])

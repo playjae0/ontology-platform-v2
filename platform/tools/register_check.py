@@ -346,7 +346,93 @@ def t_parent(root):
     assert [e["rel"] for e in s["edges"]] == ["part_of"] and not s["blocks"], (s["edges"], s["blocks"])
 
 
-TESTS = [t_setup, t_judge, t_lock, t_undo, t_carry, t_talk, t_before, t_wire, t_shared, t_result, t_stop, t_confirm, t_same_name, t_empty, t_parent]
+VROWS = [["점검표 (다른 부서)", None, None, None, None], ["순번", "작업 단계", "점검 내용", "추가 열", "판정 기준"], ["1", "노칭", "버 높이", "가", "12"], ["2", "적층", "정렬도", "나", "0.5"]]
+VMAP = {"rows": {"more": False, "header": {"from": 2, "to": 2, "quote": "점검 내용"}, "data": {"start": 3, "end": 4, "skip": [], "quote": "노칭"}, "said": []},
+        "map": {**FAKE["map"], "fields": [], "edges": [], "columns": [{"col": "B", "field": "process_ref", "quote": "노칭"}, {"col": "C", "field": "item", "quote": "버 높이"}],
+                "unread": [{"col": c, "state": "모르겠음" if c == "E" else "읽지 않음", "why": "모름"} for c in "ADE"]}}
+V = "변형.xlsx"
+
+
+def variant(root, **fake):
+    """양식 하나를 확정하고, 열 이름이 다른 둘째 표본을 그 양식의 변형으로 시작한다."""
+    c = Case(root)
+    c.do("judge")
+    c.do("confirm")
+    c.p.add_sample(V, xlsx(VROWS, ["표지"]))
+    c.fake(**{**VMAP, **fake})
+    c.r.view(V)
+    c.r.setup(V, "표", "", "", "점검표")
+    c.v = lambda act=None, *a: (act and getattr(c.r, act)(V, *a), c.r.view(V))[1]
+    c.reg = lambda: {str(f.relative_to(c.p.state)): f.read_bytes() for f in (c.p.state / "registry").rglob("*.json")}
+    return c
+
+
+role = lambda v, f: next(r for r in v["state"]["roles"] if r["field"] == f)          # noqa: E731
+
+
+def t_variant(root):
+    """변형은 스키마의 역할로 열을 맞춘다. 사람이 정한 것은 다시 맞춰도 남고, 스키마는 바뀌지 않으며, 원래 양식도 그대로다."""
+    c = variant(root)
+    v = c.v("judge")
+    s = v["state"]
+    assert role(v, "item")["cols"] == ["C"] and role(v, "item")["req"] and role(v, "item")["was"] == ["관리 항목"] and role(v, "spec")["cols"] == [], s["roles"]
+    assert [t for t in s["todo"]] == [{"kind": "role", "field": "spec"}] and not s["blocks"], (s["todo"], s["blocks"])
+    assert [n["col"] for n in s["new"]] == ["A", "D", "E"], s["new"]
+    v = c.v("edit", [{"do": "role", "field": "spec", "cols": ["E"]}])
+    assert role(v, "spec")["cols"] == ["E"] and role(v, "spec")["lock"] and not v["state"]["todo"] and col(v["state"], "E")["ms"][0]["as"] == "text", v["state"]["todo"]
+    v = c.v("judge")
+    assert role(v, "spec")["cols"] == ["E"], "사람이 정한 역할이 다시 맞추니 사라졌다"
+    assert PC.refused(lambda: c.v("edit", [{"do": "col", "col": "A", "as": "meta"}])), "변형에서 스키마를 바꿨다"
+    was = c.reg()
+    v = c.v("confirm")
+    now = c.reg()
+    assert v["done"]["now"] and [k for k in was if now.get(k) != was[k]] == [next(k for k in was if k.endswith("doc_types.json"))] and len(now) == len(was) + 1, [k for k in now if now[k] != was.get(k)]
+    fs = v["forms"]
+    assert [(f["kind"], f["of"], f["sample"], f["here"]) for f in fs] == [("점검표", None, "표본.xlsx", True), ("점검표", "점검표", V, True)] and c.r.form(fs[1]["dt"])["sample"] == V, fs
+    assert {n["name"] for n in c.r.result(V)["nodes"]} >= {"버 높이", "정렬도"}
+    c.fake()                                                             # 원래 양식을 다시 확정해도 변형은 남는다
+    c.do("edit", [{"do": "col", "col": "D", "as": "meta"}])
+    c.do("confirm")
+    assert len(c.view()["forms"]) == 2, "원래 양식을 다시 확정하니 변형이 사라졌다"
+    assert "변형" in PC.refused(lambda: c.do("edit", [{"do": "col", "col": "C", "as": "skip"}]) and c.do("confirm")), "변형이 읽는 역할을 없앴다"
+    assert "변형" in PC.refused(lambda: c.r.unconfirm("표본.xlsx"))
+    assert PC.refused(lambda: c.r.setup(V, "표", "process", "다른 이름")), "확정한 것이 있는데 등록 방법을 바꿨다"
+    v = c.v("unconfirm")
+    assert len(v["forms"]) == 1 and v["forms"][0]["sample"] == "표본.xlsx" and not v["done"] and len(c.reg()) == len(was), v["forms"]
+
+
+def t_variant_need(root):
+    """꼭 있어야 하는 역할이 없으면 변형으로 등록하지 않는다. 이미 등록한 header와 같아도 하지 않는다."""
+    c = variant(root)
+    c.v("judge")
+    v = c.v("edit", [{"do": "role", "field": "item", "cols": []}])
+    assert [b["key"] for b in v["state"]["blocks"]] == ["role|item"] and "관리 항목" in PC.refused(lambda: c.v("confirm")), v["state"]["blocks"]
+    v = c.v("edit", [{"do": "role", "field": "item", "cols": ["B"]}])
+    assert role(v, "process_ref")["cols"] == [] and v["state"]["blocks"][0]["key"] == "role|process_ref", "한 열을 두 역할이 함께 읽는다"
+    v = c.v("edit", [{"do": "role", "field": "item", "cols": ["C", "D"]}, {"do": "role", "field": "process_ref", "cols": ["B"]}])
+    assert role(v, "item")["cols"] == ["C", "D"] and not v["state"]["blocks"], v["state"]["blocks"]
+    assert PC.refused(lambda: c.v("edit", [{"do": "role", "field": "없는 역할", "cols": ["A"]}])) and PC.refused(lambda: c.v("edit", [{"do": "role", "field": "item", "cols": ["ZZ"]}]))
+    v = c.v("undo")
+    assert role(v, "item")["cols"] == ["B"]
+    c.fake()
+    c.p.add_sample("같음.xlsx", xlsx(ROWS, ["표지"]))
+    c.r.view("같음.xlsx")
+    c.r.setup("같음.xlsx", "표", "", "", "점검표")
+    c.r.judge("같음.xlsx")
+    assert "똑같은" in PC.refused(lambda: c.r.confirm("같음.xlsx"))
+
+
+def t_variant_talk(root):
+    """변형의 코파일럿은 역할의 열만 바꾸고, 받아야 바뀐다. 없는 역할을 대면 한 번 더 묻는다."""
+    c = variant(root, talk=[{"answer": "안", "edits": [{"role": "없는 역할", "cols": ["E"]}]}, {"answer": "안", "edits": [{"role": "규격", "cols": ["E"]}]}])
+    assert PC.refused(lambda: c.r.ask(V, "뭐야")), "맞추기 전에 새 양식의 대화를 했다"
+    c.v("judge")
+    v = c.v("ask", "규격은 판정 기준 열이야")
+    assert role(v, "spec")["cols"] == [] and v["chat"][-1]["edit"]["ops"] == [{"do": "role", "field": "spec", "cols": ["E"]}], v["chat"][-1]
+    assert role(c.v("answer", True), "spec")["cols"] == ["E"]
+
+
+TESTS = [t_variant, t_variant_need, t_variant_talk, t_setup, t_judge, t_lock, t_undo, t_carry, t_talk, t_before, t_wire, t_shared, t_result, t_stop, t_confirm, t_same_name, t_empty, t_parent]
 
 
 def main():

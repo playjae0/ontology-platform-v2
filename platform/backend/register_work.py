@@ -20,6 +20,8 @@ from pathlib import Path
 
 import llm
 
+sys.modules.setdefault("register_work", sys.modules[__name__])     # 변형(`register_variant.py`)이 같은 `Bad`, `Work`를 쓰게 한다
+
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
@@ -56,6 +58,8 @@ TALK_SCHEMA = _obj(answer=S, edits={"type": "array", "items": EDIT})
 
 # ---------------------------------------------------------------- 자리
 class Work:
+    schema = None                                           # 변형이면 등록된 스키마. 새 양식은 판정이 초안을 낸다
+
     def __init__(self, job):
         from cli.register import blocks, samples, table
         from core.state import catalog
@@ -74,6 +78,16 @@ class Work:
         from core import paths
         from core.state.config_grammar import read_json
         self.rels = [{"src": p.get("src"), "rel": p.get("rel"), "dst": p.get("dst"), "what": p.get("정의문") or ""} for p in catalog.layer_patterns(read_json(paths.layers(self.layer, "config.json")))]
+
+    def fresh(self, ans, sc):
+        """저장해 둔 답과 초안을 지금 것으로. 판정한 뒤에 문서 종류의 이름을 바꿨을 수 있다."""
+        if sc.get("doc_type"):
+            sc["doc_type"] = self.dt
+        return ans, sc
+
+    def own_slot(self, maps):
+        """이 표본으로 등록한 자리의 이름."""
+        return next((n for n, _p, m in maps if Path(m.get("sample") or "").name == Path(self.file).name), None)
 
     # ---- 뜻
     def heads(self, ans):
@@ -328,12 +342,12 @@ class Work:
             a = {"header": {}, "data": {}}
             self.apply_op(a, {}, {"do": "rows", **r})
             fixed = a
-        ans, sc = self.T._round(self.d, None, fixed=fixed)[:2]
+        ans, sc = self.T._round(self.d, self.schema, fixed=fixed)[:2]
         if ans["more"] or not self.BL.rows_ok(ans, self.s) or not sc:
             raise Bad("header 행을 찾지 못했습니다. 원문에서 header 행 번호를 눌러 정해 주세요.")
         ans = {k: ans[k] for k in ("header", "data", *self.T.NONE)} | {"more": False, "said": [], "fix": []}
         ans["blank"] = [{**x, "approve": ""} for x in ans["blank"]]
-        sc = {**sc, "edges": list(sc.get("edges") or [])}
+        ans, sc = self.fresh(ans, {**sc, "edges": list(sc.get("edges") or [])})
         self.heads(ans)
         un = {x["col"] for x in ans["unread"] if x["state"] == self.T.UNSURE}
         self.raw = {c: {"ms": self.meaning(ans, sc, c), "state": "unsure" if c in un else "read" if any(x["col"] == c for x in ans["columns"]) else "skip"} for c in self.s.cols}
@@ -583,9 +597,16 @@ class Work:
             raise Bad("같은 이름으로 등록한 다른 양식이 있습니다. 「문서 종류」의 이름을 다르게 정해 주세요.")
         if was and was != self.dt:                                        # 이름을 바꿔 다시 확정했다 — 앞 이름으로는 남기지 않는다
             self.unconfirm(was)
-        self.d.name = maps[0][2]["name"] if maps else self.T.new_name(self.dt, self.file, [])
+        slot = self.own_slot(maps) or same or (maps[0][0] if maps else None)                  # 변형이 있어도 제 자리만 바꾼다
+        old = registry.schema_of(self.dt) if len(maps) > 1 else None
+        if old and old != sc:                                             # 변형들은 같은 스키마로 읽는다 — 고친 스키마로도 읽히는지 본다
+            lost = [Path(x.get("sample") or x["name"]).name for n, _p, x in maps if n != slot and any(f not in sc["fields"] and f not in COORD for fs in x["columns"].values() for f in fs)]
+            bad = lost or [b["title"] for b in self.T.Desk(self.dt, self.layer, self.s, Path(self.file), [], old, False, False, None, self.dt, [], {}, [slot]).forms(sc)]
+            if bad:
+                raise Bad(f"이 문서 종류에는 변형이 {len(maps) - 1}개 있고 같은 역할을 함께 씁니다. 이렇게 고치면 그 변형을 읽을 수 없게 됩니다: {', '.join(bad[:3])}")
+        self.d.name = next((m["name"] for n, _p, m in maps if n == slot), None) or self.T.new_name(self.dt, self.file, [])
         m, _b = self.check(ans, sc, dec)
-        self.T.confirm(self.dt, self.layer, m, sc, "화면에서 확정", self.file, slots=[n for n, _p, _m in maps])
+        self.T.confirm(self.dt, self.layer, m, sc, "화면에서 확정", self.file, slots=[slot] if slot else [])
         e = registry.lookup(self.dt)
         if not e or not registry.schema_of(self.dt) or not self.T._maps_of(self.dt):          # 「등재」 글이 아니라 파일로 확인한다
             raise Bad("확정한 내용이 저장되지 않았습니다. 담당 개발자에게 전해 주세요.")
@@ -594,6 +615,9 @@ class Work:
     @staticmethod
     def unconfirm(dt):
         from core.state import registry
+        n = len(registry.variants_of(dt))
+        if n > 1:
+            raise Bad(f"이 양식에 딸린 변형이 {n - 1}개 있습니다. 변형의 등록을 먼저 취소해 주세요.")
         if registry.ingested_docs(dt):
             raise Bad("이 양식으로 넣은 문서가 있어 확정을 취소할 수 없습니다.")
         for _n, p, _m in __import__("cli.register.table", fromlist=["table"])._maps_of(dt):
@@ -724,15 +748,18 @@ def run(job):
         return {"guess": guess(job)}
     if act == "pretalk":
         return {"talk": pretalk(job)}
-    w = Work(job)
+    if job.get("base"):
+        from register_variant import Variant
+        w = Variant(job)
+    else:
+        w = Work(job)
     dec = dict(job.get("dec") or {})
     notes = job.get("notes")
     if act == "judge":
         ans, sc, notes = w.judge(dec)
     else:
         ans, sc = copy.deepcopy(job["draft"]["ans"]), copy.deepcopy(job["draft"]["sc"])
-        if sc.get("doc_type"):                                            # 판정한 뒤에 문서 종류의 이름을 바꿨을 수 있다
-            sc["doc_type"] = w.dt
+        ans, sc = w.fresh(ans, sc)
         w.heads(ans)
         if act == "talk":
             return {"talk": w.talk(ans, sc, dec, job["text"], job.get("pick"), job.get("past") or [])}

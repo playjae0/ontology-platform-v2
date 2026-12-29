@@ -72,6 +72,25 @@ def choose(file):
     return sel, None
 
 
+def near(file):
+    """등록한 표 양식마다 이 문서와 얼마나 겹치나 — 가까운 것부터. 고르는 것은 사람이다."""
+    from cli.parse import load_adapter
+    from cli.register.table import _maps_of
+    from core.state import registry, store
+    from parser import preflight, reader
+    shs = [s for s in reader.read(str(file)).get("sheets") or [] if s.get("state", "visible") == "visible" and s.get("cells")]
+    out = []
+    for dt in store.read(store.DOC_TYPES, {}):
+        for slot, p, m in _maps_of(dt):
+            ad = load_adapter(str(p))
+            for s in shs:
+                f = preflight.match(ad, s)
+                out.append({"dt": dt if slot == registry.BASE_VARIANT else f"{dt}@{slot}", "of": dt, "sheet": s.get("name"), "hit": f["overlap"], "all": sum(1 for x in m["header_labels"] if x),
+                            "gone": f["gone"], "new": f["new"]})
+    out.sort(key=lambda x: (-x["hit"] / max(1, x["all"] + len(x["new"])), x["dt"]))
+    return [x for i, x in enumerate(out) if x["dt"] not in {y["dt"] for y in out[:i]}]
+
+
 def parse(file, sel, coord):
     from cli.doc_coord import Named
     from cli.parse import load_adapter
@@ -138,7 +157,7 @@ def read(job):
     nodes = tree()
     sel, no = choose(job["file"])
     if no:
-        return {"form": None, "no": no, "tree": nodes}
+        return {"form": None, "no": {**no, "near": near(job["file"]) if Path(job["file"]).suffix.lower() in (".xlsx", ".xlsm") else []}, "tree": nodes}
     sug, part = tagger.suggest_doc_coord(Path(job["file"]).name, doc_coord._nodes(), sheets=[sel["sheet"]])
     coord = job["coord"] if "coord" in job else sug
     if coord and coord not in {n["id"] for n in nodes}:
@@ -154,7 +173,7 @@ def read(job):
     rows = [{"row": _row(r["source_locator"]), "ref": r.get("process_ref"), "group": r.get("process_group"), "key": held.get(_row(r["source_locator"])),
              "empty": not (r.get("process_ref") or r.get("process_group"))} for r in env["records"]]
     return {"no": None, "tree": nodes, "coord": coord, "suggest": sug, "names": names, "rows": rows, "layout": layout(job["file"], sel), "doc_id": sel["doc_id"],
-            "form": {"dt": sel["doc_type"], "layer": (registry.schema_of(sel["doc_type"]) or {}).get("layer"), "sheet": sel["sheet"],
+            "form": {"dt": sel["doc_type"], "layer": (registry.schema_of(sel["doc_type"]) or {}).get("layer"), "sheet": sel["sheet"], "variant": (sel.get("basis") or {}).get("variant", registry.BASE_VARIANT) != registry.BASE_VARIANT,
                      "new": (sel.get("basis") or {}).get("new") or []}}
 
 

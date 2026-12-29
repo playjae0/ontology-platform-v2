@@ -48,7 +48,7 @@ function setup() {
     <label>문서<select id="which"><option value="">문서 목록</option>${V.docs.map(d => `<option ${d.name === V.name ? 'selected' : ''} value="${esc(d.name)}">${esc(d.name)}${d.put ? ` (${d.put.in}/${d.put.rows}행 들어감)` : ''}</option>`).join('')}</select></label>
     ${B('id="up"', '문서 올리기')}
     ${V.name && f ? `<label ${V.suggest && V.coord === V.suggest ? 'class="got"' : ''}>이 문서의 공정<select id="coord"><option value="">정하지 않음</option>${V.tree.filter(t => t.depth < 2 || t.id === V.coord).map(t => `<option value="${esc(t.id)}" ${t.id === V.coord ? 'selected' : ''}>${'　'.repeat(t.depth)}${esc(t.name)}</option>`).join('')}</select></label>
-      <span class="sub">양식 ${esc(f.dt)} · 정보층 ${esc(f.layer)} · 시트 ${esc(f.sheet)}${V.suggest && V.coord === V.suggest ? '<br>공정은 파일이나 시트 이름에서 찾았습니다. 다르면 바꾸세요.' : ''}</span>` : ''}
+      <span class="sub">양식 ${esc(f.dt)}${f.variant ? '의 변형' : ''} · 정보층 ${esc(f.layer)} · 시트 ${esc(f.sheet)}${V.suggest && V.coord === V.suggest ? '<br>공정은 파일이나 시트 이름에서 찾았습니다. 다르면 바꾸세요.' : ''}</span>` : ''}
     ${V.name && !V.put ? B('id="dropd"', '목록에서 빼기') : ''}</div></form>`;
 }
 function tools() {
@@ -69,6 +69,7 @@ function sheet() {
       ${V.samples.length ? `<h2>양식 등록에 쓴 표본</h2>${V.samples.map(s => `<div class="one"><span>${esc(s)}</span>${B(`data-take="${esc(s)}"`, '이 표본을 문서로 넣기')}</div>`).join('')}` : ''}</div>`;
     return;
   }
+  if (V.no?.near?.length) { noForm(D); return; }
   if (V.no) { D.innerHTML = `<div class="problem"><b>${esc(V.no.why)}</b>이 문서로 양식을 등록하면 넣을 수 있습니다.<details><summary>자세히</summary><pre>${esc(V.no.raw)}</pre></details></div><p><a class="go" href="/register">양식 등록으로</a></p>`; return; }
   const s = G?.sheets.find(x => x.name === V.form.sheet); if (!s) { D.innerHTML = ''; return; }
   const old = D.querySelector('.gridbox'), at = old && [old.scrollTop, old.scrollLeft];
@@ -78,6 +79,34 @@ function sheet() {
   D.innerHTML = Sheet.html(s, {hideR: new Set(gone('top')), hideC: new Set([...gone('skip'), ...gone('meta'), ...gone('none')]), row: r => { const k = by[r]; if (!k) return {}; const w = where(k); return {cls: `k-${w}${hot && k.key === hot ? ' lit2' : ''}`, tag: {hold: '보류', out: '제외'}[w]}; }})
     + `<p class="sub cuts">${Object.keys(cut).filter(k => cut[k].length).map(k => B(`data-show="${k}" aria-pressed="${show[k]}"`, `${say[k](cut[k].length)} ${show[k] ? '숨기기' : '보이기'}`)).join('')} 색이 없는 행은 header이거나 읽지 않는 행입니다.</p>`;
   const now = D.querySelector('.gridbox'); if (at) [now.scrollTop, now.scrollLeft] = at;
+}
+// 맞는 양식이 없을 때: 어느 양식의 변형인지, 새 양식인지 사람이 고른다. 가까운 순서로 모두 보인다
+let F = null;
+function noForm(D) {
+  if (!F) { F = []; fetch('/api/register', {cache: 'no-store'}).then(r => r.json()).then(d => { F = d.forms || []; if (V.no) render(); }).catch(() => {}); }
+  const by = {}; V.no.near.forEach(x => { (by[x.of] ??= []).push(x); });
+  const say = x => `이 문서의 열 ${x.hit + x.new.length}개 가운데 이름이 같은 것 ${x.hit}개`, list = (t, a) => a.length ? `<dt>${t} ${a.length}개</dt><dd>${esc(a.map(s => s.replace(/\s+/g, ' ')).join(', '))}</dd>` : '';
+  const card = ([dt, xs], i) => { const f = F.find(x => x.dt === dt), x = xs[0];
+    return `<div class="card"><div class="t"><b>${esc(f?.kind || dt)}</b>${i === 0 && x.hit ? '<span class="tag">이름이 가장 많이 같음</span>' : ''}<span class="sub">${say(x)}${f?.sample ? ` · 표본 ${esc(f.sample)}` : ''}${xs.length > 1 ? ` · 변형 ${xs.length - 1}개 있음` : ''}</span></div>
+      <div class="a">${B(`data-roles="${esc(dt)}"`, '역할 보기')}${B(`data-as="${esc(dt)}" data-sheet="${esc(x.sheet)}"`, '이 양식의 변형으로 맞추기', true)}</div>
+      <details class="more"><summary>다른 열 보기</summary><dl>${list('이 문서에만 있는 이름', x.new)}${list('등록한 양식에만 있는 이름', x.gone)}</dl></details></div>`; };
+  const s = G?.sheets.find(x => x.name === V.no.near[0].sheet);
+  D.innerHTML = `<div class="pickform"><h2>이 문서와 열 이름이 똑같은 양식이 없습니다. 어떻게 등록할까요?</h2>
+    <p class="sub">같은 종류의 문서인데 열 이름이나 순서만 다르면 <b>변형</b>입니다. 열 이름이 달라도 역할이 같으면 되고, 역할마다 맞는 열은 다음 화면에서 LLM이 찾고 직접 고칩니다. 한 번 등록하면 같은 header의 문서는 묻지 않고 읽습니다.</p>
+    ${Object.entries(by).map(card).join('')}
+    <div class="card"><div class="t"><b>새 양식으로 등록</b><span class="sub">위의 어느 것과도 종류가 다르거나, 등록한 역할에 없는 새 정보를 꼭 넣어야 할 때</span></div><div class="a">${B('data-as=""', '새 양식으로 등록')}</div></div></div>
+    ${s ? Sheet.html(s) : ''}`;
+}
+async function rolesBox(dt) {
+  const D = $('dlg'); let f; try { const r = await fetch('/api/register/form?dt=' + encodeURIComponent(dt), {cache: 'no-store'}); f = await r.json(); if (!r.ok) throw Error(f.why); } catch (e) { f = null; note = e.message; return render(); }
+  const W = {coord: '공정과 적용 범위', kind: '이름', point: '이름', value: '값', text: '글', meta: '문서 정보'}, by = {}; f.cols.forEach(c => c.ms.forEach(m => { (by[W[m.as]] ??= new Set()).add(c.head.replace(/\s+/g, ' ')); }));
+  D.innerHTML = `<div class="pickbox"><div class="top"><h2>이 양식에서 읽는 역할</h2>${B('data-close="1"', '닫기')}</div><dl class="rolelist">${Object.values(W).filter((w, i, a) => a.indexOf(w) === i && by[w]).map(w => `<dt>${w}</dt><dd>${esc([...by[w]].join(', '))}</dd>`).join('')}</dl><p class="sub">표본 ${esc(f.sample)}에서 읽은 열의 이름입니다.</p></div>`;
+  D.onclick = e => { if (e.target === D || e.target.closest('[data-close]')) D.close(); }; D.showModal();
+}
+async function handOver(base, sheet) {                                    // 문서를 양식 등록 화면으로 넘긴다. 다시 올리지 않는다
+  if (busy) return; const name = V.name; busy = '양식 등록 화면으로 넘기는 중입니다.'; note = ''; render(); let d;
+  try { d = await (await fetch('/api/register/take', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({name, base: base || null, sheet: sheet || null})})).json(); } catch { d = {ok: false, why: '서버와 연결이 끊겼습니다.'}; }
+  if (d.ok) location.href = '/register#' + encodeURIComponent(name); else { busy = ''; note = d.why; render(); }
 }
 function where(r) {
   if (r.empty) return 'hold';
@@ -155,6 +184,8 @@ document.addEventListener('click', e => {
   else if (s.open) open(s.open);
   else if (s.take) post('add', {name: s.take}, '문서를 가져오는 중입니다.').then(d => d.ok && open(d.out.name));
   else if (b.id === 'dropd') { if (confirm(`「${V.name}」을 목록에서 뺄까요? 정한 이름도 지워집니다.`)) post('drop', {}).then(d => d.ok && open()); }
+  else if ('as' in s) handOver(s.as, s.sheet);
+  else if (s.roles) rolesBox(s.roles);
   else if (s.show) { show[s.show] = !show[s.show]; render(); }
   else if (b.id === 'put') post('put', {}, '그래프에 넣는 중입니다. 이름이 비슷한 값은 LLM이 같은 것인지 판단합니다. 1분쯤 걸릴 수 있습니다.');
   else if (b.id === 'undo') { if (confirm('방금 넣은 것을 되돌릴까요? 정한 이름은 남아 있어 다시 고칠 수 있습니다.')) post('undo', {}, '되돌리는 중입니다.'); }
