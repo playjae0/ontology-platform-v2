@@ -1,0 +1,209 @@
+# -*- coding: utf-8 -*-
+"""문서 인입의 서버 쪽 시험 — 레포의 샘플 층과 지어낸 표로 본다. 양식 등록의 답은 가짜다(`register_fake.py`). 읽기와 넣기는 엔진을 실제로 돌리고, LLM은 부르지 않는다.
+
+    python platform/tools/ingest_check.py [이름의 일부 ...]      적으면 그 시험만
+"""
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import sys
+import tempfile
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import prepare_check as PC  # noqa: E402
+import register_check as RC  # noqa: E402
+import ingesting as IG  # noqa: E402
+
+DOC = "점검표.xlsx"
+HEAD = RC.ROWS[:2]
+
+
+class Case:
+    """양식 하나를 확정한 프로젝트. 만드는 데 오래 걸려 한 번 만들어 복사해 쓴다."""
+    base = None
+
+    def __init__(self, root, rows):
+        shutil.copytree(Case.base, root / "p")
+        self.p = PC.PJ.Project(root / "p", PC.system, PC.env_of(None), live=None, repo=PC.ROOT)
+        self.i = IG.Ingest(self.p)
+        self.i.add(DOC, RC.xlsx([*HEAD, *rows], ["표지"]))
+        self.v = self.view()
+
+    @staticmethod
+    def make(root):
+        c = RC.Case(root)
+        c.do("judge")
+        c.do("confirm")
+        Case.base = root / "p"
+        i = IG.Ingest(c.p)
+        i.add(DOC, RC.xlsx([*HEAD, ["노칭", "폭", "1", None]], ["표지"]))
+        Case.tree = i.view(DOC)["tree"]
+        i.drop(DOC)
+
+    def view(self):
+        self.v = self.i.view(DOC)
+        return self.v
+
+    def do(self, act, *a):
+        getattr(self.i, act)(DOC, *a)
+        return self.view()
+
+    def key(self, name):
+        return next(x["key"] for x in self.v["names"] if x["surface"] == name)
+
+    def graph(self):
+        g = [json.loads(f.read_text(encoding="utf-8")) for f in sorted((self.p.state / "data").glob("*/graph.json"))]
+        return [n for x in g for n in x["nodes"].values()], [e for x in g for e in x["edges"]]
+
+    def files(self):
+        return {str(f.relative_to(self.p.root)): f.read_bytes() for d in ("state/layers", "state/data", "state/registry", "draft") for f in (self.p.root / d).rglob("*") if f.is_file() and f.suffix != ".lock"}
+
+
+def seeds(c, depth):
+    return [t for t in c.v["tree"] if t["depth"] == depth]
+
+
+def t_read(root):
+    """읽기만 해서는 아무것도 바뀌지 않는다. 골격에 있는 이름은 묻지 않고, 없는 이름만 행과 함께 보인다."""
+    c = Case(root, [["노칭", "버 높이", "12", None], ["처음 보는 공정", "폭", "80", None], ["처음 보는 공정", "길이", "90", None]])
+    was = c.files()
+    c.i.save(DOC, {**c.i.load(DOC), "read": None})
+    v = c.view()
+    assert c.files() == was, "읽기만 했는데 상태가 바뀌었다"
+    assert [(x["surface"], x["rows"]) for x in v["names"]] == [("처음 보는 공정", [4, 5])], v["names"]
+    assert v["count"] == {"rows": 3, "in": 1, "hold": 2, "out": 0, "names": 1, "todo": 0, "empty": 0} and not v["put"], v["count"]
+
+
+def t_put(root):
+    """맞는 행만 들어가고 나머지는 보류로 남는다. 센 수는 그래프와 같고, 이어서 정하면 남은 행도 들어간다."""
+    c = Case(root, [["노칭", "버 높이", "12", None], ["새공정가", "폭", "80", None], ["새공정나", "길이", "90", None], ["새공정다", "두께", "70", None]])
+    n0 = len(c.graph()[0])
+    v = c.do("put")
+    r = v["put"]["result"]
+    assert r["in"] == [3] and r["left"] == [4, 5, 6], r
+    ns, _es = c.graph()
+    assert len(ns) == n0 + 1 == n0 + sum(r["nodes"].values()), (n0, len(ns), r)
+    top = seeds(c, 0)[0]["id"]
+    c.do("pick", [c.key("새공정가")], "new", top)
+    c.do("pick", [c.key("새공정나")], "out")
+    v = c.do("put")
+    r = v["put"]["result"]
+    assert r["in"] == [3, 4] and r["left"] == [5, 6], r
+    new = next(n for n in c.graph()[0] if n["canonical"].endswith("새공정가") and n["category"] == "Process")
+    assert new["status"] == "auto", "새 공정이 골격에 바로 올라갔다"
+    assert {x["surface"]: x["kind"] for x in v["names"]} == {"새공정나": "out", "새공정다": "name"} and v["count"]["todo"] == 0, v["names"]
+
+
+def t_empty(root):
+    """공정 칸이 빈 행은 들어갈 행으로 세지 않는다. 문서의 공정을 정하면 이미 넣은 문서도 그 행이 들어갈 행이 되고 「다시 넣기」가 켜진다(넣기까지는 LLM이 있어야 한다)."""
+    top = next(t["id"] for t in Case.tree if t["depth"] == 0 and sum(x["up"] == t["id"] for x in Case.tree) >= 4)
+    some = [t["name"] for t in Case.tree if t["up"] == top][:4]
+    c = Case(root, [[None, "버 높이", "12", None], *([x, y, "80", None] for x, y in zip(some, ("폭", "길이", "두께", "각도")))])
+    assert c.v["count"]["in"] == 4 and c.v["count"]["empty"] == c.v["count"]["hold"] == 1, c.v["count"]
+    v = c.do("put")
+    assert v["put"]["result"]["in"] == [4, 5, 6, 7] and v["count"]["todo"] == 0, v["put"]
+    v = c.do("coord", top)
+    assert v["count"]["in"] == 5 and v["count"]["todo"] == 1, v["count"]
+
+
+def t_learn(root):
+    """「같은 공정」으로 정한 이름은 준비 화면에서 다시 적용해도 남고, 다음 문서에서는 묻지 않는다."""
+    c = Case(root, [["엔씨라인", "버 높이", "12", None]])
+    to = next(t["id"] for t in c.v["tree"] if "노칭" in [t["name"], *t["aliases"]])
+    c.do("pick", [c.key("엔씨라인")], "same", to)
+    v = c.do("put")
+    assert v["put"]["result"]["in"] == [3] and not v["names"], v["put"]
+    assert not c.p.view()["dirty"], "넣고 나니 준비 화면에 고친 것이 있다고 나온다"
+    key = next(k for k in c.p.items() if k.startswith("skeleton:"))
+    c.p.save(key, c.p.items()[key].rstrip() + "\n\n")
+    c.p.apply(c.p.check()["sha"])
+    c.i.add("둘째.xlsx", RC.xlsx([*HEAD, ["엔씨라인", "폭", "80", None]], ["표지"]))
+    assert not c.i.view("둘째.xlsx")["names"], "다시 적용하니 정한 이름이 사라졌다"
+
+
+def t_undo(root):
+    """방금 넣은 것을 되돌리면 그래프, 골격, 초안이 넣기 전과 똑같다. 정한 이름은 남는다. 그 뒤에 바뀐 것이 있으면 되돌리지 않는다."""
+    c = Case(root, [["엔씨라인", "버 높이", "12", None], ["새공정가", "폭", "80", None]])
+    was = c.files()
+    c.do("pick", [c.key("엔씨라인")], "same", next(t["id"] for t in c.v["tree"] if "노칭" in [t["name"], *t["aliases"]]))
+    assert c.do("put")["undo"] and c.files() != was
+    v = c.do("undo")
+    assert c.files() == was, [k for k in was if c.files().get(k) != was[k]]
+    assert not v["put"] and not v["undo"] and v["count"]["todo"] == 1, v["count"]
+    assert c.do("put")["put"]["result"]["in"] == [3], "되돌린 뒤 다시 넣으니 정한 이름이 빠졌다"
+    c.p.apply(c.p.check()["sha"])
+    assert not c.view()["undo"] and PC.refused(lambda: c.i.undo(DOC))
+
+
+def t_fail(root):
+    """넣다가 실패하면 넣기 전과 똑같다."""
+    c = Case(root, [["엔씨라인", "버 높이", "12", None]])
+    c.do("pick", [c.key("엔씨라인")], "same", seeds(c, 0)[0]["id"])
+    d = c.i.load(DOC)
+    d["picks"]["없는 것"] = {"do": "same", "to": "없는 공정", "surface": "아무거나", "up": None, "kind": "name", "why": ""}
+    d["read"]["names"].append({"key": "없는 것", "kind": "name", "surface": "아무거나", "rows": [], "up": None, "groups": []})
+    c.i.save(DOC, d)
+    was = c.files()
+    assert "아무거나" in PC.refused(lambda: c.i.put(DOC))
+    assert c.files() == was and not (c.p.root / "applying.json").exists(), "실패했는데 바뀐 것이 남았다"
+
+
+def t_guard(root):
+    """맞는 양식이 없으면 넣지 않는다. 원본은 덮어쓰지 않는다. 골격에 없는 곳을 고를 수 없다."""
+    c = Case(root, [["새공정가", "버 높이", "12", None]])
+    assert PC.refused(lambda: c.i.add(DOC, RC.xlsx([*HEAD, ["노칭", "x", "1", None]], ["표지"])))
+    assert PC.refused(lambda: c.i.pick(DOC, [c.key("새공정가")], "same", "없는 공정"))
+    deep = max(c.v["tree"], key=lambda t: t["depth"])
+    assert "더 만들 수 없습니다" in PC.refused(lambda: c.i.pick(DOC, [c.key("새공정가")], "new", deep["id"]))
+    c.i.add("다른양식.xlsx", RC.xlsx([["이름", "나이"], ["가", "1"]]))
+    v = c.i.view("다른양식.xlsx")
+    assert v["no"] and "python" not in v["no"]["raw"] and not v["form"] and PC.refused(lambda: c.i.put("다른양식.xlsx")), v["no"]
+    c.i.drop("다른양식.xlsx")
+    c.i.add("빈칸.xlsx", RC.xlsx([*HEAD, [None, "폭", "1", None], ["노칭", "길이", "2", None]], ["표지"]))      # 등록 때보다 빈 칸이 크게 많다
+    v = c.i.view("빈칸.xlsx")
+    assert "많이 달라" in v["no"]["why"] and "python" not in v["no"]["raw"] and PC.refused(lambda: c.i.put("빈칸.xlsx")), v["no"]
+    c.i.drop("빈칸.xlsx")
+    assert c.i.docs() == [DOC]
+
+
+def t_talk(root):
+    """코파일럿의 안은 사람이 받아야 정해진다. 골격에 없는 번호를 댄 안은 버린다(가짜 답)."""
+    c = Case(root, [["새공정가", "버 높이", "12", None], ["새공정나", "폭", "80", None]])
+    IG.llm.ready = lambda _p: True
+    IG.llm.ask = lambda *_a, **_k: {"answer": "안입니다.", "picks": [{"no": 1, "do": "new", "to": "1", "why": "가"}, {"no": 2, "do": "same", "to": "99999", "why": "나"}]}
+    v = c.do("ask", "추천해 줘")
+    assert not v["picks"] and list(v["chat"][-1]["edit"]["picks"]) == [c.key("새공정가")], v["chat"][-1]
+    v = c.do("answer", True)
+    assert v["picks"][c.key("새공정가")]["do"] == "new" and v["chat"][-1]["edit"]["state"] == "done"
+
+
+TESTS = [t_read, t_put, t_empty, t_learn, t_undo, t_fail, t_guard, t_talk]
+
+
+def main():
+    def one(t):
+        with tempfile.TemporaryDirectory(prefix="ingc_", ignore_cleanup_errors=True) as d:
+            try:
+                t(Path(d))
+                return t, None
+            except Exception:                                             # noqa: BLE001
+                import traceback
+                return t, traceback.format_exc()
+    with tempfile.TemporaryDirectory(prefix="ingb_", ignore_cleanup_errors=True) as d:
+        Case.make(Path(d))
+        with ThreadPoolExecutor(min(4, os.cpu_count() or 1)) as ex:
+            out = list(ex.map(one, [t for t in TESTS if not sys.argv[1:] or any(a in t.__name__ for a in sys.argv[1:])]))
+    for t, err in out:
+        print("실패" if err else "통과", "·", (t.__doc__ or t.__name__).split("\n")[0], *([err] if err else []))
+    bad = sum(bool(e) for _t, e in out)
+    print(f"{len(out) - bad}/{len(out)}, 등록과 코파일럿의 답은 가짜다")
+    return int(bool(bad))
+
+
+if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")
+    sys.exit(main())

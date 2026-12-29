@@ -92,6 +92,10 @@ class Register:
         d["form"] = now
         return now
 
+    def _cfg(self):
+        """판정이 기대는 설정의 지문 — 정보층 설정. 골격의 이름은 넣는 문서마다 늘어나고 판정에 쓰이지 않으므로 뺀다."""
+        return self.P.sha({k: t for k, t in self.P.applied().items() if not k.startswith("skeleton:")})
+
     def _need_llm(self):
         if not self.P.view()["llm"]:
             raise Refused("LLM이 연결되어 있지 않아 판정할 수 없습니다.")
@@ -119,10 +123,10 @@ class Register:
         if d.get("draft") and d["state"].get("v") != STATE_V:       # 앞 판의 화면이 저장한 초안 — 정한 것은 그대로 두고 보이는 꼴만 새로 만든다
             d.update({k: v for k, v in self.work(name, "edit", d, ops=[]).items() if k in KEEP})
             self.save(name, d)
-        sha = P.sha(applied)
+        sha = self._cfg()
         out = {**base, "name": name, **{k: d.get(k) for k in ("sheets", "setup", "guess", "state", "notes", "chat", "rev", "form", "runs")},
                "rows": (d.get("dec") or {}).get("rows") if not d.get("state") else None,
-               "undo": [x["what"] for x in d["undo"][-1:]], "stale": bool(d.get("state")) and d.get("cfg") != sha}
+               "undo": [x["what"] for x in d["undo"][-1:]], "stale": bool(d.get("state")) and d.get("cfg") not in (sha, P.sha(applied))}
         out["done"] = {"at": d["done"]["at"], "now": d["done"]["key"] == self._key(d)} if d.get("done") else None
         out["guide"] = guide(out)
         return out
@@ -179,7 +183,7 @@ class Register:
         d["runs"] = [x for x in d.get("runs") or [] if x["model"] != m] + [      # 모델마다 마지막 판정(사람이 고친 것을 덮기 전)을 견주어 볼 수 있게 둔다
             {"model": m, "at": time.strftime("%m-%d %H:%M"), "secs": round(time.time() - t0), "in": use[0], "out": use[1], "rows": out["raw_rows"], "cols": out["raw"]}]
         self._put(name, d, out, "다시 판정")
-        d["cfg"] = self.P.sha(self.P.applied())
+        d["cfg"] = self._cfg()
         self.save(name, d)
 
     def _spent(self):
@@ -278,7 +282,7 @@ class Register:
     def confirm(self, name):
         with self.P.lock:
             d = self._judged(name)
-            if d.get("cfg") != self.P.sha(self.P.applied()):
+            if d.get("cfg") not in (self._cfg(), self.P.sha(self.P.applied())):
                 raise Refused("판정한 뒤에 정보층 설정이 바뀌었습니다. 다시 판정한 뒤 확정해 주세요.")
             was = (d.get("done") or {}).get("dt")
             out = self._run(name, "confirm", d, was=was)
@@ -376,7 +380,7 @@ def guide(v):
         return {"now": "판정한 뒤에 정보층 설정이 바뀌었습니다.", "todo": "「다시 판정」을 눌러 주세요. 직접 정한 것은 그대로 남습니다.", "target": "judge"}
     b, t = len(st["blocks"]), sum(len(x.get("cols") or [1]) for x in st["todo"])
     if (v.get("done") or {}).get("now"):
-        return {"now": "이 양식을 확정했습니다.", "todo": "읽는 방법이 저장되었습니다. 문서를 넣는 화면은 아직 만들지 않았습니다. 여기서 고치면 다시 확정해야 바뀝니다.", "target": "result"}
+        return {"now": "이 양식을 확정했습니다.", "todo": "읽는 방법이 저장되었습니다. 「문서 인입으로」를 누르면 이 양식의 문서를 넣을 수 있습니다. 여기서 고치면 다시 확정해야 바뀝니다.", "target": "result"}
     if b or t:
         say = ", ".join(x for x in (f"막힌 것 {b}개" if b else "", f"확인할 것 {t}개" if t else "") if x)
         return {"now": f"판정했습니다. {say}가 남았습니다.", "todo": "header 행이 맞는지 먼저 보고, 표 위의 「다음」을 눌러 빨간 표시를 차례로 정해 주세요. 열 머리나 행 번호를 누르면 언제든 바꿀 수 있고, 여기에 말로 적어도 됩니다. 다 정하지 않아도 「결과 보고 확정」을 누르면 지금 상태의 결과를 보고 확정할 수 있습니다.", "target": "todo"}

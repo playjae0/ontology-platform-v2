@@ -543,14 +543,62 @@ class Project:
         mark = self.root / "applying.json"
         m = _read(mark)
         if m and (self.root / "history" / m["id"]).is_dir():
-            self._restore(self.root / "history" / m["id"])
+            self.restore(self.root / "history" / m["id"])
         mark.unlink(missing_ok=True)
 
-    def _restore(self, bak):
-        for d in ("layers", "data"):
+    def backup(self, tail="", dirs=("layers", "data")):
+        """상태를 바꾸기 전의 사본. 바꾸는 동안 표시를 남겨, 도중에 꺼지면 다음에 켤 때 되돌린다(`_recover`)."""
+        bak = self.root / "history" / (time.strftime("%Y%m%dT%H%M%S") + tail)
+        bak.mkdir(parents=True, exist_ok=False)
+        for d in dirs:
+            if (self.state / d).is_dir():
+                shutil.copytree(self.state / d, bak / d)
+        (self.root / "applying.json").write_text(json.dumps({"id": bak.name}), encoding="utf-8")
+        return bak
+
+    def unmark(self):
+        (self.root / "applying.json").unlink(missing_ok=True)
+
+    def restore(self, bak):
+        for d in ("layers", "data", "registry"):
+            if d == "registry" and not (bak / d).is_dir():       # 준비 화면의 적용은 등록한 양식을 바꾸지 않는다
+                continue
             shutil.rmtree(self.state / d, ignore_errors=True)
             if (bak / d).is_dir():
                 shutil.copytree(bak / d, self.state / d)
+
+    def learn(self, names, back=False):
+        """문서를 넣으며 정한 「같은 공정의 다른 표기」를 골격 초안에도 넣는다(`back`이면 뺀다). 넣지 않으면 다음 적용 때 사라진다."""
+        def put(text, mine):
+            d = _parse(text)[0]
+            if not isinstance(d, dict):
+                return text                                      # 고치는 중이라 형식이 깨진 글은 건드리지 않는다
+            al = d.setdefault("ALIASES", {})
+            for x in mine:
+                have = al.setdefault(x["to"], [])
+                if back and x["name"] in have:
+                    have.remove(x["name"])
+                elif not back and x["name"] not in have:
+                    have.append(x["name"])
+                if not have:
+                    del al[x["to"]]
+            return json.dumps(d, ensure_ascii=False, indent=2) + "\n"
+        by = {}
+        for x in names:
+            by.setdefault(f"skeleton:{x['layer']}", []).append(x)
+        with self.lock:
+            items, app, p = self.items(), self.applied(), self.root / "undo.json"
+            past = _read(p) or []
+            for k, mine in by.items():
+                if k in items:
+                    self._write(k, put(items[k], mine))
+                    if _parse(self.items()[k])[0] == _parse(app.get(k) or "null")[0]:
+                        self._write(k, app[k])                   # 고치던 것이 없으면 적용된 글과 똑같이 둔다
+                for x in past:
+                    if k in x["items"]:
+                        x["items"][k] = put(x["items"][k], mine)
+            if past and by:
+                p.write_text(json.dumps(past, ensure_ascii=False), encoding="utf-8")
 
     def apply(self, sha):
         """사람이 본 그 검사 결과만 적용한다. 실패하면 직전 상태로 되돌린다."""
@@ -558,14 +606,7 @@ class Project:
             items = self.items()
             if not self.last or not self.last["ok"] or self.last["sha"] != sha or self.sha(items) != sha:
                 raise Refused("검사한 뒤에 내용이 바뀌었습니다. 다시 검사하고 적용하세요.")
-            hid = time.strftime("%Y%m%dT%H%M%S")
-            bak = self.root / "history" / hid
-            bak.mkdir(parents=True, exist_ok=False)
-            for d in ("layers", "data"):
-                if (self.state / d).is_dir():
-                    shutil.copytree(self.state / d, bak / d)
-            mark = self.root / "applying.json"
-            mark.write_text(json.dumps({"id": hid}), encoding="utf-8")
+            bak = self.backup()
             why, out, before = None, "", self._before()
             try:
                 shutil.rmtree(self.state / "layers", ignore_errors=True)
@@ -576,10 +617,10 @@ class Project:
             except Exception as e:                       # noqa: BLE001 — 어떤 실패든 되돌린 뒤 알린다
                 why = f"{type(e).__name__}: {e}"
             if why:
-                self._restore(bak)
-                mark.unlink(missing_ok=True)
+                self.restore(bak)
+                self.unmark()
                 raise Refused(f"적용하지 못해 직전 상태로 되돌렸습니다. {why}")
-            mark.unlink(missing_ok=True)
+            self.unmark()
             self._reset_draft(self.applied())             # 엔진이 공통 설정을 맞춰 적었을 수 있다
             (self.root / "undo.json").unlink(missing_ok=True)
             self.last = None
@@ -676,21 +717,25 @@ class Project:
         d = self.root / "samples"
         return [p.name for p in sorted(d.iterdir()) if SAMPLE.match(p.name)] if d.is_dir() else []
 
-    def add_sample(self, name, raw):
-        """표본 문서를 프로젝트에 둔다. 엔진의 리더로 열리는 것만 받는다."""
+    def check_book(self, name, raw):
+        """올린 엑셀이 엔진의 리더로 열리는지 보고, 쓸 파일 이름을 돌려준다."""
         name = Path(str(name).replace("\\", "/")).name
         if not SAMPLE.match(name):
             raise Refused("엑셀 파일(.xlsx, .xlsm)만 넣을 수 있습니다.")
-        d = self.root / "samples"
-        d.mkdir(exist_ok=True)
         tmp = Path(tempfile.mkdtemp(prefix="onto_sample_")) / name
         try:
             tmp.write_bytes(raw)
             if not (self._grid(tmp) or {}).get("sheets"):
                 raise Refused("엑셀 파일로 열리지 않습니다. 암호가 걸렸거나 보안 문서인지 확인하세요.")
-            shutil.copyfile(tmp, d / name)
         finally:
             shutil.rmtree(tmp.parent, ignore_errors=True)
+        return name
+
+    def add_sample(self, name, raw):
+        """표본 문서를 프로젝트에 둔다."""
+        name = self.check_book(name, raw)
+        (self.root / "samples").mkdir(exist_ok=True)
+        (self.root / "samples" / name).write_bytes(raw)
         return {"name": name}
 
     def drop_sample(self, name):

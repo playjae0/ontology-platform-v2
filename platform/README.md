@@ -19,12 +19,14 @@ python platform/backend/service.py --project <레포 밖 폴더> --live <llm.jso
 | `backend/project.py`, `tree_edit.py`, `draft_text.py` | 준비 화면: 층 설정, 공통 설정, 공정 골격 |
 | `backend/registering.py` | 양식 등록 화면: 초안, 되돌리기, 확정한 양식 |
 | `backend/register_work.py` | 양식 등록의 일꾼(자식 프로세스). 엔진의 등록 기능을 쓴다 |
+| `backend/ingesting.py` | 문서 인입 화면: 문서 목록, 정한 이름, 넣기, 되돌리기 |
+| `backend/ingest_work.py` | 문서 인입의 일꾼(자식 프로세스). 엔진의 읽기와 넣기를 쓴다 |
 | `backend/engine.py`, `map_dump.py` | 엔진 명령 부르기, 온톨로지 맵의 재료 |
 | `backend/llm.py` | 화면이 LLM을 부르는 한 자리 |
 | `backend/settings.py` | 화면 쪽에서 바꿀 수 있는 숫자 |
 | `web/app/` | 화면 |
 | `tools/precheck.py` | 설치 점검 |
-| `tools/prepare_check.py`, `register_check.py` | 화면별 시험(LLM의 답은 가짜) |
+| `tools/prepare_check.py`, `register_check.py`, `ingest_check.py` | 화면별 시험(LLM의 답은 가짜) |
 | `docs/` | 가이드, 합격 기준, 변경 이력, 화면 설명 |
 
 기능과 저장 자리의 지도는 [`docs/25_구조_지도.md`](docs/25_구조_지도.md), 파일마다의 설명은 [`docs/26_코드_폴더와_파일.md`](docs/26_코드_폴더와_파일.md), 프롬프트, 모델, 조건을 바꾸는 자리는 [`docs/24_어디서_무엇을_고치나.md`](docs/24_어디서_무엇을_고치나.md), 진행 상황은 [`STATUS.md`](STATUS.md)에 있다.

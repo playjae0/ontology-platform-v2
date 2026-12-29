@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>문서 인입 · 온톨로지</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/app/app.css">
+<link rel="stylesheet" href="/app/register.css">
+<link rel="stylesheet" href="/app/ingest.css">
+</head>
+<body>
+<header data-page="/ingest"></header>
+<div class="work">
+  <main>
+    <h1 class="vh">문서 인입</h1>
+    <div id="setup"></div>
+    <div id="notice" role="status" aria-live="polite"></div>
+    <div id="tools"></div>
+    <div id="doc">읽는 중입니다.</div>
+    <input id="file" type="file" accept=".xlsx,.xlsm" hidden>
+  </main>
+  <aside aria-label="이름 맞추기와 코파일럿">
+    <section id="onto">
+      <div class="top"><h2>이름 맞추기</h2><span id="nacts"></span></div>
+      <div id="names"></div>
+    </section>
+    <section class="chat" aria-label="코파일럿">
+      <div class="top"><h2>코파일럿</h2><button id="clear" class="mini" type="button" hidden>대화 지우기</button></div>
+      <div id="log" role="log" aria-live="polite"></div>
+      <form id="askf">
+        <div id="pick" hidden></div>
+        <textarea id="ask" rows="1" aria-label="코파일럿에게 할 말" placeholder="묻거나 정할 것을 적으세요"></textarea>
+        <button class="go">보내기</button>
+      </form>
+    </section>
+  </aside>
+</div>
+<dialog id="dlg"></dialog>
+<script src="/app/common.js"></script>
+<script src="/app/sheet.js"></script>
+<script src="/app/ingest.js"></script>
+</body>
+</html>

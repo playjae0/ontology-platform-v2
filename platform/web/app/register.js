@@ -181,7 +181,7 @@ function tools() {
     <span class="sub">header ${span(R.header)}, 데이터 ${R.start}~${R.end}행. ${S.cols.length}개 열 가운데 ${S.cols.filter(c => c.state === 'read').length}개 읽음${un ? `, 미정 ${un}개` : ''}</span>${n.length ? B('id="notes"', `참고 ${n.length}`) : ''}`}
     ${sending ? '<span class="sub">검사하는 중…</span>' : ''}<span class="gap"></span>
     ${h.r.length || h.c.length ? B('id="showall"', `숨긴 ${[h.r.length && `행 ${h.r.length}`, h.c.length && `열 ${h.c.length}`].filter(Boolean).join(', ')} 다시 보이기`) : ''}${e.length ? B('id="hideempty"', `값 없는 열 ${e.length}개 숨기기`) : ''}
-    ${S ? `${B('id="make"', '결과 보고 확정', true)}${V.done ? `<span class="${V.done.now ? 'ok' : 'tag'}">${V.done.now ? '✓ 확정함' : '확정한 뒤 고침'}</span>` : ''}${B('id="undo"' + (V.undo.length && !sending ? ` title="${esc(V.undo[0])}"` : ' disabled'), '되돌리기')}${B('id="cmp"' + (V.runs?.length > 1 ? '' : ' disabled title="다른 모델을 골라 한 번 더 판정하면 견주어 볼 수 있습니다"'), '모델 비교')}` : ''}`;
+    ${S ? `${B('id="make"', '결과 보고 확정', true)}${V.done ? `<span class="${V.done.now ? 'ok' : 'tag'}">${V.done.now ? '✓ 확정함' : '확정한 뒤 고침'}</span>` : ''}${V.done?.now ? '<a class="mini" href="/ingest">문서 인입으로</a>' : ''}${B('id="undo"' + (V.undo.length && !sending ? ` title="${esc(V.undo[0])}"` : ' disabled'), '되돌리기')}${B('id="cmp"' + (V.runs?.length > 1 ? '' : ' disabled title="다른 모델을 골라 한 번 더 판정하면 견주어 볼 수 있습니다"'), '모델 비교')}` : ''}`;
 }
 function doc() {
   const D = $('doc'), s = sheetNow(), S = st();
@@ -265,7 +265,7 @@ function resultBox(err) {
     ${tree(r)}
     <div class="seal">${err ? `<div class="problem" role="alert"><b>${esc(err)}</b></div>` : ''}
       ${V.done?.now ? '' : stop.length ? `<div class="problem"><b>이것만 정하면 확정할 수 있습니다.</b>${stop.map(b => `<div>${esc(b.title)} ${b.col ? B(`data-go="${b.col}"`, `${b.col}열로 가기`) : ''}</div>`).join('')}</div>` : todo.length ? `<div class="says"><b>정하지 않은 것은 이렇게 확정됩니다.</b>${todo.map(x => `<div>${x}</div>`).join('')}</div>` : ''}
-      <div class="row">${V.done?.now ? `<span class="ok">✓ 확정했습니다 (${esc(V.done.at)})</span>${B('data-forms="1"', '확정한 양식 목록')}${B('data-done="no"', '확정 취소')}` : `<button class="go" data-done="yes" ${stop.length || V.stale ? 'disabled' : ''}>${V.done ? '고친 내용으로 다시 확정' : '이대로 확정'}</button>${V.stale ? '<span class="sub">정보층 설정이 바뀌었습니다. 다시 판정하면 확정할 수 있습니다.</span>' : ''}`}<a class="mini" href="/api/register/file?name=${encodeURIComponent(V.name)}">엑셀로 내려받기</a></div></div>`, 'res');
+      <div class="row">${V.done?.now ? `<span class="ok">✓ 확정했습니다 (${esc(V.done.at)})</span><a class="go" href="/ingest">문서 인입으로</a>${B('data-forms="1"', '확정한 양식 목록')}${B('data-done="no"', '확정 취소')}` : `<button class="go" data-done="yes" ${stop.length || V.stale ? 'disabled' : ''}>${V.done ? '고친 내용으로 다시 확정' : '이대로 확정'}</button>${V.stale ? '<span class="sub">정보층 설정이 바뀌었습니다. 다시 판정하면 확정할 수 있습니다.</span>' : ''}`}<a class="mini" href="/api/register/file?name=${encodeURIComponent(V.name)}">엑셀로 내려받기</a></div></div>`, 'res');
 }
 
 // ---------------------------------------------------------------- 확정한 양식 목록

@@ -274,7 +274,7 @@ def t_stop(root):
 
 
 def t_confirm(root):
-    """표를 읽을 수 없을 때만 확정을 막는다. 정하지 않은 열과 행은 「읽지 않음」으로 정해지고 되돌릴 수 있다. 확정하면 등록부에 남고, 고치면 확정한 것과 다르다고 알리고, 취소하면 사라진다."""
+    """표를 읽을 수 없을 때만 확정을 막는다. 정하지 않은 열과 행은 「읽지 않음」으로 정해지고 되돌릴 수 있다. 확정하면 등록부에 남고, 고치면 확정한 것과 다르다고 알린다."""
     c = Case(root)
     reg = lambda: json.loads((c.p.state / "registry" / "doc_types.json").read_text(encoding="utf-8")) if (c.p.state / "registry" / "doc_types.json").exists() else {}      # noqa: E731
     a = c.do("judge")
@@ -296,6 +296,15 @@ def t_confirm(root):
     assert not c.view()["done"]["now"] and not c.view()["forms"][0]["now"] and c.r.form("점검표") == kept, "고치는 중인 것이 확정한 것으로 보였다"
     c.r.confirm("표본.xlsx")
     assert c.view()["done"]["now"] and len(reg()) == 1 and c.r.form("점검표") != kept
+
+
+def t_same_name(root):
+    """이름을 바꿔 확정하면 앞 이름은 사라진다. 다른 양식이 쓰는 이름으로는 확정하지 않는다. 취소하면 등록부가 빈다."""
+    c = Case(root)
+    reg = lambda: json.loads((c.p.state / "registry" / "doc_types.json").read_text(encoding="utf-8"))      # noqa: E731
+    c.do("judge")
+    c.r.confirm("표본.xlsx")
+    assert list(reg()) == ["점검표"], reg()
     c.p.add_sample("다른.xlsx", xlsx([ROWS[0], ["공정", "관리 항목", "규격", "다른 열"], *ROWS[2:]]))
     c.r.setup("표본.xlsx", "표", "process", "새 이름")
     c.r.confirm("표본.xlsx")
@@ -337,7 +346,7 @@ def t_parent(root):
     assert [e["rel"] for e in s["edges"]] == ["part_of"] and not s["blocks"], (s["edges"], s["blocks"])
 
 
-TESTS = [t_setup, t_judge, t_lock, t_undo, t_carry, t_talk, t_before, t_wire, t_shared, t_result, t_stop, t_confirm, t_empty, t_parent]
+TESTS = [t_setup, t_judge, t_lock, t_undo, t_carry, t_talk, t_before, t_wire, t_shared, t_result, t_stop, t_confirm, t_same_name, t_empty, t_parent]
 
 
 def main():
