@@ -16,8 +16,10 @@ import json
 import re
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import llm
+from register_work import Work
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
@@ -104,23 +106,48 @@ def parse(file, sel, coord):
     return res.envelope
 
 
+class Seen(Work):
+    """등록한 양식으로 이 문서를 읽은 모습 — 뜻과 관계를 적는 일만 등록 화면의 것을 쓴다."""
+
+    def __init__(self, cols, process):
+        self.s, self.process = SimpleNamespace(cols=cols), process
+
+
 def layout(file, sel):
-    """이 문서에서 header 위의 행과, 그래프에 쓰이지 않는 열 — `{top, skip, meta}`. 자리는 등록한 때가 아니라 이 문서에서 읽은 자리다.
-    등록할 때 없던 열은 사람이 정한 적이 없으므로 넣지 않는다."""
+    """이 문서의 header 행, 열마다의 역할, 관계. 자리는 등록한 때가 아니라 이 문서에서 읽은 자리다.
+    `skip`, `meta`는 처음에 숨길 열이다. 등록할 때 없던 열은 사람이 정한 적이 없으므로 넣지 않는다. `lack`은 이 양식이 읽지 않는 스키마의 역할이다."""
     from cli.parse import load_adapter
+    from cli.register.samples import vocab
     from core.state import registry
+    from core.state.bootstrap import COORD_CATEGORY
     from parser import preflight, reader, table_read
-    ad = load_adapter(str(sel["adapter"]))
-    fit = preflight.check(ad, reader.read(str(file)))[1].get("fit")
+    ad, raw = load_adapter(str(sel["adapter"])), reader.read(str(file))
+    fit = preflight.check(ad, raw)[1].get("fit")
     m = getattr(table_read.at(ad, fit) if fit else ad, "map", None) or {}
-    fields = (registry.schema_of(sel["doc_type"]) or {}).get("fields") or {}
-    new, out = set((fit or {}).get("rest") or []), {"top": (preflight.span(m.get("header_row")) or (1, 1))[0], "skip": [], "meta": []}
-    for c, fs in (m.get("columns") or {}).items():
+    sc = registry.schema_of(sel["doc_type"]) or {}
+    fields, sh = sc.get("fields") or {}, next(x for x in raw["sheets"] if x.get("name") == sel["sheet"])
+    head = list(preflight.span(m.get("header_row")) or (1, 1))
+    names, mc = preflight.merged_names(sh, head), m.get("columns") or {}
+    cols = sorted({*names, *mc}, key=table_read._cidx)
+    w, ans, sc = Seen(cols, COORD_CATEGORY), {"columns": [{"col": c, "field": f} for c in cols for f in mc.get(c) or []]}, {"fields": fields, "edges": sc.get("edges") or []}
+    new, out = set((fit or {}).get("rest") or []), {"top": head[0], "header": head, "skip": [], "meta": []}
+    for c, fs in mc.items():
         if not fs and c not in new:
             out["skip"].append(c)
         elif fs and all((fields.get(f) or {}).get("role") == "meta" for f in fs):
             out["meta"].append(c)
+    full = {re.sub(r"\d+$", "", a) for a, v in (sh.get("cells") or {}).items() if int(re.search(r"\d+$", a).group()) > head[1] and str((v.get("value") if isinstance(v, dict) else v) or "").strip()}
+    out["cols"] = [{"col": c, "head": names.get(c) or "", "ms": w.meaning(ans, sc, c), "ex": [1] * (c in full)} for c in cols]
+    out["edges"] = [{"a": a, "rel": r, "b": b} for a, r, b in w.edges(ans, sc) if a and b]
+    on = {x["field"] for x in ans["columns"]}
+    out["lack"] = [f for f, x in fields.items() if f not in on and x.get("role") != "meta"]
+    out["choose"] = {"cats": vocab(sc_layer(sel))["카테고리"], "rels": [], "process": COORD_CATEGORY}
     return out
+
+
+def sc_layer(sel):
+    from core.state import registry
+    return (registry.lookup(sel["doc_type"]) or {}).get("layer") or (registry.schema_of(sel["doc_type"]) or {}).get("layer")
 
 
 def _row(loc):
@@ -170,8 +197,9 @@ def read(job):
         return {"form": None, "no": {"why": why, "raw": _plain(raw)}, "tree": nodes}
     names = names_of(env)
     held = {r: x["key"] for x in names for r in x["rows"]}
+    known = {*((registry.schema_of(sel["doc_type"]) or {}).get("fields") or {}), "context"}
     rows = [{"row": _row(r["source_locator"]), "ref": r.get("process_ref"), "group": r.get("process_group"), "key": held.get(_row(r["source_locator"])),
-             "empty": not (r.get("process_ref") or r.get("process_group"))} for r in env["records"]]
+             "empty": not (r.get("process_ref") or r.get("process_group")), "v": {f: v for f, v in r.items() if f in known and v not in (None, "", [], {})}} for r in env["records"]]
     return {"no": None, "tree": nodes, "coord": coord, "suggest": sug, "names": names, "rows": rows, "layout": layout(job["file"], sel), "doc_id": sel["doc_id"],
             "form": {"dt": sel["doc_type"], "layer": (registry.schema_of(sel["doc_type"]) or {}).get("layer"), "sheet": sel["sheet"], "variant": (sel.get("basis") or {}).get("variant", registry.BASE_VARIANT) != registry.BASE_VARIANT,
                      "new": (sel.get("basis") or {}).get("new") or []}}

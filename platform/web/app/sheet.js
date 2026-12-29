@@ -44,5 +44,6 @@ const Sheet = (() => {
       ${s.max_row > nr || s.max_col > nc ? `<p class="sub">${s.max_row}행, ${s.max_col}열 가운데 ${nr}행, ${nc}열까지 보입니다. 판정은 전체로 합니다.</p>` : ''}`;
   }
   const empty = s => { const out = []; for (let c = 1; c <= Math.min(s.max_col, MAXC); c++) { const k = col(c); if (!Array.from({length: s.max_row}, (_, i) => text(s.cells?.[k + (i + 1)]).trim()).some(Boolean)) out.push(k); } return out; };
-  return {html, col, idx, empty};
+  const filled = (s, r) => Object.keys(s.cells || {}).some(a => at(a)[0] === r && text(s.cells[a]).trim());
+  return {html, col, idx, empty, filled};
 })();

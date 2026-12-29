@@ -79,7 +79,10 @@ def t_read(root):
     a = v["layout"]
     c.i.add("밀림.xlsx", RC.xlsx([["지어낸 제목"], [], *HEAD, ["노칭", "폭", "80", None]], ["표지"]))        # 앞에 두 행이 더 있는 같은 양식
     b = c.i.view("밀림.xlsx")
-    assert a["top"] == 2 and a["skip"] == ["D"] and b["layout"] == {**a, "top": 4} and [r["row"] for r in b["rows"]] == [5], (a, b["layout"], b["no"])
+    ms = {x["col"]: [(m["as"], m["name"], m.get("to")) for m in x["ms"]] for x in a["cols"]}
+    assert a["header"] == [2, 2] and ms == {"A": [("coord", "process_ref", None)], "B": [("kind", "Property", None)], "C": [("text", "", "B")], "D": []}, ms
+    assert a["edges"] == [{"a": "공정", "rel": "has_property", "b": "B"}] and v["rows"][0]["v"] == {"item": "버 높이", "spec": "12"}, (a["edges"], v["rows"][0])
+    assert a["top"] == 2 and a["skip"] == ["D"] and b["layout"] == {**a, "top": 4, "header": [4, 4]} and [r["row"] for r in b["rows"]] == [5], (a, b["layout"], b["no"])
 
 
 def t_put(root):
@@ -205,7 +208,7 @@ def t_variant(root):
     r.edit(RC.V, [{"do": "role", "field": "spec", "cols": ["E"]}])
     r.confirm(RC.V)
     v = c.i.view(RC.V)
-    assert v["form"]["dt"] == "점검표" and v["count"]["rows"] == 2 and v["count"]["in"] == 2, (v["no"], v["count"])
+    assert v["form"]["dt"] == "점검표" and v["count"]["rows"] == 2 and v["count"]["in"] == 2 and next(x for x in v["layout"]["cols"] if x["col"] == "E")["ms"][0]["to"] == "C", (v["no"], v["count"])
     c.i.add("다음달.xlsx", RC.xlsx([*RC.VROWS[:2], ["1", "노칭", "폭", "다", "80"]], ["표지"]))
     assert c.i.view("다음달.xlsx")["count"]["in"] == 1, "header가 같은 다음 문서를 읽지 못했다"
     c.i.put(RC.V)

@@ -106,7 +106,7 @@ class Ingest:
         """읽은 것이 지금 골격과 양식으로 읽은 것이 아니면 다시 읽는다."""
         key = self._print()
         r = d.get("read") or {}
-        if r.get("at") != key or r.get("form") and "layout" not in r:
+        if r.get("at") != key or r.get("form") and "cols" not in (r.get("layout") or {}):
             kw = {"coord": d["coord"]} if "coord" in d else {}
             d["read"] = {**self.work("read", name, **kw), "at": key}
             keys = {x["key"] for x in d["read"].get("names") or []}

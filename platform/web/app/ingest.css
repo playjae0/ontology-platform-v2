@@ -40,3 +40,10 @@
 .card .t{display:flex;gap:2px 10px;flex-wrap:wrap;align-items:baseline}.card .a{display:flex;gap:6px;flex-wrap:wrap}
 .card details{grid-column:1/-1;margin:0}.card dl,.rolelist{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 12px;margin:4px 0 0;font-size:13.5px}.card dd,.rolelist dd{margin:0}.card dt,.rolelist dt{color:var(--sub)}
 #doc:has(.pickform) .gridbox{min-height:160px}
+/* 열의 역할과 고른 행 */
+.grid tr[class*=k-] td.c0{background:var(--soft)}
+.grid tr[class] td{cursor:pointer}.grid thead th[data-c]{cursor:pointer}
+.grid thead th.lit3{outline:3px solid var(--ink);outline-offset:-3px}
+#onto .top{padding:0 12px 0 6px}#names .pad{padding:8px 14px 12px}
+.made1{border-top:1px solid var(--line);padding:7px 0}.made1 .list{margin-top:4px;width:100%}
+.st.in{color:var(--acc)}.st.hold{color:var(--bad)}.st.out{color:var(--sub)}
