@@ -91,3 +91,17 @@ const Form = (() => {
   }
   return {svg, book, parts, info, unused};
 })();
+
+// 표본을 읽은 결과
+function tree(r) {                                                    // 공정마다 이어진 것을 따라 내려간다. 한 노드는 한 번만 편다
+  const by = Object.fromEntries(r.nodes.map(n => [n.id, n])), near = {}, seen = new Set();
+  for (const e of r.edges) { (near[e.a] ??= []).push([e.rel, e.b, 1]); (near[e.b] ??= []).push([e.rel, e.a, 0]); }
+  const vals = n => n.values.length ? `<details class="more"><summary>값 ${n.values.length}개</summary><table class="list">${n.values.map(v => `<tr${v.clash ? ' class="clash"' : ''}><td>${v.col} ${esc(v.name)}</td><td><span class="pill ${v.as === 'attribute' ? 'c3' : 'c4'}">${v.as}</span></td><td>${esc(v.v)}${v.on ? ` <span class="tag">${esc(v.on)}</span>` : ''}</td><td class="sub">${v.rows.slice(0, 8).join(', ')}${v.rows.length > 8 ? ' …' : ''}행</td></tr>`).join('')}</table></details>` : '';
+  const one = (n, rel, from) => {
+    const again = seen.has(n.id); seen.add(n.id);
+    const kids = again ? [] : (near[n.id] || []).filter(([, id]) => id !== from);
+    return `<li>${rel ? `<span class="rel">${rel}</span> ` : ''}<span class="pill ${n.cat === r.process ? 'c1' : 'c2'}">${esc(n.cat)}</span> <b>${esc(n.name)}</b>${n.up ? ` <span class="sub">상위 ${esc(n.up)}</span>` : ''}${n.low ? ' <span class="tag">process_ref가 비어 상위 공정으로</span>' : ''}${again ? ' <span class="sub">위에 있음</span>' : vals(n)}${kids.length ? `<ul>${kids.map(([k, id, out]) => one(by[id], out ? `${esc(k)} →` : `← ${esc(k)}`, n.id)).join('')}</ul>` : ''}</li>`;
+  };
+  const top = r.nodes.filter(n => n.cat === r.process), MAX = 100, a = top.slice(0, MAX).map(n => seen.has(n.id) ? '' : one(n)).join(''), rest = top.length > MAX ? [] : r.nodes.filter(n => !seen.has(n.id));
+  return `<ul class="made">${a}</ul>${top.length > MAX ? `<p class="sub">공정 ${top.length}개 가운데 ${MAX}개까지 보입니다. 전체는 엑셀에 있습니다.</p>` : ''}${rest.length ? `<h3>아직 공정이 없는 것</h3><p class="sub">원문에 공정 이름이 비어 있거나 관계를 정하지 않은 것입니다. 확정과는 상관없고, 문서를 넣을 때 공정을 정합니다.</p><ul class="made">${rest.slice(0, MAX).map(n => seen.has(n.id) ? '' : one(n)).join('')}</ul>` : ''}`;
+}

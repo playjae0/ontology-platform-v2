@@ -6,6 +6,7 @@
 .nm1.on{background:var(--mist)}
 .nm1 .who{display:flex;gap:4px 8px;align-items:baseline;flex-wrap:wrap}
 .nm1 .who button{border:0;background:none;padding:0;min-height:26px;font-weight:700;text-align:left}
+.nm1 .up{color:var(--sub)}
 .nm1 .who button:hover{text-decoration:underline}
 .nm1 .set{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:4px}
 .nm1 .set button{min-height:30px;padding:2px 9px;font-size:13px}

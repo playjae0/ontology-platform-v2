@@ -17,6 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import prepare_check as PC  # noqa: E402
 import register_check as RC  # noqa: E402
 import ingesting as IG  # noqa: E402
+import schemas  # noqa: E402
 
 DOC = "점검표.xlsx"
 HEAD = RC.ROWS[:2]
@@ -212,6 +213,10 @@ def t_variant(root):
     c.i.add("다음달.xlsx", RC.xlsx([*RC.VROWS[:2], ["1", "노칭", "폭", "다", "80"]], ["표지"]))
     assert c.i.view("다음달.xlsx")["count"]["in"] == 1, "header가 같은 다음 문서를 읽지 못했다"
     c.i.put(RC.V)
+    t = schemas.view(c.p, r, c.i)["types"]
+    at = {x["field"]: {k: [y["head"] for y in v] for k, v in x["at"].items()} for x in t[0]["roles"]}
+    assert len(t) == 1 and [f["variant"] for f in t[0]["forms"]] == [False, True] and at["spec"]["0"] == ["규격"] and at["spec"]["1"] and at["spec"]["1"] != ["규격"], (t[0]["forms"], at)
+    assert [x["must"] for x in t[0]["roles"] if x["field"] == "item"] == [True] and {d["name"]: d["form"] for d in t[0]["docs"]} == {DOC: "표본.xlsx", RC.V: RC.V, "다음달.xlsx": RC.V}, t[0]["docs"]
     assert "넣은 문서" in PC.refused(lambda: r.unconfirm(RC.V))
 
 

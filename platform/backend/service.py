@@ -24,10 +24,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from project import Project, Refused  # noqa: E402
 from registering import Register  # noqa: E402
 from ingesting import Ingest  # noqa: E402
+import schemas  # noqa: E402
 from engine import CONFIG_KEYS, ROOT, system  # noqa: E402
 
 WEB = ROOT / "platform" / "web" / "app"
-PAGES = {"/prepare": "prepare.html", "/register": "register.html", "/ingest": "ingest.html"}
+PAGES = {"/prepare": "prepare.html", "/register": "register.html", "/ingest": "ingest.html", "/schema": "schema.html"}
 TYPES = {".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8"}
 MAX_BODY = 40 * 1024 * 1024
 
@@ -127,6 +128,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, self.ing.view(q.get("name")))
         if path == "/api/ingest/grid":
             return self._send(200, self.ing.grid(str(q.get("name"))))
+        if path == "/api/schemas":
+            return self._send(200, schemas.view(self.project, self.reg, self.ing))
         if path == "/api/map":
             return self._send(200, self.maps.all(self.project))
         return self._send(404, {"ok": False, "why": "없는 주소입니다."})

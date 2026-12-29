@@ -28,7 +28,7 @@ const Var = (() => {
         ${r.cols.length ? `<span class="acts"><button type="button" class="lnk" data-see="${r.cols[0]}">원문에서 보기</button>${r.as !== 'coord' && adding !== r.field ? '<button type="button" class="lnk" data-add="1">열 더하기</button>' : ''}</span>` : ''}</div></div>`;
   }
   function panel(S) {
-    if (!S) { const b = base(form); return `<p><b>${esc(b?.kind || '')}</b>의 역할에 맞는 열을 이 문서에서 찾습니다. 열 이름이 달라도 값과 뜻을 보고 맞춥니다.</p><p class="sub">「역할 맞추기」를 누르면 역할마다 찾은 열이 여기에 나오고, 틀린 것은 바꿀 수 있습니다. 등록한 양식은 바뀌지 않습니다.</p>${b ? `<button type="button" class="mini" data-form="${esc(b.dt)}">등록한 양식 보기</button>` : ''}`; }
+    if (!S) { const b = base(form); return `<p><b>${esc(b?.kind || '')}</b>의 역할에 맞는 열을 이 문서에서 찾습니다. 열 이름이 달라도 값과 뜻을 보고 맞춥니다.</p><p class="sub">「역할 맞추기」를 누르면 역할마다 찾은 열이 여기에 나오고, 틀린 것은 바꿀 수 있습니다. 등록한 양식은 바뀌지 않습니다.</p>${b ? `<a class="mini" href="/schema#${encodeURIComponent(b.dt)}">등록한 양식 보기</a>` : ''}`; }
     const g = {}, open = S.todo.filter(t => t.kind === 'role').length; S.roles.forEach(r => (g[KIND[r.as]] ??= []).push(r));
     const metaRows = g['문서 정보'] || []; delete g['문서 정보'];
     return `${open ? `<p class="none"><span>찾지 못한 역할 ${open}개가 이 문서에 정말 없나요?</span><button type="button" class="mini" data-noall="1">${open}개 모두 이 문서에는 없음</button></p>` : ''}

@@ -1,0 +1,21 @@
+/* 스키마 — 왼쪽은 문서 종류, 가운데는 역할의 표, 오른쪽은 그림. 표는 선만 쓰고 칸을 상자로 싸지 않는다 */
+.types{display:grid;grid-template-columns:200px minmax(0,1fr) 430px;height:calc(100vh - 87px)}
+.types>*{overflow:auto}
+#list{display:block;border-right:1px solid var(--line);padding:12px 0}
+#list button{display:block;width:100%;border:0;border-radius:0;background:none;text-align:left;padding:8px 16px}
+#list button:hover{background:var(--soft)}
+#list [aria-current]{background:var(--soft);font-weight:700}
+#list small{display:block;color:var(--sub);font-weight:400}
+.types main{padding:16px 24px 40px}
+.types aside{position:static;padding:12px 16px}
+.types h1{font-size:20px}.types h1 small{font-size:13.5px;font-weight:400;color:var(--sub);margin-left:8px}
+.types h2{font-size:14px;margin:28px 0 4px}
+.rt{border-collapse:collapse;width:100%;font-size:14px;margin-top:12px}
+.rt th,.rt td{text-align:left;vertical-align:top;padding:5px 14px 5px 0;border-bottom:1px solid var(--line)}
+.rt thead th{position:sticky;top:-16px;background:var(--bg);font-weight:700;border-bottom-color:var(--ink);padding-top:16px;z-index:1}
+.rt thead small{display:block;font-weight:400;color:var(--sub)}
+.rt .g th{padding-top:18px;font-size:13px;color:var(--t);border-bottom-color:var(--line)}
+.rt tr[data-f]{cursor:pointer}.rt tr[data-f]:hover td{background:var(--soft)}.rt tr.on td{background:var(--mist)}
+.rt .no{color:var(--sub)}.rt sup{color:var(--bad);font-weight:700}
+.rt a{color:inherit;text-decoration-color:var(--line);text-underline-offset:3px}.rt a:hover{text-decoration-color:currentColor}
+@media(max-width:1100px){.types{grid-template-columns:minmax(0,1fr);height:auto}#list{display:flex;border-right:0;border-bottom:1px solid var(--line)}#list button{width:auto}}

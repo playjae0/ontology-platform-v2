@@ -71,7 +71,8 @@ function sheet() {
   if (!V.ready) { D.innerHTML = '<div class="problem"><b>준비가 끝나지 않았습니다.</b>정보층과 공정 골격을 먼저 적용해야 합니다.</div><p><a class="go" href="/prepare">준비로</a></p>'; return; }
   if (!V.forms.length) { D.innerHTML = '<div class="problem"><b>등록한 양식이 없습니다.</b>문서를 읽으려면 그 문서의 양식을 먼저 확정해야 합니다.</div><p><a class="go" href="/register">양식 등록으로</a></p>'; return; }
   if (!V.name) {
-    D.innerHTML = `<div class="doclist"><div id="drop" tabindex="0" role="button" aria-label="문서 고르기"><b>문서를 여기에 놓거나 눌러서 고르세요</b><span>엑셀(.xlsx, .xlsm) 한 개씩 넣습니다. 올리면 읽어 보기만 하고, 그래프에는 아직 넣지 않습니다.</span></div>
+    D.innerHTML = `<div class="doclist"><div id="drop" tabindex="0" role="button" aria-label="문서 고르기"><b>문서를 여기에 놓거나 눌러서 고르세요</b><span>엑셀 한 개씩. 올리면 읽어 보기만 합니다.</span></div>
+      ${kinds()}
       ${V.docs.length ? `<h2>올린 문서</h2>${V.docs.map(d => `<div class="one"><button class="lnk" data-open="${esc(d.name)}">${esc(d.name)}</button><span class="sub">${d.put ? `${d.put.rows}행 가운데 ${d.put.in}행 들어감 · ${esc(d.put.at)}` : '아직 넣지 않음'}</span></div>`).join('')}` : ''}
       ${V.samples.length ? `<h2>양식 등록에 쓴 표본</h2>${V.samples.map(s => `<div class="one"><span>${esc(s)}</span>${B(`data-take="${esc(s)}"`, '이 표본을 문서로 넣기')}</div>`).join('')}` : ''}</div>`;
     return;
@@ -86,8 +87,14 @@ function sheet() {
   const C = Object.fromEntries(L.cols.map(c => [c.col, c])), [h1, h2] = L.header, nil = Object.fromEntries(V.rows.map(r => [r.row, new Set(r.nil)])), cls = c => !C[c] ? '' : C[c].ms.length ? ROLE[AS2[C[c].ms[0].as]].cls : 'c0';
   D.innerHTML = Sheet.html(s, {min: 120, col: cls, cell: (r, c) => nil[r]?.has(c) ? C[c].must ? ' nil must' : ' nil' : '', head: c => `<span class="let"><span>${c}</span></span>${C[c] ? `<span class="nm">${esc(C[c].head)}</span><span class="pill ${cls(c)}">${esc(roleOf(C[c]))}</span>${C[c].ms[0]?.to ? `<span class="to">→ ${C[c].ms[0].to} ${esc(C[C[c].ms[0].to]?.head || '')}</span>` : ''}` : ''}`,
     hideR: new Set(gone('top')), hideC: new Set([...gone('skip'), ...gone('meta'), ...gone('none')]), row: r => { const k = by[r], on = r === row ? ' on' : ''; if (r >= h1 && r <= h2) return {cls: 'hd' + on, tag: 'header'}; if (!k) return {cls: (r < h1 ? 'pre' : 'off') + on, tag: r > h2 && Sheet.filled(s, r) ? '안 읽음' : ''}; const w = where(k); return {cls: `k-${w}${hot && k.key === hot || lit.includes(r) ? ' lit2' : ''}${on}`, tag: {hold: '보류', out: '제외'}[w] || (V.put?.result.in.includes(r) ? '' : k.pre.some(x => x.diff?.length) ? '값 다름' : k.pre.some(x => x.do === 'in') ? '합침' : k.pre.some(x => x.do === 'ask') ? '견줌' : '')}; }})
-    + `<p class="sub cuts">${Object.keys(cut).filter(k => cut[k].length).map(k => B(`data-show="${k}" aria-pressed="${show[k]}"`, `${say[k](cut[k].length)} ${show[k] ? '숨기기' : '보이기'}`)).join('')} 행을 누르면 그 행이 무엇으로 들어가는지, 열 머리를 누르면 스키마에서의 자리가 보입니다.</p>`;
+    + `<p class="sub cuts">${Object.keys(cut).filter(k => cut[k].length).map(k => B(`data-show="${k}" aria-pressed="${show[k]}"`, `${say[k](cut[k].length)} ${show[k] ? '숨기기' : '보이기'}`)).join('')}</p>`;
   const now = D.querySelector('.gridbox'); if (at) [now.scrollTop, now.scrollLeft] = at;
+}
+// 넣을 수 있는 문서 종류 — 올린 문서는 이 가운데 맞는 양식으로 읽는다
+let K = null;
+function kinds() {
+  if (!K) { K = []; fetch('/api/schemas', {cache: 'no-store'}).then(r => r.json()).then(d => { K = d.types || []; if (!V.name) render(); }).catch(() => {}); }
+  return `<h2>등록한 문서 종류</h2>${K.map(t => `<div class="one"><a href="/schema#${encodeURIComponent(t.dt)}">${esc(t.kind)}</a><span class="sub">${esc(t.layer)} 층 · 양식 ${t.forms.length}개 · 넣은 문서 ${t.docs.filter(d => d.put).length}개</span></div>`).join('')}<p class="sub">맞는 양식이 없는 문서도 올릴 수 있습니다. 올린 뒤 변형이나 새 양식으로 등록합니다.</p>`;
 }
 // 맞는 양식이 없을 때: 어느 양식의 변형인지, 새 양식인지 사람이 고른다. 가까운 순서로 모두 보인다
 let F = null;
@@ -123,15 +130,15 @@ const colOf = c => V.layout.cols.find(x => x.col === c), one1 = t => String(t ||
 function side() {
   if (!V.form) tab = 'names';
   const n = V.form ? V.names.filter(x => ['name', 'pair'].includes(x.kind) && !V.picks[x.key]).length : 0;
-  $('tabs').innerHTML = [['names', `이름 맞추기${n ? ` ${n}` : ''}`], ...(V.form ? [['schema', '이 문서의 스키마'], ['row', row ? `${row}행` : '고른 행'], ...(V.put && V.later.length || tab === 'check' ? [['check', `확인할 것 ${V.later.length}`]] : [])] : [])].map(([k, t]) => `<button type="button" role="tab" data-tab="${k}" aria-selected="${tab === k}">${t}</button>`).join('');
+  $('tabs').innerHTML = [['names', `공정 맞추기${n ? ` ${n}` : ''}`], ...(V.form ? [['schema', '이 문서의 스키마'], ['row', row ? `${row}행` : '고른 행'], ...(V.put && V.later.length || tab === 'check' ? [['check', `확인할 것 ${V.later.length}`]] : [])] : [])].map(([k, t]) => `<button type="button" role="tab" data-tab="${k}" aria-selected="${tab === k}">${t}</button>`).join('');
   if (tab === 'names') return names();
   $('nacts').innerHTML = ''; $('names').innerHTML = `<div class="pad">${{schema, row: rowBox, check}[tab]()}</div>`;
 }
 function schema() {
   const S = V.layout, coord = S.cols.flatMap(c => c.ms.filter(m => m.as === 'coord').map(m => `<dt><span class="pill c1">${m.name}</span></dt><dd><button class="lnk" data-go="${c.col}">${c.col} ${esc(one1(c.head))}</button></dd>`));
-  return `${colAt ? colBox(colOf(colAt)) : ''}<div class="fmap">${Form.svg(S, {pick: node})}</div>${node ? Form.info(S, node) : '<p class="sub">동그라미를 누르면 정의와 붙은 열이 보입니다. 작은 점은 그 이름에 붙는 값과 글이고, 속이 빈 것은 이 문서에 값이 없는 열입니다.</p>'}
+  return `${colAt ? colBox(colOf(colAt)) : ''}<div class="fmap">${Form.svg(S, {pick: node})}</div>${node ? Form.info(S, node) : '<p class="sub">동그라미를 누르면 정의가 나옵니다. 속이 빈 점은 이 문서에 값이 없는 열입니다.</p>'}
     ${node === '공정' ? '' : `<dl class="rolelist">${coord.join('')}</dl>`}${S.lack.length ? `<p><b>이 문서에 열이 없는 역할 ${S.lack.length}개</b><br><span class="sub">${esc(S.lack.map(f => f.replaceAll('_', ' ')).join(', '))}</span></p>` : ''}
-    ${gaps()}<p class="sub">역할이 틀렸으면 원문에서 그 열의 머리를 누르고 「이 열의 역할 고치기」를 누르세요. 고쳐서 다시 확정하면 이 문서도 다시 읽습니다.</p>`;
+    ${gaps()}<p class="sub">역할이 틀렸으면 원문의 열 머리를 눌러 고칩니다.</p>`;
 }
 const nilOf = c => V.rows.filter(r => r.nil.includes(c)).map(r => r.row), ALL = rs => `<button class="lnk" data-lit="${rs.join()}">${rs.length}행</button>`;
 function colBox(c) {
@@ -146,7 +153,7 @@ const kv = (a, b) => { const K = [...new Set([...Object.keys(a), ...Object.keys(
 // 넣은 뒤 확인할 것 — 확실하지 않은 이름은 여기서 정하고, 나머지는 어디가 왜 그런지 보인다
 function check() {
   const U = V.later.filter(x => x.kind === 'uncertain_match'), E = V.later.filter(x => x.kind !== 'uncertain_match'), go = r => r ? `<button class="lnk" data-lit="${r}">${r}행</button>` : '';
-  return `${V.back ? `<p><span class="ok">✓ ${esc(V.back)}</span> ${B('id="back"', '되돌리기')}</p>` : ''}${U.length ? '<p class="sub">LLM이 같은 것인지 확실히 정하지 못해 우선 따로 만든 이름입니다. 같은 것이면 합치세요. 합칠 때 같은 항목의 값이 다르면 먼저 있던 값이 남고, 다른 값은 아래에 「서로 다른 값」으로 나옵니다.</p>' : ''}
+  return `${V.back ? `<p><span class="ok">✓ ${esc(V.back)}</span> ${B('id="back"', '되돌리기')}</p>` : ''}${U.length ? '<p class="sub">같은 것인지 LLM이 정하지 못해 따로 둔 이름입니다. 합칠 때 값이 다르면 먼저 있던 값이 남습니다.</p>' : ''}
     ${U.map(x => { const w = x.near.find(y => y.id === cmp[x.id]) || x.near[0]; return `<div class="made1" data-un="${x.id}"><b>${esc(x.name)}</b> <span class="sub">${go(x.row)} · ${esc(path(x.at))}</span>
       ${w ? `<div class="set"><label class="sub">견줄 이름 <select data-cmp>${x.near.map(y => `<option value="${y.id}" ${y === w ? 'selected' : ''}>${esc(y.name)}${y.llm ? ' (LLM이 가깝다고 본 것)' : ''}</option>`).join('')}</select></label></div><table class="list"><tr><th></th><th>이 이름</th><th>견줄 이름</th></tr>${kv(x.has, w.has)}</table>
       <div class="set">${B(`data-same="${w.id}"`, '같은 것, 합치기')}${B('data-same=""', '모두와 다른 것')}</div>` : `<div class="sub">같은 공정에 견줄 이름이 없습니다.</div><div class="set">${B('data-same=""', '새 이름이 맞음')}</div>`}</div>`; }).join('')}
@@ -182,23 +189,24 @@ function where(r) {
   const d = V.picks[r.key]?.do;
   return ['same', 'new', 'keep'].includes(d) ? 'in' : d === 'out' || nm(r.key)?.kind === 'out' ? 'out' : 'hold';
 }
-const DID = (p, x) => ({same: `같은 공정: ${path(p.to)}`, new: `새 공정: ${path(p.to || x.up) || '위 공정 없음'} 아래`, keep: '골격의 자리로 넣음', out: '제외'})[p.do];
+const arrow = t => String(t || '').replaceAll(' > ', ' → ');
+const DID = (p, x) => ({same: `= ${arrow(path(p.to))}`, new: `새 공정, ${arrow(path(p.to || x.up)) || '맨 위'} 아래`, keep: '골격의 자리로', out: '제외'})[p.do];
 function names() {
   const L = $('names'), A = $('nacts'); A.innerHTML = '';
-  if (!V.form) { L.innerHTML = '<p class="sub">문서를 열면 골격에서 찾지 못한 이름이 여기에 나옵니다.</p>'; return; }
+  if (!V.form) { L.innerHTML = '<p class="sub">문서를 열면 골격에 없는 공정 이름이 나옵니다.</p>'; return; }
   const left = V.names.filter(x => ['name', 'pair'].includes(x.kind) && !V.picks[x.key]), put = Object.entries(V.picks).filter(([k, p]) => p.put && !nm(k));
   if (left.length && V.llm) A.innerHTML = B('id="sug"', '추천 받기');
   const edit = [...V.chat].reverse().find(m => m.edit?.state === 'open')?.edit.picks || {};
   const one = x => {
     const p = V.picks[x.key], s = edit[x.key], stuck = x.kind === 'stuck';
-    return `<div class="nm1 ${hot === x.key ? 'on' : ''}" data-key="${esc(x.key)}"><div class="who"><button type="button" data-hot="${esc(x.key)}" title="누르면 원문에서 보입니다">${esc(x.surface)}</button><span class="sub">${x.groups.length ? `문서의 상위 공정 ${esc(x.groups.join(', '))} · ` : ''}${x.rows.length}행</span></div>
-      ${x.kind === 'pair' ? `<div class="sub">문서는 ${esc(path(x.up))} 아래라고 적었는데 골격에는 ${esc(x.real.replaceAll(' › ', ' > '))} 아래에 있습니다.</div>` : ''}
-      ${stuck ? '<div class="sub">이 이름은 골격의 여러 곳에 있거나 들어갈 자리가 없습니다. 준비 화면에서 골격을 고치면 들어갑니다.</div>' : ''}
-      ${s && !p ? `<div class="set"><span class="did ${s.do}">추천: ${esc(s.do ? DID(s, x) : '정한 것 거두기')}</span>${B('data-yes="1"', '받기')}</div><div class="sub">${esc(s.why || '')}</div>` : ''}
+    return `<div class="nm1 ${hot === x.key ? 'on' : ''}" data-key="${esc(x.key)}"><div class="who">${x.groups.length ? `<span class="up">${esc(x.groups.join(', '))} →</span>` : ''}<button type="button" data-hot="${esc(x.key)}" title="누르면 원문에서 보입니다">${esc(x.surface)}</button><span class="sub">${x.rows.length}행</span></div>
+      ${x.kind === 'pair' ? `<div class="sub">골격에서는 ${esc(x.real.replaceAll(' › ', ' → '))} 아래</div>` : ''}
+      ${stuck ? '<div class="sub">골격의 여러 곳에 있거나 자리가 없습니다. 준비에서 골격을 고쳐야 합니다.</div>' : ''}
+      ${s && !p ? `<div class="set"><span class="did ${s.do}">추천 ${esc(s.do ? DID(s, x) : '정한 것 거두기')}</span>${B('data-yes="1"', '받기')}</div><div class="sub">${esc(s.why || '')}</div>` : ''}
       <div class="set">${p ? `<span class="did ${p.do}">${esc(DID(p, x))}</span>${p.put ? '' : B('data-do=""', '바꾸기')}` : ''}${(p && !p.put) || stuck ? '' : `${B('data-do="same"', '같은 공정 고르기')}${B('data-do="new"', '새 공정')}${x.kind === 'pair' ? B('data-do="keep"', '골격의 자리로') : ''}${x.kind === 'out' ? '' : B('data-do="out"', '제외')}`}</div></div>`;
   };
   const gap = V.rows.filter(r => r.empty).map(r => r.row);
-  L.innerHTML = (gap.length ? `<div class="nm1"><b>공정 칸이 빈 행 ${gap.length}개</b><div class="sub">${gap.slice(0, 12).join(', ')}${gap.length > 12 ? ' …' : ''}행. 위의 「이 문서의 공정」을 정하면 그 공정의 것으로 들어갑니다.</div></div>` : '') + (V.names.length ? V.names.map(one).join('') : '<p class="ok">✓ 모든 이름을 골격에서 찾았습니다.</p>')
+  L.innerHTML = (gap.length ? `<div class="nm1"><b>공정 칸이 빈 행 ${gap.length}개</b><div class="sub">${gap.slice(0, 12).join(', ')}${gap.length > 12 ? ' …' : ''}행. 위의 「이 문서의 공정」을 정하면 들어갑니다.</div></div>` : '') + (V.names.length ? V.names.map(one).join('') : '<p class="ok">✓ 모든 이름을 골격에서 찾았습니다.</p>')
     + (put.length ? `<p class="sub">이미 넣은 이름</p>${put.map(([, p]) => `<div class="nm1"><b>${esc(p.surface)}</b> <span class="did ${p.do}">${esc(DID(p, p))}</span></div>`).join('')}` : '') + auto();
 }
 // 저절로 맞춘 공정 — 문서에 적힌 이름이 골격의 어디로 갔나. 글자가 다른 것을 먼저 보인다
@@ -206,8 +214,8 @@ function auto() {
   const by = {}; for (const r of V.rows) if (!r.key && r.at) { const k = `${r.group || ''}|${r.ref || ''}`; (by[k] ??= {g: r.group, n: r.ref, at: r.at, rows: []}).rows.push(r.row); }
   const eq = (a, b) => one1(a).trim().toLowerCase() === one1(b).trim().toLowerCase(), L = Object.values(by).map(x => { const t = T(x.at), up = t && T(t.up); return {...x, path: path(x.at), diff: !t || !eq(x.n || x.g, t.name) || !!(x.n && x.g && up && !eq(x.g, up.name)), up: !x.n}; }), odd = L.filter(x => x.diff || x.up), same = L.filter(x => !x.diff && !x.up);
   if (!L.length) return '';
-  const one = x => `<div class="nm1"><div class="who"><button type="button" data-lit="${x.rows.join()}" title="누르면 원문에서 보입니다">${esc(one1([x.g, x.n].filter(Boolean).join(' > ') || '빈 칸'))}</button><span class="sub">${x.rows.length}행</span></div><div>→ ${esc(x.path)}${x.up && x.g ? ' <span class="tag">공정 칸이 비어 상위 공정에 붙음</span>' : ''}${x.diff && (x.n || x.g) ? ' <span class="tag">다른 표기</span>' : ''}</div></div>`;
-  return `<details class="auto" ${V.names.length ? '' : 'open'}><summary>저절로 맞춘 공정 ${L.length}개${odd.length ? ` · 볼 만한 것 ${odd.length}개` : ''}</summary><p class="sub">잘못 이어졌으면 <a href="/prepare">준비 화면</a>의 골격에서 그 공정의 다른 표기를 고치세요.</p>${odd.map(one).join('')}${same.length ? `<details class="auto"><summary>골격과 글자까지 같은 것 ${same.length}개</summary>${same.map(one).join('')}</details>` : ''}</details>`;
+  const one = x => `<div class="nm1"><div class="who"><button type="button" data-lit="${x.rows.join()}" title="누르면 원문에서 보입니다">${esc(one1([x.g, x.n].filter(Boolean).join(' → ') || '빈 칸'))}</button><span class="sub">${x.rows.length}행</span></div><div class="sub">= ${esc(arrow(x.path))}${x.up && x.g ? ', 공정 칸이 비어 위 공정에 붙음' : ''}</div></div>`;
+  return `<details class="auto" ${V.names.length ? '' : 'open'}><summary>저절로 맞춘 공정 ${L.length}개${odd.length ? ` (표기가 다른 것 ${odd.length})` : ''}</summary><p class="sub">틀린 것은 <a href="/prepare">준비</a>의 골격에서 다른 표기를 고칩니다.</p>${odd.map(one).join('')}${same.length ? `<details class="auto"><summary>골격과 글자까지 같은 것 ${same.length}개</summary>${same.map(one).join('')}</details>` : ''}</details>`;
 }
 function chat() {
   const g = V.guide;
