@@ -18,7 +18,7 @@ import plat_llm  # noqa: E402
 import project as PJ  # noqa: E402
 import service  # noqa: E402
 from service import env_of  # noqa: E402
-from system_server import system  # noqa: E402
+from engine import system  # noqa: E402
 
 L = ROOT / "layers"
 T = {k: (L / p).read_text(encoding="utf-8") for k, p in
@@ -71,7 +71,7 @@ def t_apply(root):
     v = p2.view()
     assert v["applied"] == f and not v["dirty"] and v["guide"]["target"] == "facts"
     sk = json.loads(p2.items()["skeleton:process"])
-    gone = PJ._names(PJ.boot_draft.tree({"TREE": sk["TREE"][-1:], "ALIASES": {}}))[-1]
+    gone = PJ._names(PJ.draft_text.tree({"TREE": sk["TREE"][-1:], "ALIASES": {}}))[-1]
 
     def cut(x):
         return [({k: cut(v) if isinstance(v, list) else v for k, v in i.items()} if isinstance(i, dict) else i) for i in x if i != gone]
@@ -145,7 +145,7 @@ def t_input(root):
     p = make(root)
     put(p, "process")
     r = p.add([{"name": "목록", "text": "- 가공정\n  - 가하나 (A1)\n  - 가둘\n", "kind": "skeleton"}])
-    assert r["done"][0]["key"] == "skeleton:process" and PJ._names(PJ.boot_draft.tree(json.loads(p.items()["skeleton:process"]))) == ["가공정", "가하나", "가둘"]
+    assert r["done"][0]["key"] == "skeleton:process" and PJ._names(PJ.draft_text.tree(json.loads(p.items()["skeleton:process"]))) == ["가공정", "가하나", "가둘"]
     bad = p.add([{"name": "a", "text": "{}"}, {"name": "b", "text": "{,"}, {"name": "c", "text": '{"layer":"../x"}'}, {"name": "d", "text": " "},
                  {"name": "e", "text": T["common"], "kind": "config"}])
     assert len(bad["left"]) == 5 and not bad["done"], bad

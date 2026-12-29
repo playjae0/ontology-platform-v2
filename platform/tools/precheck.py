@@ -336,32 +336,30 @@ def _free_port():
 
 
 def s6_server(rep):
-    t0 = time.time()
-    port = _free_port()
-    lines, status = [], "FAIL"
-    log = Path(tempfile.mkdtemp(prefix="precheck_srv_")) / "server.log"
+    """서비스 서버를 빈 프로젝트로 켜서 준비 화면이 나오는지 본다."""
+    t0, port = time.time(), _free_port()
+    lines, status, got = [], "FAIL", None
+    tmp = Path(tempfile.mkdtemp(prefix="precheck_srv_"))
+    log = tmp / "server.log"
     with open(log, "w", encoding="utf-8") as lf:
-        p = subprocess.Popen([sys.executable, str(ROOT / "platform" / "backend" / "system_server.py"), "--port", str(port)],
+        p = subprocess.Popen([sys.executable, str(ROOT / "platform" / "backend" / "service.py"), "--project", str(tmp / "project"), "--port", str(port)],
                              cwd=str(ROOT), env=_env(), stdout=lf, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
         try:
-            deadline, got = time.time() + 240, None
-            while time.time() < deadline and p.poll() is None:
+            while time.time() - t0 < 60 and p.poll() is None and got is None:
                 try:
-                    with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/flows", timeout=5) as r:
+                    with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/prepare", timeout=5) as r:
                         got = json.loads(r.read().decode("utf-8"))
-                    break
                 except Exception:  # noqa: BLE001 — 아직 안 떴다
-                    time.sleep(1)
+                    time.sleep(0.5)
             if got is not None:
-                flows = got if isinstance(got, list) else got.get("flows", got)
-                lines.append(f"서버가 떴다 — 흐름 {len(flows)}개 · 첫 mock 세계 준비(init · bootstrap) 포함 {time.time() - t0:.0f}초")
-                with contextlib.suppress(Exception):
-                    with urllib.request.urlopen(f"http://127.0.0.1:{port}/", timeout=5) as r:
-                        html = r.read()
-                    lines.append(f"화면 파일 응답 {len(html)} 바이트")
-                status = "OK"
+                with urllib.request.urlopen(f"http://127.0.0.1:{port}/prepare", timeout=5) as r:
+                    html = r.read()
+                lines.append(f"서버가 떴다({time.time() - t0:.0f}초). 준비 화면 {len(html)} 바이트")
+                status = "OK" if html else "FAIL"
             else:
-                lines.append("서버가 응답하지 않았다" + (f" — 프로세스가 끝남(rc {p.returncode})" if p.poll() is not None else " — 240초 초과"))
+                lines.append("서버가 응답하지 않았다" + (f"(끝남, rc {p.returncode})" if p.poll() is not None else "(60초 초과)"))
+        except Exception as e:  # noqa: BLE001
+            lines.append(f"화면을 받지 못했다({type(e).__name__})")
         finally:
             if p.poll() is None:
                 p.terminate()
@@ -371,8 +369,8 @@ def s6_server(rep):
                     p.kill()
     if status != "OK":
         lines += _tail(log.read_text(encoding="utf-8", errors="replace"), 8)
-    shutil.rmtree(log.parent, ignore_errors=True)
-    lines.append("포트는 빈 자리를 골라 127.0.0.1에만 열었다(실사용 기본 8765)")
+    shutil.rmtree(tmp, ignore_errors=True)
+    lines.append("포트는 빈 자리를 골라 127.0.0.1에만 열었다(실사용 기본 8770)")
     rep.step("⑥", "화면 서버 기동", status, lines, time.time() - t0)
 
 

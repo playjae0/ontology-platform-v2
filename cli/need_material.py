@@ -2,7 +2,7 @@
 """칸 0.3 곁 — **need 재료**(S2 화면화) — 묻는 자리가 need에 싣는 구조 재료를 만든다(값은 그 자리의 화면 줄 · core 값 그대로 · 새 계산 0).
 
 화면(TTY)은 바꾸지 않는다 — 여기서 만든 dict는 `--io json` 통로의 need `material`로만 나간다(`_io.at`).
-재료마다 `kind`가 화면 카드의 꼴을 가른다(platform/web): step(단계 막대) · cap(상한) · group(공정 그룹) · progress(판정 중간) ·
+재료마다 `kind`가 화면 카드의 꼴을 가른다: step(단계 막대) · cap(상한) · group(공정 그룹) · progress(판정 중간) ·
 verdicts(쓰기 전 판정) · candidates(사람 후보) · nodes(문서 좌표) · roles(시트 역할) · deck(덱 구조) · lines(그 밖 — 화면 줄).
 """
 from __future__ import annotations

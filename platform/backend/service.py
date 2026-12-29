@@ -3,7 +3,7 @@
 
     python platform/backend/service.py --project <레포 밖 폴더> [--live <llm.json>] [--port 8770] [--open]
 
-옛 작업대(`system_server.py`)와 따로 돈다. 옛 작업대는 켤 때마다 샘플로 임시 세계를 만들지만, 여기는 프로젝트 폴더 하나를 계속 쓴다.
+프로젝트 폴더 하나를 계속 쓴다. 엔진은 자식 프로세스로만 부른다(`engine.py`).
 `--live`가 없으면 준비 화면의 검사와 적용은 되고, 말로 고치기는 안 된다. 표준 라이브러리만 쓴다.
 """
 from __future__ import annotations
@@ -23,7 +23,7 @@ from urllib.parse import parse_qs, quote, urlsplit
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from project import Project, Refused  # noqa: E402
 from registering import Register  # noqa: E402
-from system_server import CONFIG_KEYS, ROOT, system  # noqa: E402
+from engine import CONFIG_KEYS, ROOT, system  # noqa: E402
 
 WEB = ROOT / "platform" / "web" / "app"
 PAGES = {"/prepare": "prepare.html", "/register": "register.html"}

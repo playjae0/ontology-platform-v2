@@ -22,7 +22,7 @@ import threading
 import time
 from pathlib import Path
 
-import boot_draft
+import draft_text
 import plat_llm
 import tree_edit
 
@@ -227,10 +227,10 @@ class Project:
             raise Refused("내용이 비어 있습니다.")
         if len(text) > MAX_TEXT:
             raise Refused("파일이 너무 큽니다(5MB까지).")
-        text, notes = boot_draft._strip(text) + "\n", []
+        text, notes = draft_text._strip(text) + "\n", []
         data, err, _line = _parse(text)
         if kind == "skeleton" and kind_of(data) != "skeleton":           # 들여쓴 공정 목록도 받는다
-            r = boot_draft.fit("skeleton", text, layer or "")
+            r = draft_text.fit("skeleton", text, layer or "")
             text, notes = r["text"], ["적은 목록을 공정 골격으로 바꿨습니다. 「보기, 고치기」에서 확인하세요."] if r["notes"] else []
             data, err, _line = _parse(text)
         if err:
@@ -320,7 +320,7 @@ class Project:
     # ------------------------------------------------------------ 검사
     def sha(self, items=None):
         items = self.items() if items is None else items
-        return boot_draft.sha(json.dumps(items, ensure_ascii=False, sort_keys=True))
+        return draft_text.sha(json.dumps(items, ensure_ascii=False, sort_keys=True))
 
     def missing(self, items):
         """빠진 것과 짝이 안 맞는 것. 하나라도 있으면 엔진을 부르지 않는다."""
@@ -451,7 +451,7 @@ class Project:
         """엔진이 낸 줄을 사람 말로. 원래 줄은 raw에 남긴다."""
         out, seen = [], set()
         for owner, ln in lines:
-            for p in boot_draft._problems([ln]):
+            for p in draft_text._problems([ln]):
                 if re.search(r"멈출 것 [1-9]", p["line"]) or "⚠" in p["line"]:
                     continue
                 ident = (p["tag"], p["detail"])
@@ -510,7 +510,7 @@ class Project:
         want = collections.Counter()
         for k, t in items.items():
             if k.startswith("skeleton:"):
-                want.update(_names(boot_draft.tree(_parse(t)[0])))
+                want.update(_names(draft_text.tree(_parse(t)[0])))
         owned = {((_parse(items[f"config:{k[9:]}"])[0] or {}).get("skeleton") or {}).get("category") for k in items if k.startswith("skeleton:")}
         have = collections.Counter()
         for (cat, n), k in _count_nodes(home)[1].items():
@@ -633,7 +633,7 @@ class Project:
             text = ("공통 설정의 내용을 층 설정으로 옮기는 안입니다. 옮기면 공통 설정은 층 설정에서 자동으로 만들어집니다. "
                     "옮긴 뒤 만들어지는 공통 설정이 지금 것과 같은 뜻인지 확인했습니다.")
             self._say(who="ai", text=text, edit={"sha": self.sha(items), "after": {**ch, COMMON: None}, "state": "open",
-                                                 "diff": {k: boot_draft.diff(items[k], t) for k, t in ch.items()}})
+                                                 "diff": {k: draft_text.diff(items[k], t) for k, t in ch.items()}})
 
     # ------------------------------------------------------------ 화면
     def view(self):
@@ -669,7 +669,7 @@ class Project:
             return f"층 사이 관계 {len(d.get('parent_pairs') or [])}개, 카테고리 {len(d.get('categories') or {})}개"
         if key.startswith("config:"):
             return f"카테고리 {len(d.get('categories') or {})}개, 층 안 관계 {len(d.get('relation_patterns') or [])}개"
-        return f"공정 {len(_names(boot_draft.tree(d)))}개"
+        return f"공정 {len(_names(draft_text.tree(d)))}개"
 
     # ------------------------------------------------------------ 양식 등록의 표본
     def samples(self):
@@ -773,7 +773,7 @@ class Project:
                 d = plat_llm.json_of(raw)
                 after = self._edit(items, d.get("edits") or [])
                 return {"answer": str(d.get("answer") or ""), "sha": self.sha(items),
-                        "after": after, "diff": {k: boot_draft.diff(items[k], t) for k, t in after.items()}}
+                        "after": after, "diff": {k: draft_text.diff(items[k], t) for k, t in after.items()}}
             except (ValueError, KeyError, TypeError, AttributeError) as e:
                 why = str(e)
                 msgs += [{"role": "assistant", "content": str(raw)},
