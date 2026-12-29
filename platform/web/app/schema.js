@@ -37,7 +37,7 @@ const Form = (() => {
     const list = (cls, t) => { const L = n.at.filter(x => x.cls === cls); return `<dt><span class="pill ${cls}">${t}</span></dt><dd>${L.map(x => go(x.col, dup.filter(d => d === last(x.head)).length > 1 ? x.head : last(x.head), x.head)).join(', ') || '없음'}</dd>`; };
     const cs = S.cols.flatMap(c => c.ms.filter(m => m.as === 'coord').map(m => `<dt><span class="pill c1">${m.name}</span></dt><dd>= ${go(c.col, c.head)}</dd>`)), nm = k => k === '공정' ? S.choose.process : S.cols.find(c => c.col === k)?.head || k;
     const es = S.edges.filter(e => (n.with || [n.id]).some(k => k === e.a || k === e.b));
-    return `<div class="info"><b>${esc(n.cat)}</b><p>${esc(S.choose.cats[n.cat] || '설정에 정의문이 없습니다.')}</p>${id[0] === '~' ? '<p class="sub">이 양식에서는 쓰지 않습니다.</p>' : `<dl>${id === '공정' ? cs.join('') || '<dt></dt><dd>좌표로 정한 열이 없습니다.</dd>' : n.with.map(c => `<dt><span class="pill c2">entity</span></dt><dd>= ${go(c, S.cols.find(x => x.col === c).head)}</dd>`).join('') + list('c3', 'attribute') + list('c4', 'content')}${es.length ? `<dt>관계</dt><dd>${es.map(e => `${esc(nm(e.a))} → ${esc(e.rel)} → ${esc(nm(e.b))}`).join('<br>')}</dd>` : ''}</dl>`}</div>`;
+    return `<div class="info"><b>${esc(n.cat)}</b><p>${esc(S.choose.cats[n.cat] || '설정에 정의문이 없습니다.')}</p>${id[0] === '~' ? '<p class="sub">이 양식에서는 쓰지 않습니다.</p>' : `<dl>${id === '공정' ? cs.join('') || '<dt></dt><dd>공정 위치로 정한 열이 없습니다.</dd>' : n.with.map(c => `<dt><span class="pill c2">entity</span></dt><dd>= ${go(c, S.cols.find(x => x.col === c).head)}</dd>`).join('') + list('c3', 'attribute') + list('c4', 'content')}${es.length ? `<dt>관계</dt><dd>${es.map(e => `${esc(nm(e.a))} → ${esc(e.rel)} → ${esc(nm(e.b))}`).join('<br>')}</dd>` : ''}</dl>`}</div>`;
   }
   const cut = (t, n) => { t = t.replace(/\s+/g, ' '); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
 
@@ -84,9 +84,9 @@ const Form = (() => {
     const L = layers.find(x => x.name === lay);
     return `<div class="book"><div class="top"><h2>역할 설명</h2><button class="mini" type="button" data-book="0">닫기</button></div><p>열마다 아래 역할 가운데 하나를 줍니다. 역할에 따라 그 열의 값이 온톨로지에 들어가는 모양이 달라집니다.</p>
       <dl>${['entity', 'attribute', 'content', 'meta', 'skip'].map(k => row(k, ROLE[k].what, ROLE[k].cls)).join('')}</dl>
-      <h3>좌표: ${esc(ROLE.coord.what)}</h3><dl>${Object.entries(COORDS).map(([k, w]) => row(k, w, 'c1')).join('')}</dl>
+      <h3>공정 위치: ${esc(ROLE.coord.what)}</h3><dl>${Object.entries(COORDS).map(([k, w]) => row(k, w, 'c1')).join('')}</dl>
       <h3>entity로 세울 수 있는 종류${lay ? ` (${esc(lay)} 층)` : ''}</h3>
-      ${S ? `<dl>${Object.entries(S.choose.cats).map(([k, w]) => row(k, w, 'c2')).join('')}</dl><h3>종류 사이에 허용된 관계</h3><p class="sub">정보층은 자기가 정의한 종류 말고도, 설정의 uses에 적은 다른 층의 종류를 함께 씁니다. 그래서 고른 층에 없는 종류도 나올 수 있습니다.</p><ul>${S.choose.rels.map(p => `<li><b>${esc(p.src)}</b> → ${esc(p.rel)} → <b>${esc(p.dst)}</b> <span class="sub">${esc(p.what || '')}</span></li>`).join('')}</ul>`
+      ${S ? `<p class="sub">${esc(S.choose.process)}은(는) 여기에 없습니다. 공정이 적힌 열을 위의 공정 위치로 정하면 골격의 ${esc(S.choose.process)}와 이어집니다.</p><dl>${Object.entries(S.choose.cats).filter(([k]) => k !== S.choose.process).map(([k, w]) => row(k, w, 'c2')).join('')}</dl><h3>종류 사이에 허용된 관계</h3><p class="sub">정보층은 자기가 정의한 종류 말고도, 설정의 uses에 적은 다른 층의 종류를 함께 씁니다. 그래서 고른 층에 없는 종류도 나올 수 있습니다.</p><ul>${S.choose.rels.map(p => `<li><b>${esc(p.src)}</b> → ${esc(p.rel)} → <b>${esc(p.dst)}</b> <span class="sub">${esc(p.what || '')}</span></li>`).join('')}</ul>`
         : L ? `<dl>${Object.entries(L.defs).map(([k, w]) => row(k, w, 'c2')).join('')}</dl><p class="sub">판정하면 다른 층에서 함께 쓰는 종류와 허용 관계도 나옵니다.</p>` : '<p class="sub">정보층을 고르면 나옵니다.</p>'}</div>`;
   }
   return {svg, book, parts, info, unused};

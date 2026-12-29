@@ -19,7 +19,7 @@ async function post(act, body, say) {
   return d;
 }
 async function open(name) {
-  busy = name ? '문서를 읽고 골격과 맞춰 보는 중입니다.' : '불러오는 중입니다.'; note = ''; hot = row = node = colAt = null; lit = []; tab = 'names'; if (V) render();
+  Docs.forget(); busy = name ? '문서를 읽고 골격과 맞춰 보는 중입니다.' : '불러오는 중입니다.'; note = ''; hot = row = node = colAt = null; lit = []; tab = 'names'; if (V) render();
   const get = async u => { const d = await (await fetch(u, {cache: 'no-store'})).json(); if (d.why && !d.guide) throw d.why; return d; };
   try {
     const q = name ? '?name=' + encodeURIComponent(name) : '';
@@ -29,11 +29,15 @@ async function open(name) {
   history.replaceState(null, '', V?.name ? '#' + encodeURIComponent(V.name) : location.pathname);
   if (V) render(); else $('doc').innerHTML = `<div class="problem">${esc(note)}</div>`;
 }
-async function upload(f) {
-  if (!f) return;
-  const data = await new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result.split(',')[1]); r.readAsDataURL(f); });
-  const d = await post('add', {name: f.name, data}, '문서를 올리는 중입니다.');
-  if (d.ok) open(d.out.name);
+async function upload(files) {                                           // 하나면 바로 열고, 여럿이면 목록에 남는다
+  const L = [...files], bad = []; let last; if (!L.length || busy) return;
+  for (const [i, f] of L.entries()) {
+    const data = await new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result.split(',')[1]); r.readAsDataURL(f); });
+    const d = await post('add', {name: f.name, data, folder: Docs.now()}, `문서를 올리는 중입니다.${L.length > 1 ? ` ${i + 1}/${L.length}` : ''}`);
+    if (d.ok) last = d.out.name; else bad.push(`${f.name}: ${d.why}`);
+  }
+  if (L.length === 1) { if (last) open(last); return; }
+  await open(); if (bad.length) { note = `올리지 못한 문서 ${bad.length}개. ${bad.join(' / ')}`; render(); }
 }
 
 // ---------------------------------------------------------------- 그리기
@@ -44,12 +48,14 @@ function render() {
 }
 function setup() {
   const f = V.form;
-  $('setup').innerHTML = !V.ready ? '' : `<form>${steps()}<div class="line">
-    ${V.docs.length ? `<label>문서<select id="which"><option value="">문서 목록</option>${V.docs.map(d => `<option ${d.name === V.name ? 'selected' : ''} value="${esc(d.name)}">${esc(d.name)}${d.put ? ` (${d.put.in}/${d.put.rows}행 들어감)` : ''}</option>`).join('')}</select></label>${B('id="up"', '문서 올리기')}` : ''}
-    ${B('id="how"', '넣는 방법')}
-    ${V.name && f ? `<label ${V.suggest && V.coord === V.suggest ? 'class="got"' : ''}>이 문서의 공정<select id="coord"><option value="">정하지 않음</option>${V.tree.filter(t => t.depth < 2 || t.id === V.coord).map(t => `<option value="${esc(t.id)}" ${t.id === V.coord ? 'selected' : ''}>${'　'.repeat(t.depth)}${esc(t.name)}</option>`).join('')}</select></label>
-      <span class="sub">양식 ${esc(f.dt)}${f.variant ? '의 변형' : ''} · 정보층 ${esc(f.layer)} · 시트 ${esc(f.sheet)}${V.suggest && V.coord === V.suggest ? '<br>공정은 파일이나 시트 이름에서 찾았습니다. 다르면 바꾸세요.' : ''}</span>` : ''}
-    ${V.name && !V.put ? B('id="dropd"', '목록에서 빼기') : ''}</div></form>`;
+  if (!V.ready) { $('setup').innerHTML = ''; return; }
+  if (!V.name) { $('setup').innerHTML = `<form><div class="line home">${B('id="up"', '문서 올리기', true)}${B('id="how"', '넣는 방법')}</div></form>`; return; }
+  const own = V.docs.find(d => d.name === V.name)?.at, by = f => V.docs.filter(d => d.at === f), opts = L => L.map(d => `<option ${d.name === V.name ? 'selected' : ''} value="${esc(d.name)}">${esc(d.name)}</option>`).join('');
+  $('setup').innerHTML = `<form><div class="crumb"><span><button type="button" class="lnk" data-home="1">문서 인입</button>${own ? ` › ${esc(own)}` : ''}</span><button type="button" class="lnk" id="how">넣는 방법</button></div>
+    <select id="which" class="docname" aria-label="보고 있는 문서" title="보고 있는 문서. 누르면 다른 문서로 바꿉니다">${V.folders.length ? [...V.folders, ''].filter(f => by(f).length).map(f => `<optgroup label="${esc(f || '폴더 밖')}">${opts(by(f))}</optgroup>`).join('') : opts(V.docs)}</select>${steps()}
+    <div class="line fold">${f ? `<label ${V.suggest && V.coord === V.suggest ? 'class="got"' : ''}>이 문서의 공정<select id="coord"><option value="">정하지 않음</option>${V.tree.filter(t => t.depth < 2 || t.id === V.coord).map(t => `<option value="${esc(t.id)}" ${t.id === V.coord ? 'selected' : ''}>${'　'.repeat(t.depth)}${esc(t.name)}</option>`).join('')}</select></label>
+      <dl class="chosen"><div><dt>양식</dt><dd>${esc(f.dt)}${f.variant ? '의 변형' : ''}</dd></div><div><dt>정보층</dt><dd>${esc(f.layer)}</dd></div><div><dt>시트</dt><dd>${esc(f.sheet)}</dd></div></dl>` : ''}
+    ${V.put ? '' : B('id="dropd"', '목록에서 빼기')}</div>${f && V.suggest && V.coord === V.suggest ? '<span class="sub">이 문서의 공정은 파일이나 시트 이름에서 찾았습니다. 다르면 바꾸세요.</span>' : ''}</form>`;
 }
 // 문서 하나가 지나는 길. 표는 맞는 양식이 없으면 등록을 거친다
 function steps() {
@@ -83,10 +89,7 @@ function sheet() {
   const D = $('doc');
   if (!V.ready) { D.innerHTML = '<div class="problem"><b>준비가 끝나지 않았습니다.</b>정보층과 공정 골격을 먼저 적용해야 합니다.</div><p><a class="go" href="/prepare">준비로</a></p>'; return; }
   if (!V.name) {
-    D.innerHTML = `<div class="doclist"><div id="drop" tabindex="0" role="button" aria-label="문서 고르기"><b>문서를 여기에 놓거나 눌러서 고르세요</b><span>엑셀 한 개씩. 올리면 읽어 보기만 합니다.</span></div>
-      ${kinds()}
-      ${V.docs.length ? `<h2>올린 문서</h2>${V.docs.map(d => `<div class="one"><button class="lnk" data-open="${esc(d.name)}">${esc(d.name)}</button><span class="sub">${d.put ? `${d.put.rows}행 가운데 ${d.put.in}행 들어감 · ${esc(d.put.at)}` : d.need ? '양식 등록 필요' : '아직 넣지 않음'}</span></div>`).join('')}` : ''}
-      ${V.samples.length ? `<h2>양식 등록에만 쓴 문서</h2>${V.samples.map(s => `<div class="one"><span>${esc(s)}</span>${B(`data-take="${esc(s)}"`, '넣기')}</div>`).join('')}` : ''}</div>`;
+    D.innerHTML = Docs.html();
     return;
   }
   if (V.no?.near) { noForm(D); return; }
@@ -101,12 +104,6 @@ function sheet() {
     hideR: new Set(gone('top')), hideC: new Set([...gone('skip'), ...gone('meta'), ...gone('none')]), row: r => { const k = by[r], on = r === row ? ' on' : ''; if (r >= h1 && r <= h2) return {cls: 'hd' + on, tag: 'header'}; if (!k) return {cls: (r < h1 ? 'pre' : 'off') + on, tag: r > h2 && Sheet.filled(s, r) ? '안 읽음' : ''}; const w = where(k); return {cls: `k-${w}${hot && k.key === hot || lit.includes(r) ? ' lit2' : ''}${on}`, tag: {hold: '보류', out: '제외'}[w] || (V.put?.result.in.includes(r) ? '' : k.pre.some(x => x.diff?.length) ? '값 다름' : k.pre.some(x => x.do === 'in') ? '합침' : k.pre.some(x => x.do === 'ask') ? '견줌' : '')}; }})
     + `<p class="sub cuts">${Object.keys(cut).filter(k => cut[k].length).map(k => B(`data-show="${k}" aria-pressed="${show[k]}"`, `${say[k](cut[k].length)} ${show[k] ? '숨기기' : '보이기'}`)).join('')}</p>`;
   const now = D.querySelector('.gridbox'); if (at) [now.scrollTop, now.scrollLeft] = at;
-}
-// 넣을 수 있는 문서 종류 — 올린 문서는 이 가운데 맞는 양식으로 읽는다
-let K = null;
-function kinds() {
-  if (!K) { K = []; fetch('/api/schemas', {cache: 'no-store'}).then(r => r.json()).then(d => { K = d.types || []; if (!V.name) render(); }).catch(() => {}); }
-  return `<h2>등록한 표 양식</h2>${K.length ? '' : '<p class="sub">아직 없습니다. 처음 올린 표로 등록합니다.</p>'}${K.map(t => `<div class="one"><a href="/schema#${encodeURIComponent(t.dt)}">${esc(t.kind)}</a><span class="sub">${esc(t.layer)} 층 · 양식 ${t.forms.length}개 · 넣은 문서 ${t.docs.filter(d => d.put).length}개</span></div>`).join('')}${K.length ? '<p class="sub">이 가운데 맞는 것이 없는 표는 올린 뒤 양식부터 등록합니다.</p>' : ''}`;
 }
 // 맞는 양식이 없을 때: 어느 양식의 변형인지, 새 양식인지 사람이 고른다. 가까운 순서로 모두 보인다
 let F = null;
@@ -140,6 +137,7 @@ async function handOver(base, sheet) {                                    // 문
 const roleOf = c => c.ms.map(m => m.as === 'coord' ? m.name : m.as === 'kind' || m.as === 'point' ? `${AS2[m.as]} · ${m.name}` : AS2[m.as]).join(', ') || 'skip';
 const colOf = c => V.layout.cols.find(x => x.col === c), one1 = t => String(t || '').replace(/\s+/g, ' ');
 function side() {
+  if (V.ready && !V.name) { $('tabs').innerHTML = '<h2>등록한 표 양식</h2>'; $('nacts').innerHTML = '<a class="sub" href="/schema">스키마 보기</a>'; $('names').innerHTML = `<div class="pad">${Docs.kinds()}</div>`; return; }
   if (!V.form) tab = 'names';
   const n = V.form ? V.names.filter(x => ['name', 'pair'].includes(x.kind) && !V.picks[x.key]).length : 0;
   $('tabs').innerHTML = [['names', `공정 맞추기${n ? ` ${n}` : ''}`], ...(V.form ? [['schema', '이 문서의 스키마'], ['row', row ? `${row}행` : '고른 행'], ...(V.put && V.later.length || tab === 'check' ? [['check', `확인할 것 ${V.later.length}`]] : [])] : [])].map(([k, t]) => `<button type="button" role="tab" data-tab="${k}" aria-selected="${tab === k}">${t}</button>`).join('');
@@ -289,10 +287,12 @@ document.addEventListener('click', e => {
   }
   const b = e.target.closest('button,#drop'); if (!b || busy || b.closest('#dlg,#llm')) return;
   const k = b.closest('.nm1')?.dataset.key, s = b.dataset;
+  if (!V.name && Docs.click(e)) return;
   if (b.id === 'up' || b.id === 'drop') $('file').click();
   else if (s.open) open(s.open);
   else if (s.take) post('add', {name: s.take}, '문서를 가져오는 중입니다.').then(d => d.ok && open(d.out.name));
   else if (b.id === 'how') how();
+  else if (s.home) open();
   else if (b.id === 'dropd') { if (confirm(`「${V.name}」을 목록에서 뺄까요? 정한 이름도 지워집니다.`)) post('drop', {}).then(d => d.ok && open()); }
   else if (s.tab) { tab = s.tab; render(); }
   else if ('as' in s) handOver(s.as, s.sheet);
@@ -313,11 +313,11 @@ document.addEventListener('change', e => {
   if (e.target.matches('[data-cmp]')) { cmp[e.target.closest('[data-un]').dataset.un] = e.target.value; const y = $('names').scrollTop; side(); $('names').scrollTop = y; }
   else if (e.target.id === 'which') open(e.target.value);
   else if (e.target.id === 'coord') post('coord', {coord: e.target.value}, '문서를 다시 읽는 중입니다.');
-  else if (e.target.id === 'file') { upload(e.target.files[0]); e.target.value = ''; }
+  else if (e.target.id === 'file') { upload([...e.target.files]); e.target.value = ''; }
 });
 $('askf').onsubmit = async e => { e.preventDefault(); const t = $('ask').value; if (busy || !t.trim() || !V.form) return; $('ask').value = ''; if (!await ask(t, hot)) $('ask').value = t; };
 $('ask').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('askf').requestSubmit(); } };
 addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.id === 'drop') { e.preventDefault(); $('file').click(); } });
 addEventListener('dragover', e => e.preventDefault());
-addEventListener('drop', e => { e.preventDefault(); if (V?.ready ) upload(e.dataTransfer.files[0]); });
+addEventListener('drop', e => { e.preventDefault(); if (V?.ready) upload(e.dataTransfer.files); });
 open(decodeURIComponent(location.hash.slice(1)) || null);

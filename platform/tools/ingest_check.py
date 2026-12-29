@@ -275,6 +275,27 @@ def t_decide(root):
     assert c.files() == was and not v["put"] and not v["back"], "넣은 것을 되돌렸는데 그 뒤에 정한 것이 남았다"
 
 
+def t_folder(root):
+    """폴더는 목록만 나눈다: 이름을 바꾸고 지워도 문서는 남고, 읽어 둔 것과 원본은 그대로다."""
+    c = Case(root, RC.ROWS[2:4])
+    i, at = c.i, lambda: {d["name"]: d["at"] for d in c.i.view()["docs"]}
+    was, raw = i._print(), (i.raw / DOC).read_bytes()
+    i.folder("new", to="  가  나 ")
+    assert i.view()["folders"] == ["가 나"] and PC.refused(lambda: i.folder("new", to="가 나")) and PC.refused(lambda: i.folder("new", to=" "))
+    assert PC.refused(lambda: i.folder("move", to="없는 폴더", docs=[DOC])) and PC.refused(lambda: i.folder("move", to="가 나", docs=["없는 문서.xlsx"]))
+    i.folder("move", to="가 나", docs=[DOC])
+    i.folder("name", of="가 나", to="다")
+    assert at() == {DOC: "다"} and i.view()["folders"] == ["다"]
+    i.add("둘째.xlsx", RC.xlsx([*HEAD, *RC.ROWS[2:3]], ["표지"]), "다")
+    assert at()["둘째.xlsx"] == "다"
+    i.drop("둘째.xlsx")
+    assert "둘째.xlsx" not in i.folders()["at"]
+    i.folder("drop", of="다")
+    assert at() == {DOC: ""} and i._print() == was and (i.raw / DOC).read_bytes() == raw
+    line = i.view()["docs"][0]
+    assert line["form"] and not line["need"] and line["put"] is None and line["up"], line
+
+
 def t_first(root):
     """등록한 양식이 하나도 없어도 문서를 올리고, 거기서 양식 등록으로 이어진다. 목록에는 등록이 필요하다고 나온다."""
     r = RC.Case(root, ready=False)
@@ -287,7 +308,7 @@ def t_first(root):
     assert r.r.view(DOC)["back"] and not r.r.view(DOC)["form"].get("base")
 
 
-TESTS = [t_first, t_ahead, t_decide, t_variant, t_read, t_put, t_empty, t_learn, t_undo, t_fail, t_guard, t_talk]
+TESTS = [t_folder, t_first, t_ahead, t_decide, t_variant, t_read, t_put, t_empty, t_learn, t_undo, t_fail, t_guard, t_talk]
 
 
 def main():

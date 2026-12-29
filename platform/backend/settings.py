@@ -10,7 +10,7 @@ from pathlib import Path
 
 #: 이름: (기본값, 뜻)
 KEYS = {
-    "guess_rows": (20, "「추천」: 시트마다 LLM에 보내는 앞쪽 행 수"),
+    "guess_rows": (20, "「빈칸 추천」: 시트마다 LLM에 보내는 앞쪽 행 수"),
     "pretalk_rows": (40, "판정 전 코파일럿: 고른 시트에서 보내는 행 수"),
     "pretalk_other_rows": (12, "판정 전 코파일럿: 다른 시트에서 보내는 행 수"),
     "shape_rows": (60, "판정: 읽을 수 없는 구조를 찾을 때 보내는 데이터 행 수"),

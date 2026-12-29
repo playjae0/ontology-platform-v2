@@ -210,6 +210,24 @@ def t_wire(root):
     assert [(e["a"], e["rel"], e["b"]) for e in s["edges"]] == [("공정", "has_property", "B")] and "loose" not in kinds(s), (s["edges"], s["todo"])
 
 
+def t_adrift(root):
+    """서로만 이어지고 공정과는 이어지지 않은 이름들은 어디에 이을지 묻는다. 공정을 이름(entity)으로 따로 세우지 못한다."""
+    m = copy.deepcopy(FAKE["map"])
+    m["columns"] = [{**x, "field": "effect"} if x["field"] == "spec" else x for x in m["columns"]]
+    m["blank"] = m["blank"][:2]
+    m["fields"] = [field("item", "entity", category="Failure", optional=False), field("effect", "entity", category="Failure")]
+    m["edges"] = [{"from": "item", "relation": "causes", "to": "effect", "optional": True}]
+    c = Case(root, map=m, ready=False)
+    c.r.setup("표본.xlsx", "표", "quality", "점검표")
+    s = c.do("judge")
+    t = [t for t in s["todo"] if t["kind"] == "adrift"]
+    assert len(t) == 1 and t[0]["mem"] == ["B", "C"] and t[0]["opts"] and all("공정" in o for o in t[0]["opts"]) and "loose" not in kinds(s), s["todo"]
+    assert "공정 위치" in PC.refused(lambda: c.do("edit", [{"do": "col", "col": "D", "as": "kind", "name": "Process"}]))
+    a, rel, b = t[0]["opts"][0]
+    s = c.do("edit", [{"do": "edge_add", "col": a, "rel": rel, "other": b}])
+    assert "adrift" not in kinds(s) and len(s["edges"]) == 2, (s["edges"], s["todo"])
+
+
 def t_shared(root):
     """두 열이 한 항목으로 묶였을 때 한 열을 같은 뜻으로 다시 골라도 값이 떨어지지 않고, 대상이 사라지면 어디에 붙일지 묻는다."""
     rows = [[*r, x] for r, x in zip(copy.deepcopy(ROWS), (None, "제품 항목", None, None, None, None))]
@@ -432,7 +450,7 @@ def t_variant_talk(root):
     assert role(c.v("answer", True), "spec")["cols"] == ["E"]
 
 
-TESTS = [t_variant, t_variant_need, t_variant_talk, t_setup, t_judge, t_lock, t_undo, t_carry, t_talk, t_before, t_wire, t_shared, t_result, t_stop, t_confirm, t_same_name, t_empty, t_parent]
+TESTS = [t_adrift, t_variant, t_variant_need, t_variant_talk, t_setup, t_judge, t_lock, t_undo, t_carry, t_talk, t_before, t_wire, t_shared, t_result, t_stop, t_confirm, t_same_name, t_empty, t_parent]
 
 
 def main():

@@ -37,6 +37,7 @@ class Ingest:
     def __init__(self, project):
         self.P, self.dir, self.raw = project, project.root / "ingest", project.state / "raw"
         self.lock, self.by = threading.Lock(), WORK.stat().st_mtime_ns      # by: 읽는 코드가 바뀌면 전에 읽어 둔 것을 쓰지 않는다
+        self.seen, self.tree = {}, self.dir / "folders.json"               # seen: 목록의 한 줄(문서 → 파일 시각, 줄), tree: 폴더의 이름과 문서의 자리
         self.last, self.step = self.dir / "last.json", self.dir / "step.json"      # 마지막에 넣은 것, 그 뒤에 마지막으로 정한 것
 
     # ------------------------------------------------------------ 저장
@@ -59,7 +60,50 @@ class Ingest:
         t.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
         t.replace(f)
 
-    def add(self, name, raw=None):
+    # ------------------------------------------------------------ 폴더
+    def folders(self):
+        """`{"names": [폴더], "at": {문서: 폴더}}` — 목록에서만 나눈다. 원본의 자리와 넣는 방법은 바뀌지 않는다."""
+        return _read(self.tree) or {"names": [], "at": {}}
+
+    def _folders(self, d):
+        self.dir.mkdir(exist_ok=True)
+        t = self.tree.with_suffix(".tmp")
+        t.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
+        t.replace(self.tree)
+
+    def folder(self, do, of=None, to=None, docs=()):
+        """폴더 만들기(new), 이름 바꾸기(name), 지우기(drop, 문서는 남는다), 문서 옮기기(move). `to`가 비면 폴더 밖이다."""
+        with self.lock:
+            d, to = self.folders(), " ".join(str(to or "").split())
+            if do in ("name", "drop") and of not in d["names"] or do == "move" and to and to not in d["names"]:
+                raise Refused("없는 폴더입니다.")
+            if do in ("new", "name"):
+                if not to or len(to) > 40:
+                    raise Refused("폴더 이름은 1자에서 40자까지입니다.")
+                if any(n.casefold() == to.casefold() and n != of for n in d["names"]):
+                    raise Refused(f"「{to}」 폴더가 이미 있습니다.")
+            if do == "new":
+                d["names"].append(to)
+            elif do == "name":
+                d["names"] = [to if n == of else n for n in d["names"]]
+                d["at"] = {k: to if v == of else v for k, v in d["at"].items()}
+            elif do == "drop":
+                d["names"].remove(of)
+                d["at"] = {k: v for k, v in d["at"].items() if v != of}
+            elif do == "move":
+                have = set(self.docs())
+                for n in docs:
+                    if n not in have:
+                        raise Refused("없는 문서입니다.")
+                    d["at"].pop(n, None)
+                    if to:
+                        d["at"][n] = to
+            else:
+                raise Refused("할 수 없는 일입니다.")
+            d["names"].sort(key=str.casefold)
+            self._folders(d)
+
+    def add(self, name, raw=None, folder=None):
         """문서를 올린다. `raw`가 없으면 양식 등록에 쓴 표본을 가져온다. 원본은 덮어쓰지 않는다."""
         if raw is None:
             if name not in self.P.samples():
@@ -72,6 +116,8 @@ class Ingest:
             raise Refused(f"내용이 다른 「{f.stem}」 문서가 이미 있습니다. 다른 문서면 파일 이름을 바꿔서 올려 주세요. 잘못 올린 것이면 먼저 그 문서를 빼 주세요.")
         if not f.is_file():
             f.write_bytes(raw)
+            if folder in self.folders()["names"]:
+                self.folder("move", to=folder, docs=[name])
         return {"name": name}
 
     def drop(self, name):
@@ -79,6 +125,9 @@ class Ingest:
             raise Refused("이미 그래프에 넣은 문서라 목록에서 뺄 수 없습니다.")
         self._file(name).unlink(missing_ok=True)
         (self.raw / name).unlink()
+        d = self.folders()
+        if d["at"].pop(name, None):
+            self._folders(d)
 
     # ------------------------------------------------------------ 일꾼
     def work(self, act, name, timeout=600, **kw):
@@ -116,15 +165,23 @@ class Ingest:
         return d
 
     # ------------------------------------------------------------ 화면
+    def line(self, name):
+        """목록의 한 줄. 문서가 많아도 바뀐 것만 다시 연다."""
+        f = self.dir / f"{name}.json"
+        at = (f.stat().st_mtime_ns if f.is_file() else 0, (self.raw / name).stat().st_mtime)
+        if self.seen.get(name, (None,))[0] != at:
+            d = self.load(name)
+            x, r = d.get("put"), d.get("read")
+            self.seen[name] = at, {"name": name, "up": time.strftime("%Y-%m-%d", time.localtime(at[1])), "form": ((r or {}).get("form") or {}).get("dt"), "need": bool(r) and not r.get("form"),
+                                   "later": len((r or {}).get("later") or []) if x else 0, "put": x and {"at": x["at"], "in": len(x["result"]["in"]), "rows": x["result"]["rows"]}}
+        return self.seen[name][1]
+
     def view(self, name=None):
         P = self.P
         types = _read(P.state / "registry" / "doc_types.json") or {}
-        rows = []
-        for n in self.docs():
-            d = self.load(n)
-            x, r = d.get("put"), d.get("read")
-            rows.append({"name": n, "need": bool(r) and not r.get("form"), "put": x and {"at": x["at"], "in": len(x["result"]["in"]), "rows": x["result"]["rows"]}})
-        out = {"ready": bool(P.applied()), "forms": sorted(types), "docs": rows, "samples": [s for s in P.samples() if s not in self.docs()],
+        F = self.folders()
+        rows = [{**self.line(n), "at": F["at"].get(n, "")} for n in self.docs()]
+        out = {"ready": bool(P.applied()), "forms": sorted(types), "docs": rows, "folders": F["names"], "samples": [s for s in P.samples() if s not in self.docs()],
                "llm": llm.ready(P.live), "name": None, "chat": [], "picks": {}, "names": []}
         if name and out["ready"]:
             with self.lock:

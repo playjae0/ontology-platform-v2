@@ -165,7 +165,7 @@ class Handler(BaseHTTPRequestHandler):
                 "answer": lambda: G.answer(n, bool(b["yes"])), "clear": lambda: G.clear(n),
                 "result": lambda: G.result(n), "confirm": lambda: G.confirm(n), "unconfirm": lambda: G.unconfirm(n)}
         D = self.ing
-        ings = {"add": lambda: D.add(n, data() if "data" in b else None), "drop": lambda: D.drop(n), "coord": lambda: D.coord(n, b["coord"]),
+        ings = {"add": lambda: D.add(n, data() if "data" in b else None, b.get("folder")), "drop": lambda: D.drop(n), "folder": lambda: D.folder(b["do"], b.get("of"), b.get("to"), b.get("docs") or []), "coord": lambda: D.coord(n, b["coord"]),
                 "pick": lambda: D.pick(n, b["keys"], b["do"], b.get("to"), b.get("why")), "put": lambda: D.put(n), "undo": lambda: D.undo(n),
                 "decide": lambda: D.decide(n, b["id"], b.get("to")), "back": lambda: D.back(n), "ask": lambda: D.ask(n, b["text"], b.get("key")), "answer": lambda: D.answer(n, bool(b["yes"]), b.get("key")), "clear": lambda: D.clear(n)}
         name = self.path[len("/api/prepare/"):] if self.path.startswith("/api/prepare/") else None

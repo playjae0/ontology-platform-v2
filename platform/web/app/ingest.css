@@ -21,9 +21,6 @@
 .grid tr.k-out td{background:repeating-linear-gradient(135deg,var(--soft) 0 6px,var(--bg) 6px 12px);color:var(--sub)}
 .grid tr.k-hold th.r i{color:var(--bad)}.grid tr.k-out th.r i{color:var(--sub)}
 .grid tr.lit2 td,.grid tr.lit2 th.r{box-shadow:inset 0 2px var(--ink),inset 0 -2px var(--ink)}
-.doclist{display:grid;gap:8px;max-width:760px}
-.doclist .one{display:flex;gap:8px 14px;align-items:center;border-bottom:1px solid var(--line);padding:6px 2px}
-.doclist .one>:first-child{flex:1}
 .pickbox .line{display:flex;gap:6px;align-items:center}
 .pickbox input[type=search]{flex:1;min-width:0;min-height:40px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:6px 10px}
 .pickbox ul{list-style:none;margin:8px 0 0;padding:0;max-height:56vh;overflow:auto;border:1px solid var(--line);border-radius:8px}
@@ -57,4 +54,20 @@
 .auto{border-top:1px solid var(--line)}.auto>summary{padding:9px 14px;cursor:pointer;font-weight:700}.auto .auto>summary{font-weight:500}.auto>.sub{margin:0;padding:0 14px 6px}
 .made1 .set{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.made1 select{max-width:100%}
 .list tr.ne td{font-weight:700;color:var(--bad)}
-.doclist h2{font-size:14px;margin:18px 0 0}.pickbox h3{font-size:14px;margin:14px 0 4px}.pickbox ol{margin:0;padding-left:20px;display:grid;gap:8px}.pickbox p{margin:4px 0}
+.pickbox h3{font-size:14px;margin:14px 0 4px}.pickbox ol{margin:0;padding-left:20px;display:grid;gap:8px}.pickbox p{margin:4px 0}
+/* 첫 화면: 왼쪽 폴더, 오른쪽 문서 */
+.shelf{flex:1;min-height:0;display:grid;grid-template-columns:200px minmax(0,1fr);border-top:1px solid var(--line)}
+.folds{border-right:1px solid var(--line);padding:8px 8px 8px 0;overflow:auto;display:flex;flex-direction:column;gap:1px}
+.folds button{display:flex;justify-content:space-between;gap:8px;align-items:baseline;border:0;border-radius:6px;background:none;text-align:left;min-height:34px;padding:5px 10px}
+.folds button:hover{background:var(--soft)}.folds [aria-pressed=true]{background:var(--mist);font-weight:700}
+.folds small{color:var(--sub);font-weight:400;font-variant-numeric:tabular-nums}.folds .new{color:var(--acc);margin-top:6px}.folds .into{outline:2px solid var(--acc);outline-offset:-2px;background:var(--mist)}
+.fname{display:flex;flex-wrap:wrap;gap:4px;padding:4px 0}.fname input{flex:1 0 100%;min-height:34px;border:1px solid var(--line);border-radius:6px;background:var(--bg);padding:4px 8px;font-size:14px}.fname button{border:1px solid var(--line)}
+.shelf section{overflow:auto;padding:10px 0 12px 16px}.shelf .top{display:flex;gap:6px 8px;align-items:center;flex-wrap:wrap}.shelf h2{font-size:17px;margin:0 auto 0 0;overflow-wrap:anywhere}
+.shelf .top input,.shelf .top select,.moving select{width:auto;min-height:34px;padding:4px 8px;font-size:14px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.shelf #drop{border-width:1px;padding:9px 14px;margin:10px 0 6px;display:flex;gap:2px 12px;align-items:baseline;flex-wrap:wrap;text-align:left;border-radius:8px}
+.moving{display:flex;gap:6px 12px;align-items:center;min-height:38px;font-size:14px}.moving label{display:flex;gap:6px;align-items:center;margin:0}
+.docs{margin:0}.docs th:first-child,.docs td:first-child{width:34px;padding-right:0}.docs td:last-child,.docs th:last-child{white-space:nowrap}.docs small{display:block;color:var(--sub);font-size:12.5px}.docs tbody tr:hover{background:var(--soft)}.docs .ok{color:var(--acc)}.docs input{width:16px;height:16px;margin:3px 0 0}
+.one{display:flex;gap:8px 14px;align-items:center;border-bottom:1px solid var(--line);padding:6px 2px}.one>:first-child{flex:1}
+#tabs h2{margin:0;padding:8px 6px;font-size:14.5px}
+.kind{border-top:1px solid var(--line);padding:10px 0 12px}.kind h3{font-size:15px;margin:0}.kind p{margin:4px 0 6px}.kind h3 a{color:var(--ink)}
+@media(max-width:1000px){.shelf{grid-template-columns:minmax(0,1fr)}.folds{flex-direction:row;flex-wrap:wrap;border-right:0;border-bottom:1px solid var(--line);padding:8px 0}.shelf section{padding-left:0}}

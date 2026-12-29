@@ -418,11 +418,11 @@ def guide(v):
     if (v["setup"] or v["form"] or {}).get("base"):
         return guide_variant(v, st)
     if not v["setup"]:
-        return {"now": "시트, 층, 문서 종류를 고르고 「판정 시작」을 누르세요.", "todo": "판정하면 header 행과 열마다의 역할이 원문 위에 표시됩니다. 고르기 어려우면 「추천」을 누르거나 여기에 물어보세요. 어느 쪽이든 표본의 내용이 사내 LLM으로 전송됩니다.", "target": "setup"}
+        return {"now": "시트, 층, 문서 종류를 고르고 「열 역할 판정 시작」을 누르세요.", "todo": "판정하면 header 행과 열마다의 역할이 원문 위에 표시됩니다. 고르기 어려우면 「빈칸 추천」을 누르거나 여기에 물어보세요. 어느 쪽이든 표본의 내용이 사내 LLM으로 전송됩니다.", "target": "setup"}
     if not st:
-        return {"now": "판정을 시작할 수 있습니다.", "todo": "「판정 시작」을 누르면 LLM이 header 행과 열의 뜻을 찾습니다. 이때 표본의 내용이 사내 LLM으로 전송됩니다.", "target": "judge"}
+        return {"now": "판정을 시작할 수 있습니다.", "todo": "「열 역할 판정 시작」을 누르면 LLM이 header 행과 열의 뜻을 찾습니다. 이때 표본의 내용이 사내 LLM으로 전송됩니다.", "target": "judge"}
     if v["stale"]:
-        return {"now": "판정한 뒤에 정보층 설정이 바뀌었습니다.", "todo": "「다시 판정」을 눌러 주세요. 직접 정한 것은 그대로 남습니다.", "target": "judge"}
+        return {"now": "판정한 뒤에 정보층 설정이 바뀌었습니다.", "todo": "「열 역할 다시 판정」을 눌러 주세요. 직접 정한 것은 그대로 남습니다.", "target": "judge"}
     b, t = len(st["blocks"]), sum(len(x.get("cols") or [1]) for x in st["todo"])
     if (v.get("done") or {}).get("now"):
         return {"now": "이 양식을 확정했습니다.", "todo": "읽는 방법이 저장되었습니다. 「문서 인입으로」를 누르면 이 양식의 문서를 넣을 수 있습니다. 여기서 고치면 다시 확정해야 바뀝니다.", "target": "result"}

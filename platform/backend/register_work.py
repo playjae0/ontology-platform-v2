@@ -26,7 +26,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
 SAID = "화면에서 확인"                      # 「윗행과 같음」을 사람이 승인했다는 표시. LLM의 답에서는 지운다
-STATE_V = 4                                # 화면에 주는 상태의 꼴이 바뀌면 올린다. 저장된 초안은 열 때 새 꼴로 만든다
+STATE_V = 5                                # 화면에 주는 상태의 꼴이 바뀌면 올린다. 저장된 초안은 열 때 새 꼴로 만든다
 ANCHOR = "@process_ref"
 LATER = {"G4H", "G4K"}                      # 표본의 이름이 골격에 있나 — 문서마다 다르므로 등록이 아니라 문서를 넣을 때 맞춘다
 TAKEN = {"cp", "pfmea", "ppt_process", "ppt_quality"}      # 엔진이 이미 쓰는 문서 종류 이름
@@ -139,6 +139,35 @@ class Work:
         return [t for k in ends for p in self.voc["관계 패턴"] for t in (((c, p["rel"], k),) if (p["src"], p["dst"]) == (me, self.cat(ans, sc, k)) else ())
                 + (((k, p["rel"], c),) if (p["src"], p["dst"]) == (self.cat(ans, sc, k), me) else ())]
 
+    def adrift(self, ans, sc):
+        """서로는 이어졌지만 공정과는 이어지지 않은 묶음 `[(열들, 공정과 이을 수 있는 관계들)]` — 어느 공정의 것인지 남지 않는다."""
+        if not any(x["field"] in ("process_ref", "process_group") for x in ans["columns"]):
+            return []
+        near, out, seen = {}, [], {"공정"}
+        for a, _r, b in self.edges(ans, sc):
+            near.setdefault(a, set()).add(b)
+            near.setdefault(b, set()).add(a)
+        for c in self.s.cols:
+            if c not in near or c in seen:
+                continue
+            got, todo = {c}, [c]
+            while todo:
+                for k in near.get(todo.pop(), ()):
+                    if k not in got:
+                        got.add(k)
+                        todo.append(k)
+            seen |= got
+            if "공정" not in got:
+                mem = [k for k in self.s.cols if k in got]
+                out.append((mem, [t for k in mem for t in self.links(ans, sc, k) if "공정" in t]))
+        return out
+
+    def moor(self, ans, sc):
+        """공정과 이을 길이 하나뿐인 묶음을 잇는다. 여럿이면 짐작하지 않고 묻는다(`adrift`)."""
+        for _mem, opts in self.adrift(ans, sc):
+            if len(opts) == 1:
+                self.set_edge(ans, sc, *opts[0], True)
+
     # ---- 고침
     def put(self, ans, sc, c, ms, why=""):
         """열 하나의 뜻을 통째로 바꾼다. 붙는 대상(`to`)은 `tie`가 잇는다."""
@@ -243,6 +272,8 @@ class Work:
                     raise Bad("공정 위치 가운데 무엇인지 정해야 합니다.")
                 ms = [{"as": kind, "name": name}]
             elif kind in ("kind", "point"):
+                if kind == "kind" and name == self.process:                # 골격의 공정을 한 벌 더 세우게 된다
+                    raise Bad(f"공정({self.process})은 이름으로 따로 세우지 않습니다. 공정이 적힌 열은 공정 위치(process_ref 또는 process_group)로 정해 주세요.")
                 if name not in self.voc["카테고리"]:
                     raise Bad(f"'{name}'이라는 종류는 이 층의 설정에 없습니다. 고를 수 있는 종류: {', '.join(self.voc['카테고리'])}")
                 ms = [{"as": kind, "name": name, **keep}]
@@ -265,6 +296,7 @@ class Work:
                 for k in cols:
                     if self.cat(ans, sc, k) and len(self.links(ans, sc, k)) == 1:
                         self.wire(ans, sc, k, changed=False)
+                self.moor(ans, sc)
             elif ms:                                                      # 대상이 아니게 됐으면 관계의 끝이 될 수 없다
                 for f in [x["field"] for x in ans["columns"] if x["col"] == c]:
                     sc["edges"] = [e for e in sc["edges"] if f not in (e["from"], e["to"])]
@@ -352,6 +384,11 @@ class Work:
         un = {x["col"] for x in ans["unread"] if x["state"] == self.T.UNSURE}
         self.raw = {c: {"ms": self.meaning(ans, sc, c), "state": "unsure" if c in un else "read" if any(x["col"] == c for x in ans["columns"]) else "skip"} for c in self.s.cols}
         self.raw_rows = [ans["header"]["from"], ans["header"]["to"], ans["data"]["start"], ans["data"]["end"]]
+        if not self.schema:                                               # LLM이 빠뜨린 관계 가운데 길이 하나뿐인 것. 사람이 뺀 관계는 바로 아래에서 다시 빠진다
+            for c in self.s.cols:
+                if self.cat(ans, sc, c) and self.twins(ans, c)[0] == c:
+                    self.wire(ans, sc, c, changed=False)
+            self.moor(ans, sc)
         self.replay(ans, sc, dec)
         return ans, sc, self.shape(ans)
 
@@ -423,6 +460,9 @@ class Work:
             if self.cat(ans, sc, c) and tw[0] == c and not any(k in t for t in edges for k in tw):
                 opts = self.links(ans, sc, c)
                 todo.append({"kind": "loose", "col": c, "opts": [list(t) for t in opts]})
+        for mem, opts in self.adrift(ans, sc):
+            if opts:
+                todo.append({"kind": "adrift", "col": mem[0], "mem": mem, "opts": [list(t) for t in opts]})
         for g in self.d.met(ans, sc):
             if self.BL.clash(g, self.d.kept) == "확인":
                 todo.append({"kind": "clash", "col": self.col_of(ans, g["field"]), "n": g["split"], "text": self.say(ans, " / ".join(self.BL.cases(g, 1)))})

@@ -8,11 +8,16 @@
 #doc{flex:1;min-height:0;display:flex;flex-direction:column;gap:6px}#doc>.sub{margin:0}
 .gridbox{flex:1;min-height:0;overflow:auto;border:1px solid var(--line);border-radius:8px}
 
-/* 위쪽 줄 */
-#setup form{display:grid;gap:8px}#setup .line{display:flex;gap:6px 8px;align-items:flex-end;flex-wrap:wrap}#setup .line:first-child select{max-width:300px}
+/* 위쪽 줄: 문서의 이름이 제목이다. 고른 것은 판정한 뒤 한 줄로 접힌다 */
+#setup form{display:grid;gap:6px}#setup .line{display:flex;gap:8px 10px;align-items:flex-end;flex-wrap:wrap}
 #setup label{margin:0;font-size:12.5px}
-#setup select,#setup input[type=text]{display:block;margin-top:2px;min-height:36px;padding:4px 8px;font-size:14px;color:var(--ink);border:1px solid var(--line);border-radius:8px;background:var(--bg);width:auto;max-width:138px;text-overflow:ellipsis}
-#setup input[type=text]{width:120px}
+#setup select,#setup input[type=text]{display:block;margin-top:2px;min-height:36px;padding:4px 8px;font-size:14px;color:var(--ink);border:1px solid var(--line);border-radius:8px;background:var(--bg);width:auto;max-width:260px;text-overflow:ellipsis}
+#setup input[type=text]{width:180px}
+#setup select.docname{justify-self:start;max-width:100%;margin:0 0 0 -8px;min-height:38px;border-color:transparent;font-size:20px;font-weight:700;cursor:pointer}
+#setup select.docname:hover{border-color:var(--line)}select.docname option,select.docname optgroup{font-size:14px;font-weight:400}
+#setup .fold{align-items:center;gap:6px 14px}#setup .fold label{display:flex;gap:6px;align-items:center}#setup .fold select{margin:0;min-height:32px;padding:2px 6px;font-size:13.5px}
+.chosen{display:flex;gap:2px 18px;flex-wrap:wrap;margin:0;font-size:14px}.chosen div{display:flex;gap:6px}.chosen dt{color:var(--sub)}.chosen dd{margin:0;font-weight:700}
+.run1{display:flex;gap:8px;align-items:inherit;margin-left:auto}
 #setup .need select,#setup .need input{border-color:var(--t,#c9213d);box-shadow:0 0 0 1px #c9213d}
 #setup .got select,#setup .got input{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
 #setup button{min-height:36px;padding:4px 12px}
@@ -56,6 +61,7 @@ table.grid{border-collapse:separate;border-spacing:0;font-size:13px;table-layout
 .grid tr.hd td{font-weight:700;border-bottom:2px solid var(--ink);background:color-mix(in srgb,var(--t,#5b6170) 34%,var(--bg))}
 .grid tr.pre td,.grid tr.off td{background:repeating-linear-gradient(135deg,var(--soft) 0 6px,var(--bg) 6px 12px);color:var(--sub)}
 .grid tr.on td,.grid tr.on th.r{box-shadow:inset 0 2px var(--acc),inset 0 -2px var(--acc)}
+.grid thead th.sel,.grid tr.sel th.r{background:var(--acc);color:#fff}.grid thead th.sel :is(.let,.nm,.to){color:#fff}.grid tr.sel td{box-shadow:inset 0 0 0 999px color-mix(in srgb,var(--acc) 16%,transparent)}.grid th{user-select:none}
 .grid td.on,.grid th.on{box-shadow:inset 2px 0 var(--ink),inset -2px 0 var(--ink)}
 
 /* 열 머리 아래로 열리는 메뉴 */
@@ -117,7 +123,7 @@ button.lnk{border:0;background:none;padding:0;min-height:0;color:var(--acc);text
 .work .chat>.top{padding:6px 16px}
 #pick{flex:1 0 100%;font-size:13px;color:var(--sub)}#askf{flex-wrap:wrap;padding:8px 12px}#ask{flex:1;width:auto}
 .tag{font-size:12.5px;color:var(--sub)}
-.crumb{font-size:13px;color:var(--sub)}.crumb a{color:inherit}
+.crumb{display:flex;justify-content:space-between;gap:12px;font-size:13px;color:var(--sub)}.crumb a,.crumb .lnk{color:inherit}#setup .crumb .lnk{min-height:0;padding:0}#setup button.lnk{min-height:0;padding:0}
 .msg.me .tag{color:#fff;border-color:#fff8}
 .chk{display:flex;gap:8px;align-items:center;color:var(--ink);margin:8px 0 0}
 table.ba{width:100%;border-collapse:collapse;font-size:13.5px;margin-top:8px;white-space:normal}.ba td,.ba th{text-align:left;vertical-align:top;padding:5px 6px;border-top:1px solid var(--line)}.ba th{color:var(--sub);font-weight:500}
