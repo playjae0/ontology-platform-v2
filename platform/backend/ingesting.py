@@ -105,7 +105,8 @@ class Ingest:
     def _fresh(self, name, d):
         """읽은 것이 지금 골격과 양식으로 읽은 것이 아니면 다시 읽는다."""
         key = self._print()
-        if (d.get("read") or {}).get("at") != key:
+        r = d.get("read") or {}
+        if r.get("at") != key or r.get("form") and "layout" not in r:
             kw = {"coord": d["coord"]} if "coord" in d else {}
             d["read"] = {**self.work("read", name, **kw), "at": key}
             keys = {x["key"] for x in d["read"].get("names") or []}
@@ -127,7 +128,7 @@ class Ingest:
             with self.lock:
                 d = self._fresh(name, self.load(name))
             r, last = d["read"], _read(self.last)
-            out.update({"name": name, **{k: r.get(k) for k in ("form", "no", "coord", "suggest", "names", "rows", "tree")}, "picks": d["picks"], "chat": d["chat"], "put": d.get("put"),
+            out.update({"name": name, **{k: r.get(k) for k in ("form", "no", "coord", "suggest", "names", "rows", "tree", "layout")}, "picks": d["picks"], "chat": d["chat"], "put": d.get("put"),
                         "undo": bool(last and last["name"] == name and last["print"] == self._print())})
             out["count"] = count(out) if r.get("form") else None
         out["guide"] = guide(out)

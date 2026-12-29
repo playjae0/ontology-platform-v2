@@ -76,6 +76,10 @@ def t_read(root):
     assert c.files() == was, "읽기만 했는데 상태가 바뀌었다"
     assert [(x["surface"], x["rows"]) for x in v["names"]] == [("처음 보는 공정", [4, 5])], v["names"]
     assert v["count"] == {"rows": 3, "in": 1, "hold": 2, "out": 0, "names": 1, "todo": 0, "empty": 0} and not v["put"], v["count"]
+    a = v["layout"]
+    c.i.add("밀림.xlsx", RC.xlsx([["지어낸 제목"], [], *HEAD, ["노칭", "폭", "80", None]], ["표지"]))        # 앞에 두 행이 더 있는 같은 양식
+    b = c.i.view("밀림.xlsx")
+    assert a["top"] == 2 and a["skip"] == ["D"] and b["layout"] == {**a, "top": 4} and [r["row"] for r in b["rows"]] == [5], (a, b["layout"], b["no"])
 
 
 def t_put(root):

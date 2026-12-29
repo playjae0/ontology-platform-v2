@@ -23,9 +23,12 @@
 .doclist{display:grid;gap:8px;max-width:760px}
 .doclist .one{display:flex;gap:8px 14px;align-items:center;border-bottom:1px solid var(--line);padding:6px 2px}
 .doclist .one>:first-child{flex:1}
-.pickbox input[type=search]{width:100%;min-height:40px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:6px 10px}
+.pickbox .line{display:flex;gap:6px;align-items:center}
+.pickbox input[type=search]{flex:1;min-width:0;min-height:40px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:6px 10px}
 .pickbox ul{list-style:none;margin:8px 0 0;padding:0;max-height:56vh;overflow:auto;border:1px solid var(--line);border-radius:8px}
-.pickbox li button{display:block;width:100%;border:0;border-radius:0;background:none;text-align:left;min-height:34px;padding:4px 10px}
+.pickbox li{display:flex;align-items:stretch}
+.pickbox .tw,.pickbox li button.tw{flex:0 0 30px;padding:0;text-align:center}
+.pickbox li button{flex:1;min-width:0;border:0;border-radius:0;background:none;text-align:left;min-height:34px;padding:4px 10px}
 .pickbox li button:hover,.pickbox li button:focus-visible{background:var(--mist)}
 .pickbox li button:disabled{background:none}
 .pickbox small{color:var(--sub);margin-left:8px}

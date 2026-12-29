@@ -85,6 +85,25 @@ def parse(file, sel, coord):
     return res.envelope
 
 
+def layout(file, sel):
+    """이 문서에서 header 위의 행과, 그래프에 쓰이지 않는 열 — `{top, skip, meta}`. 자리는 등록한 때가 아니라 이 문서에서 읽은 자리다.
+    등록할 때 없던 열은 사람이 정한 적이 없으므로 넣지 않는다."""
+    from cli.parse import load_adapter
+    from core.state import registry
+    from parser import preflight, reader, table_read
+    ad = load_adapter(str(sel["adapter"]))
+    fit = preflight.check(ad, reader.read(str(file)))[1].get("fit")
+    m = getattr(table_read.at(ad, fit) if fit else ad, "map", None) or {}
+    fields = (registry.schema_of(sel["doc_type"]) or {}).get("fields") or {}
+    new, out = set((fit or {}).get("rest") or []), {"top": (preflight.span(m.get("header_row")) or (1, 1))[0], "skip": [], "meta": []}
+    for c, fs in (m.get("columns") or {}).items():
+        if not fs and c not in new:
+            out["skip"].append(c)
+        elif fs and all((fields.get(f) or {}).get("role") == "meta" for f in fs):
+            out["meta"].append(c)
+    return out
+
+
 def _row(loc):
     m = re.search(r"R(\d+)$", str(loc or ""))
     return int(m.group(1)) if m else None
@@ -134,7 +153,7 @@ def read(job):
     held = {r: x["key"] for x in names for r in x["rows"]}
     rows = [{"row": _row(r["source_locator"]), "ref": r.get("process_ref"), "group": r.get("process_group"), "key": held.get(_row(r["source_locator"])),
              "empty": not (r.get("process_ref") or r.get("process_group"))} for r in env["records"]]
-    return {"no": None, "tree": nodes, "coord": coord, "suggest": sug, "names": names, "rows": rows, "doc_id": sel["doc_id"],
+    return {"no": None, "tree": nodes, "coord": coord, "suggest": sug, "names": names, "rows": rows, "layout": layout(job["file"], sel), "doc_id": sel["doc_id"],
             "form": {"dt": sel["doc_type"], "layer": (registry.schema_of(sel["doc_type"]) or {}).get("layer"), "sheet": sel["sheet"],
                      "new": (sel.get("basis") or {}).get("new") or []}}
 

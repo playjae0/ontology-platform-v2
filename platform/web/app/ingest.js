@@ -1,6 +1,8 @@
 // 문서 인입 — 문서를 읽어 보고, 골격에서 찾지 못한 이름을 정한 뒤 넣는다. 상태는 모두 서버(/api/ingest)에 있다.
 'use strict';
-let V = null, G = null, busy = '', note = '', hot = null, waiting = null, hideEmpty = true;
+let V = null, G = null, busy = '', note = '', hot = null, waiting = null;
+// 이 페이지를 떠날 때까지 남는다: 숨긴 것을 다시 보일지, 공정 고르기에서 펼친 공정과 보던 자리
+const show = {top: false, skip: false, meta: false, none: false}, unfolded = new Set(); let foldSet = false, treeAt = 0;
 const B = (a, t, go) => `<button type="button" class="${go ? 'go' : 'mini'}" ${a}>${t}</button>`;
 const T = id => V.tree.find(t => t.id === id), path = id => T(id)?.path || id || '';
 const nm = k => V.names.find(x => x.key === k);
@@ -70,9 +72,11 @@ function sheet() {
   if (V.no) { D.innerHTML = `<div class="problem"><b>${esc(V.no.why)}</b>이 문서로 양식을 등록하면 넣을 수 있습니다.<details><summary>자세히</summary><pre>${esc(V.no.raw)}</pre></details></div><p><a class="go" href="/register">양식 등록으로</a></p>`; return; }
   const s = G?.sheets.find(x => x.name === V.form.sheet); if (!s) { D.innerHTML = ''; return; }
   const old = D.querySelector('.gridbox'), at = old && [old.scrollTop, old.scrollLeft];
-  const by = Object.fromEntries(V.rows.map(r => [r.row, r])), e = Sheet.empty(s);
-  D.innerHTML = Sheet.html(s, {hideC: new Set(hideEmpty ? e : []), row: r => { const k = by[r]; if (!k) return {}; const w = where(k); return {cls: `k-${w}${hot && k.key === hot ? ' lit2' : ''}`, tag: {hold: '보류', out: '제외'}[w]}; }})
-    + `<p class="sub">${e.length ? B('id="hidee"', hideEmpty ? `값 없는 열 ${e.length}개 보이기` : '값 없는 열 숨기기') : ''} 색이 없는 행은 header이거나 읽지 않는 행입니다.</p>`;
+  const by = Object.fromEntries(V.rows.map(r => [r.row, r])), L = V.layout, used = new Set([...L.skip, ...L.meta]);
+  const cut = {top: Array.from({length: L.top - 1}, (_, i) => i + 1), skip: L.skip, meta: L.meta, none: Sheet.empty(s).filter(c => !used.has(c))}, gone = k => show[k] ? [] : cut[k];
+  const say = {top: n => `header 위 ${n}행`, skip: n => `읽지 않는 열 ${n}개`, meta: n => `문서 정보 열 ${n}개`, none: n => `값 없는 열 ${n}개`};
+  D.innerHTML = Sheet.html(s, {hideR: new Set(gone('top')), hideC: new Set([...gone('skip'), ...gone('meta'), ...gone('none')]), row: r => { const k = by[r]; if (!k) return {}; const w = where(k); return {cls: `k-${w}${hot && k.key === hot ? ' lit2' : ''}`, tag: {hold: '보류', out: '제외'}[w]}; }})
+    + `<p class="sub cuts">${Object.keys(cut).filter(k => cut[k].length).map(k => B(`data-show="${k}" aria-pressed="${show[k]}"`, `${say[k](cut[k].length)} ${show[k] ? '숨기기' : '보이기'}`)).join('')} 색이 없는 행은 header이거나 읽지 않는 행입니다.</p>`;
   const now = D.querySelector('.gridbox'); if (at) [now.scrollTop, now.scrollLeft] = at;
 }
 function where(r) {
@@ -115,17 +119,25 @@ function choose(x, what) {
   const deep = Math.max(...V.tree.map(t => t.depth)), D = $('dlg'), isNew = what === 'new', near = isNew ? x.up : null;
   D.innerHTML = `<div class="pickbox"><div class="top"><h2>${isNew ? `「${esc(x.surface)}」을 어느 공정 아래에 새로 만들까요?` : `「${esc(x.surface)}」은 어느 공정과 같은가요?`}</h2>${B('data-close="1"', '닫기')}</div>
     <p class="sub">${isNew ? '문서에서 온 임시 공정으로 만듭니다. 골격 파일에는 넣지 않습니다.' : '골라 두면 다음 문서부터 이 이름을 그 공정으로 읽습니다.'}</p>
-    <input type="search" placeholder="공정 이름이나 다른 표기로 찾기" aria-label="공정 찾기"><ul></ul></div>`;
+    <div class="line"><input type="search" placeholder="공정 이름이나 다른 표기로 찾기" aria-label="공정 찾기">${B('data-fold="0"', '모두 펴기')}${B('data-fold="1"', '모두 접기')}</div><ul></ul></div>`;
+  const ups = new Set(V.tree.map(t => t.up)), U = D.querySelector('ul');
+  if (!foldSet) { foldSet = true; V.tree.filter(t => !t.depth).forEach(t => unfolded.add(t.id)); }        // 처음에는 맨 위만 편다
+  const seen = t => !t.up || (unfolded.has(t.up) && seen(T(t.up)));
   const list = () => {
-    const q = D.querySelector('input').value.trim().toLowerCase();
-    D.querySelector('ul').innerHTML = V.tree.filter(t => !q || [t.path, ...t.aliases].join('\n').toLowerCase().includes(q)).map(t => `<li><button type="button" data-to="${esc(t.id)}" ${isNew && t.depth >= deep ? 'disabled' : ''} style="padding-left:${10 + (q ? 0 : t.depth * 20)}px">${esc(q ? t.path : t.name)}${t.temp ? '<small>임시</small>' : ''}${t.id === near ? '<small>문서가 적은 자리</small>' : ''}${t.aliases.length ? `<small>${esc(t.aliases.slice(0, 4).join(', '))}</small>` : ''}</button></li>`).join('') || '<li><p class="sub" style="padding:0 10px">찾은 공정이 없습니다.</p></li>';
+    const q = D.querySelector('input').value.trim().toLowerCase(), more = t => !q && ups.has(t.id);
+    D.querySelectorAll('[data-fold]').forEach(b => { b.disabled = !!q; });
+    U.innerHTML = V.tree.filter(t => q ? [t.path, ...t.aliases].join('\n').toLowerCase().includes(q) : seen(t)).map(t => `<li style="padding-left:${q ? 0 : t.depth * 22}px">${q ? '' : more(t) ? `<button type="button" class="tw" data-tw="${esc(t.id)}" aria-expanded="${unfolded.has(t.id)}" aria-label="${esc(t.name)} ${unfolded.has(t.id) ? '접기' : '펴기'}">${unfolded.has(t.id) ? '▾' : '▸'}</button>` : '<span class="tw"></span>'}<button type="button" data-to="${esc(t.id)}" ${isNew && t.depth >= deep ? 'disabled' : ''}>${esc(q ? t.path : t.name)}${t.temp ? '<small>임시</small>' : ''}${t.id === near ? '<small>문서가 적은 자리</small>' : ''}${t.aliases.length ? `<small>${esc(t.aliases.slice(0, 4).join(', '))}</small>` : ''}</button></li>`).join('') || '<li><p class="sub" style="padding:0 10px">찾은 공정이 없습니다.</p></li>';
   };
   D.querySelector('input').oninput = list; list();
+  U.onscroll = () => { if (!D.querySelector('input').value.trim()) treeAt = U.scrollTop; };
   D.onclick = e => {
     if (e.target === D || e.target.closest('[data-close]')) return D.close();
+    const f = e.target.closest('[data-fold]'), w = e.target.closest('[data-tw]');
+    if (f) { unfolded.clear(); if (f.dataset.fold === '0') ups.forEach(u => u && unfolded.add(u)); return list(); }
+    if (w) { const id = w.dataset.tw; unfolded.has(id) ? unfolded.delete(id) : unfolded.add(id); list(); return [...U.querySelectorAll('[data-tw]')].find(b => b.dataset.tw === id)?.focus(); }
     const b = e.target.closest('[data-to]'); if (b) { D.close(); post('pick', {keys: [x.key], do: what, to: b.dataset.to}); }
   };
-  D.showModal(); D.querySelector('input').focus();
+  const at = treeAt; D.showModal(); D.querySelector('input').focus(); U.scrollTop = at;
 }
 function point(k, move) {
   hot = k || null; render();
@@ -143,7 +155,7 @@ document.addEventListener('click', e => {
   else if (s.open) open(s.open);
   else if (s.take) post('add', {name: s.take}, '문서를 가져오는 중입니다.').then(d => d.ok && open(d.out.name));
   else if (b.id === 'dropd') { if (confirm(`「${V.name}」을 목록에서 뺄까요? 정한 이름도 지워집니다.`)) post('drop', {}).then(d => d.ok && open()); }
-  else if (b.id === 'hidee') { hideEmpty = !hideEmpty; render(); }
+  else if (s.show) { show[s.show] = !show[s.show]; render(); }
   else if (b.id === 'put') post('put', {}, '그래프에 넣는 중입니다. 이름이 비슷한 값은 LLM이 같은 것인지 판단합니다. 1분쯤 걸릴 수 있습니다.');
   else if (b.id === 'undo') { if (confirm('방금 넣은 것을 되돌릴까요? 정한 이름은 남아 있어 다시 고칠 수 있습니다.')) post('undo', {}, '되돌리는 중입니다.'); }
   else if (b.id === 'sug') ask('아직 정하지 않은 이름을 골격과 견주어 추천해 주세요.');
