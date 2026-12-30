@@ -22,7 +22,7 @@ table.lv{border-collapse:collapse;width:100%;font-size:14px;flex:none}
 .ol{flex:1;min-height:200px;overflow:auto;border-top:1px solid var(--line);font-size:14.5px;position:relative;outline-offset:-2px;user-select:none;--p:var(--line)}
 .ol .p0{--p:light-dark(#2f8a63,#2f8a63)}.ol .p1{--p:light-dark(#4a78b5,#4a6f9e)}
 .ol .ln,.ol .pic{display:grid;grid-template-columns:46px minmax(0,1fr) minmax(150px,300px);border-left:6px solid var(--p);cursor:pointer}
-.ol .pic{border-left-color:var(--line);cursor:default}.ol .pic img{display:block;max-width:100%;max-height:280px;margin:6px 0 6px 20px}
+.ol .pic{cursor:default}.ol .pic img{display:block;max-width:100%;max-height:280px;margin:6px 0 6px 20px}
 .ol .ln:hover{background:var(--soft)}
 .ol u{text-decoration:none;font-size:12.5px;color:var(--sub);text-align:right;padding:4px 8px 0 0;font-variant-numeric:tabular-nums}
 .ol p{margin:0;display:flex;white-space:pre-line;line-height:1.5}.ol p>span:last-child{padding:3px 12px 3px 0;min-width:0;overflow-wrap:anywhere}

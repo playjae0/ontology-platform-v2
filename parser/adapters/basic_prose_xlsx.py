@@ -216,16 +216,22 @@ def _image_pieces(sheet, chunks):
     for c in chunks:
         m = _ROWS.search(c.get("source_locator") or "")
         if m:
-            spans.append((int(m.group(1)), int(m.group(2) or m.group(1)), c))
+            a, last = int(m.group(1)), spans[-1][1] if spans else 0
+            tops = [x["row"] for x in (c.get("meta") or {}).get("structure") or [] if last < (x.get("row") or 0) < a]      # 청크 바로 위의 제목 줄도 그 청크의 자리다
+            spans.append((min([a, *tops]), int(m.group(2) or a), c))
     out = []
     for im in sheet.get("images") or []:
         row = int("".join(ch for ch in str(im.get("cell") or "1") if ch.isdigit()) or 1)
         host = next((c for a, b, c in spans if a <= row <= b), None) \
             or next((c for a, _b, c in reversed(spans) if a <= row), None) \
             or (spans[0][2] if spans else None)
+        if host:                                       # 그림은 그 청크와 한 호출로 읽는다(슬라이드와 같은 장치 — `extract_unit`)
+            host["meta"] = {**(host.get("meta") or {}), "extract_unit": host["source_locator"]}
         section = (host or {}).get("section") or name
         meta = {"split_path": PATH_IMAGE, "frame": name, "shape_kind": "picture",
                 "shape_id": im["ref"], "cell": im.get("cell"), "section_path": section, "sheet": name}
+        if host:
+            meta["extract_unit"] = host["source_locator"]
         if im.get("mime"):
             meta["image_mime"] = im["mime"]
         if im.get("cells"):

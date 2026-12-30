@@ -93,12 +93,12 @@ const Prose = (() => {
       return `${N ? `<b>${of(N)}의 ${N.every(i => s.pieces[i].path.at(-1) === r) ? '' : '위 '}제목</b>` : ''}${say ? `<span>${say}</span>` : ''}${h && s.why[r] ? `<small>${esc(s.why[r])}</small>` : ''}${doubt.has(r) ? `<strong>${esc(doubt.get(r))}</strong>` : ''}`;
     };
     const pics = (g?.images || []).map((x, k) => ({...x, k: k + 1, row: +/\d+/.exec(x.cell || '1')[0]})), all = s.lines.map(l => l.row);
-    const pic = (a, b) => pics.filter(x => x.row >= a && x.row < b).map(x => `<div class="pic"><u></u>${SEEN.includes(x.mime) ? `<img loading="lazy" alt="그림 ${x.k}" src="/api/ingest/image?name=${encodeURIComponent(V.name)}&ref=${encodeURIComponent(x.ref)}">` : '<p>화면에 보일 수 없는 형식의 그림</p>'}<em><b>그림 ${x.k}</b></em></div>`).join('');
+    const pic = (a, b, i) => pics.filter(x => x.row >= a && x.row < b).map(x => `<div class="pic ${i === undefined ? '' : i % 2 ? 'p1' : 'p0'}"><u></u>${SEEN.includes(x.mime) ? `<img loading="lazy" alt="그림 ${x.k}" src="/api/ingest/image?name=${encodeURIComponent(V.name)}&ref=${encodeURIComponent(x.ref)}">` : '<p>화면에 보일 수 없는 형식의 그림</p>'}<em><b>그림 ${x.k}</b>${i === undefined ? '' : `<span>조각 ${i + 1}에 포함</span>`}</em></div>`).join('');
     return pic(0, all[0]) + s.lines.map((l, k) => {
       const r = l.row; if (hidden(r)) return '';
       const h = M.H.get(r), i = M.piece.get(r) ?? M.serve.get(r)?.[0], st = M.start.get(r), top = r === s.tree.head, d = top ? 0 : base + (h ? M.depth.get(r) - 1 : M.depth.get(M.own.get(r)) || 0);
       const cls = ['ln', h || top ? 'h' : 'b', top ? 'top' : h ? `h${Math.min(M.depth.get(r), 4)}` : '', M.off.has(r) ? 'off' : '', i === undefined ? '' : i % 2 ? 'p1' : 'p0', M.serve.has(r) ? 'ttl' : '', row && has(r) ? 'on' : '', L.has(r) ? 'lit' : '', ch.has(r) ? 'ch' : ''].filter(Boolean).join(' ');
-      return `${st !== undefined ? band(s.pieces[st], st) : ''}<div class="${cls}" data-prow="${r}"><u>${r}</u><p>${'<q></q>'.repeat(d)}${h && kids.has(r) ? `<button type="button" class="tw" data-pshut="${r}" aria-expanded="${!shut.has(r)}" aria-label="접기와 펴기">${shut.has(r) ? '▸' : '▾'}</button>` : '<span class="tw"></span>'}<span>${esc(l.text)}</span></p><em>${note(r, h)}</em></div>${pic(r, all[k + 1] ?? Infinity)}`;
+      return `${st !== undefined ? band(s.pieces[st], st) : ''}<div class="${cls}" data-prow="${r}"><u>${r}</u><p>${'<q></q>'.repeat(d)}${h && kids.has(r) ? `<button type="button" class="tw" data-pshut="${r}" aria-expanded="${!shut.has(r)}" aria-label="접기와 펴기">${shut.has(r) ? '▸' : '▾'}</button>` : '<span class="tw"></span>'}<span>${esc(l.text)}</span></p><em>${note(r, h)}</em></div>${pic(r, all[k + 1] ?? Infinity, i)}`;
     }).join('');
   }
 
