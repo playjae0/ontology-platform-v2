@@ -13,6 +13,7 @@
   <main class="prep">
     <div class="phead"><h1>준비</h1><span id="busy" role="status"></span>
       <div class="row">
+        <button id="mapb" type="button" aria-expanded="false" aria-controls="mapsec">온톨로지 맵</button>
         <button id="undo" type="button" hidden>한 번 되돌리기</button>
         <button id="revert" type="button" hidden>고치던 것 버리기</button>
         <button id="check" type="button">검사</button>
@@ -46,11 +47,7 @@
         <div id="left" role="alert"></div>
         <div id="detail"></div>
       </div>
-      <section id="mapsec" aria-label="온톨로지 맵">
-        <div class="row"><h2>온톨로지 맵</h2><button id="mapb" type="button" class="mini">접기</button></div>
-        <div id="pmap"></div>
-        <p class="key" id="mapkey"></p>
-      </section>
+
     </div>
   </main>
 
@@ -63,6 +60,11 @@
     </form>
   </aside>
 </div>
+<section id="mapsec" aria-label="온톨로지 맵" hidden>
+  <div class="row"><h2>온톨로지 맵</h2><button id="mapx" type="button" class="mini">닫기</button></div>
+  <div id="pmap"></div>
+  <p class="key" id="mapkey"></p>
+</section>
 <dialog id="dlg" aria-label="확인"></dialog>
 <script src="/app/common.js"></script>
 <script src="/app/map.js"></script>

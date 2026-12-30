@@ -184,7 +184,6 @@ table.vers{border-collapse:collapse;width:100%;font-size:14px}.vers th,.vers td{
 .omap .ln path{stroke:light-dark(#687185,#8f98aa)}.omap .ln.none path{stroke:light-dark(#aab1bf,#565e6c);stroke-dasharray:3 5}.omap .ln.none .rel{fill:var(--sub)}
 .omap .ln.on path{stroke:var(--ink)}.omap .dim{opacity:.1}.omap .nd{cursor:pointer}.omap .nd:hover circle,.omap .nd:focus circle{stroke-width:4}.omap :focus{outline:none}
 .prep{container-type:inline-size}
-#mapsec{order:-1;grid-column:1/-1;margin:0;border-bottom:1px solid var(--line);padding-bottom:8px}#mapsec .row{justify-content:space-between}#mapsec h2{margin:0}
-#mapsec.shut #pmap,#mapsec.shut .key{display:none}#pmap .omap{max-height:400px}.key{margin:0;font-size:13px;color:var(--sub)}
-@container (min-width:1240px){.split{grid-template-columns:200px minmax(0,1fr) minmax(360px,34%)}#mapsec{order:0;grid-column:auto;position:sticky;top:calc(var(--top) + 16px);border:0}#mapsec #mapb{display:none}#mapsec.shut #pmap,#mapsec.shut .key{display:block}#pmap .omap{max-height:calc(100vh - 260px)}}
+#mapsec{position:fixed;z-index:15;right:20px;top:calc(var(--top) + 70px);width:min(620px,calc(100vw - 40px));margin:0;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px 16px 10px;box-shadow:0 8px 28px rgba(0,0,0,.18)}
+#mapsec[hidden]{display:none}#mapsec .row{justify-content:space-between;cursor:move;user-select:none}#mapsec h2{margin:0}#pmap .omap{max-height:min(430px,calc(100vh - 220px))}.key{margin:0;font-size:13px;color:var(--sub)}
 .frow .side2{display:grid;gap:6px}

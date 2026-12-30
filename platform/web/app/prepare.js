@@ -246,7 +246,8 @@ function drawMap() {
   m.kinds.forEach(k => { k.n = has(old?.kinds, o => o.name === k.name) ? 1 : 0; });
   m.lines.forEach(x => { x.n = has(old?.lines, o => o.src === x.src && o.rel === x.rel && o.dst === x.dst) ? 1 : 0; });
   const fresh = m.kinds.filter(k => !k.n).length + m.lines.filter(x => !x.n).length;
-  $('mapsec').hidden = !m.kinds.length;
+  $('mapb').hidden = !m.kinds.length; if (!m.kinds.length) $('mapsec').hidden = true;
+  if ($('mapsec').hidden) return;
   $('mapkey').textContent = fresh ? `빈 원과 점선 ${fresh}개는 아직 적용하지 않은 것입니다.` : '';
   OMap.draw($('pmap'), {...m, plan: true}, (what, v) => {                    // 누르면 그것이 적힌 설정으로 간다
     const from = what === 'k' ? m.kinds.find(k => k.name === v)?.from : m.lines.find(x => [x.src, x.rel, x.dst].join('|') === v)?.from;
@@ -502,12 +503,22 @@ $('clear').onclick = async () => { if (confirm('대화를 지울까요? 고친 �
 
 $('detail').addEventListener('input', e => { if (e.target.dataset.f) formSet(e.target); });
 $('detail').addEventListener('change', e => { if (e.target.dataset.f && /^(cn|use|rs|rd|pl|pu)/.test(e.target.dataset.f)) { formSet(e.target); setTimeout(() => { const a = document.activeElement?.dataset?.f; drawDetail(); if (a) document.querySelector(`[data-f="${CSS.escape(a)}"]`)?.focus(); }, 0); } });
-$('mapb').onclick = () => { const s = $('mapsec').classList.toggle('shut'); $('mapb').textContent = s ? '펴기' : '접기'; try { localStorage.setItem('pmap', s ? 'shut' : ''); } catch { /* 저장하지 못해도 접힌다 */ } };
-try { if (localStorage.getItem('pmap') === 'shut') $('mapb').click(); } catch { /* 펴 둔다 */ }
+// 맵은 띄워 놓고 보는 창이다. 고치는 동안 열어 둘 수 있고, 제목 줄을 끌어 옮긴다
+const mapShow = s => { $('mapsec').hidden = !s; $('mapb').setAttribute('aria-expanded', String(s)); try { localStorage.setItem('pmap', s ? 'open' : ''); } catch { /* 기억하지 못해도 열린다 */ } if (s) drawMap(); };
+$('mapb').onclick = () => mapShow($('mapsec').hidden);
+$('mapx').onclick = () => mapShow(false);
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('mapsec').hidden && !$('dlg').open) mapShow(false); });
+$('mapsec').querySelector('.row').onpointerdown = e => {
+  if (e.target.closest('button')) return;
+  const s = $('mapsec'), b = s.getBoundingClientRect(), dx = e.clientX - b.left, dy = e.clientY - b.top, move = m => { s.style.left = Math.max(0, Math.min(innerWidth - 80, m.clientX - dx)) + 'px'; s.style.top = Math.max(0, Math.min(innerHeight - 60, m.clientY - dy)) + 'px'; s.style.right = 'auto'; };
+  const up = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); };
+  addEventListener('pointermove', move); addEventListener('pointerup', up);
+};
 window.onbeforeunload = e => { if (dirty) e.preventDefault(); };
 (async () => {
   try {
     V = await (await fetch('/api/prepare', {cache: 'no-store'})).json();
+    try { $('mapsec').hidden = localStorage.getItem('pmap') !== 'open'; $('mapb').setAttribute('aria-expanded', String(!$('mapsec').hidden)); } catch { /* 닫아 둔다 */ }
     render();
   }
   catch { $('result').innerHTML = '<div class="problem"><b>서버에 연결하지 못했습니다.</b>서버가 켜져 있는지 확인하세요.</div>'; }
