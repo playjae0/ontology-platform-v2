@@ -267,6 +267,35 @@ def t_tree(root):
         assert json.loads(PJ.tree_edit.dump(d, *PJ.tree_edit.load(d))) == d, f
 
 
+def t_versions(root):
+    """판 — 고칠 때마다 항목의 글이 남고, 이전 판의 글을 다시 저장하면 그대로 돌아온다. 잇단 나무 고치기는 한 판이다."""
+    p = make(root)
+    put(p, "common", "quality", "process", "skeleton")
+    k, s = "config:quality", "skeleton:process"
+    first = p.items()[k]
+    assert [v["what"] for v in p.versions(k)] == ["파일 넣기"] and p.versions(k)[0]["now"]
+    d = json.loads(first)
+    d["categories"]["새종류"] = "시험으로 더한 종류"
+    p.save(k, json.dumps(d, ensure_ascii=False, indent=2), "양식에서 고침")
+    p.save(k, first + "\n", "JSON에서 고침")
+    vs = p.versions(k)
+    assert [v["what"] for v in vs] == ["JSON에서 고침", "양식에서 고침", "파일 넣기"] and [v["now"] for v in vs] == [True, False, False], vs
+    old = p.version(k, vs[2]["id"])
+    assert old["text"] == first and refused(lambda: p.version(k, 99)) and p.versions("config:none") == []
+    p.save(k, old["text"], "이전 판으로 되돌림")
+    assert p.items()[k] == first and [v["now"] for v in p.versions(k)] == [True, False, False, True]
+    assert len(p.versions("common")) == 1, "고치지 않은 항목에는 판이 늘지 않는다"
+    p.undo()
+    assert p.versions(k)[0]["what"] == "한 번 되돌리기" and p.items()[k] == first + "\n"
+    n = len(p.versions(s))
+    p.edit_tree(s, {"do": "add", "path": "", "name": "판시험1"})
+    p.edit_tree(s, {"do": "add", "path": "", "name": "판시험2"})
+    assert len(p.versions(s)) == n + 1 and "판시험2" in p.version(s, p.versions(s)[0]["id"])["text"]
+    (p.root / "settings.json").write_text('{"versions": 2}', encoding="utf-8")
+    p.save(k, first, "넘침")
+    assert len(p.versions(k)) == 2
+
+
 def t_map(root):
     """지도와 표본 — 맵의 재료(관계, 종류의 층)를 주고, 엑셀 원문을 그대로 돌려준다."""
     p, m = make(root), service.Map()

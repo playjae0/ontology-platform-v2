@@ -30,6 +30,7 @@ import tree_edit
 LAYER = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,40}$")
 SOURCE = re.compile(r"^[\w\-]+(?:\.[\w\-]+)*\.json$")
 COMMON = "common"
+TREE_EDIT = "공정 나무 고치기"
 MAX_TEXT = 5 * 1024 * 1024
 SHARED = ("also", "no_path", "parent_pairs", "null_markers")   # 층 설정의 common 칸(엔진 catalog_sync.collect)
 SAMPLE = re.compile(r'^[^\\/:*?"<>|\x00-\x1f.][^\\/:*?"<>|\x00-\x1f]{0,120}\.xls[xm]$', re.I)
@@ -167,8 +168,45 @@ class Project:
     def _snap(self, what, before=None):
         p = self.root / "undo.json"
         st = _read(p) or []
-        st.append({"what": what, "items": self.items() if before is None else before})
+        before = self.items() if before is None else before
+        self._mark("고치기 전", {k: t for k, t in before.items() if not self._vfile(k).is_file()})
+        st.append({"what": what, "items": before})
         p.write_text(json.dumps(st[-self.settings()["undo"]:], ensure_ascii=False), encoding="utf-8")
+
+    # ------------------------------------------------------------ 판: 항목마다 고친 뒤의 글을 남긴다
+    def _vfile(self, key):
+        return self.root / "versions" / self._file(key).name
+
+    def _vput(self, key, vs):
+        f = self._vfile(key)
+        f.parent.mkdir(exist_ok=True)
+        f.write_text(json.dumps(vs[-self.settings()["versions"]:], ensure_ascii=False), encoding="utf-8")
+
+    def _mark(self, what, items=None):
+        """지금 글이 마지막 판과 다르면 새 판으로 남긴다. 공정 나무를 잇달아 고친 것은 한 판으로 친다."""
+        now = time.time()
+        for k, t in (self.items() if items is None else items).items():
+            vs = _read(self._vfile(k)) or []
+            if vs and vs[-1]["text"] == t:
+                continue
+            v = {"id": (vs[-1]["id"] + 1) if vs else 1, "at": now, "what": what, "text": t}
+            if vs and what == TREE_EDIT and vs[-1]["what"] == what and now - vs[-1]["at"] < 600:
+                v["id"] = vs.pop()["id"]
+            self._vput(k, vs + [v])
+
+    def versions(self, key):
+        """새것부터 `[{id, at, what, now, applied}]`."""
+        with self.lock:
+            cur, app = self.items().get(key), self.applied().get(key)
+            return [{"id": v["id"], "at": v["at"], "what": v["what"], "now": v["text"] == cur, "applied": v["text"] == app}
+                    for v in reversed(_read(self._vfile(key)) or [])]
+
+    def version(self, key, vid):
+        with self.lock:
+            for v in _read(self._vfile(key)) or []:
+                if str(v["id"]) == str(vid):
+                    return {"id": v["id"], "at": v["at"], "what": v["what"], "text": v["text"], "diff": draft_text.diff(self.items().get(key), v["text"])}
+        raise Refused("없는 판입니다.")
 
     def undo(self):
         with self.lock:
@@ -179,6 +217,7 @@ class Project:
             last = st.pop()
             self._reset_draft(last["items"])
             p.write_text(json.dumps(st, ensure_ascii=False), encoding="utf-8")
+            self._mark("한 번 되돌리기")
             return {"what": last["what"]}
 
     def _write(self, key, text):
@@ -220,6 +259,7 @@ class Project:
             self._settle()
             if self.items() != before:
                 self._snap("파일 넣기", before)
+                self._mark("파일 넣기")
         return {"done": done, "left": left}
 
     def _add(self, text, kind, layer):
@@ -257,16 +297,18 @@ class Project:
         self._write(key, text)
         return {"key": key, "replaced": replaced, "notes": notes}
 
-    def save(self, key, text):
-        """편집기에서 고친 글. 깨진 JSON도 저장한다(고치는 중일 수 있다). 검사가 막는다."""
+    def save(self, key, text, what=None):
+        """편집기나 양식에서 고친 글. 깨진 JSON도 저장한다(고치는 중일 수 있다). 검사가 막는다."""
         with self.lock:
             if key not in self.items():
                 raise Refused("없는 항목입니다.")
             if len(text) > MAX_TEXT:
                 raise Refused("파일이 너무 큽니다(5MB까지).")
-            self._snap("내용 고치기")
+            what = str(what or "내용 고치기")[:60]
+            self._snap(what)
             self._write(key, text)
             self._settle()
+            self._mark(what)
 
     def edit_tree(self, key, op):
         """공정 나무에서 고친 것 하나."""
@@ -282,8 +324,9 @@ class Project:
             except tree_edit.BadTree as e:
                 raise Refused(str(e)) from None
             if text != items[key]:
-                self._snap("공정 나무 고치기")
+                self._snap(TREE_EDIT)
                 self._write(key, text)
+                self._mark(TREE_EDIT)
 
     def drop(self, key):
         with self.lock:
@@ -309,7 +352,9 @@ class Project:
             app = self.applied()
             if not app:
                 raise Refused("아직 적용한 것이 없어 되돌릴 곳이 없습니다.")
+            self._snap("고치던 것 버리기")
             self._reset_draft(app)
+            self._mark("적용된 것으로 되돌리기")
 
     def _reset_draft(self, items):
         for p in self.draft.glob("*.json"):
@@ -622,6 +667,7 @@ class Project:
                 raise Refused(f"적용하지 못해 직전 상태로 되돌렸습니다. {why}")
             self.unmark()
             self._reset_draft(self.applied())             # 엔진이 공통 설정을 맞춰 적었을 수 있다
+            self._mark("적용하며 맞춘 것")
             (self.root / "undo.json").unlink(missing_ok=True)
             self.last = None
             return self.facts(self.applied(), self.state)
@@ -871,6 +917,7 @@ class Project:
                 else:
                     self._write(k, str(t))
             self._settle_chat(sha, "done")
+            self._mark("코파일럿이 고친 것")
 
     def decline(self, sha):
         with self.lock:

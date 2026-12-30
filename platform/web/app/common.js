@@ -11,6 +11,16 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '
     <button type="button" id="navb" aria-label="메뉴 접기와 펴기" title="메뉴 접기와 펴기">≡</button>`;
   $('navb').onclick = () => { const s = !R.classList.contains('slim'); R.classList.toggle('slim', s); try { localStorage.setItem('nav', s ? 'slim' : ''); } catch { /* 저장하지 못해도 접힌다 */ } };
 })();
+// 코파일럿 접기 — 옆에 혼자 있으면 옆으로 접고, 다른 것과 함께 있으면 제목 줄만 남긴다
+(() => {
+  const c = document.querySelector('.chat'); if (!c) return;
+  const side = c.tagName === 'ASIDE', R = document.documentElement, b = document.createElement('button'), key = side ? 'chat' : 'chat2';
+  const set = s => { side ? R.classList.toggle('nochat', s) : c.classList.toggle('shut', s); b.textContent = s ? (side ? '코파일럿' : '펴기') : '접기'; b.setAttribute('aria-expanded', String(!s)); b.title = s ? '코파일럿 펴기' : '코파일럿 접기'; };
+  b.type = 'button'; b.className = 'mini fold';
+  b.onclick = () => { const s = !(side ? R.classList.contains('nochat') : c.classList.contains('shut')); set(s); try { localStorage.setItem(key, s ? 'shut' : ''); } catch { /* 저장하지 못해도 접힌다 */ } };
+  let s = false; try { s = localStorage.getItem(key) === 'shut'; } catch { /* 처음에는 펴 둔다 */ }
+  set(s); c.querySelector('.top').append(b);
+})();
 const hi = t => `<div class="msg hi">${esc(t)}</div>`;                      // 코파일럿의 첫 말
 
 const llmBox = document.createElement('div');

@@ -13,7 +13,7 @@ nav{display:flex;gap:4px;flex-wrap:wrap}
 nav a,nav span{padding:14px 12px;color:var(--sub);text-decoration:none}
 nav span{opacity:.55}
 nav a[aria-current]{color:var(--ink);font-weight:700;box-shadow:inset 0 -3px var(--acc)}
-.page{display:grid;grid-template-columns:minmax(0,1fr) 380px;max-width:1440px;margin:0 auto}
+.page{display:grid;grid-template-columns:minmax(0,1fr) 380px}
 main{padding:24px}
 aside{border-left:1px solid var(--line);position:sticky;top:var(--top);align-self:start}
 h1{font-size:24px;margin:0}
@@ -152,3 +152,28 @@ html.slim header .brand,html.slim header nav{display:none}html.slim #navb{margin
 #items{display:flex;flex-wrap:wrap;flex:1 1 100%;border-bottom:1px solid var(--line)}button.item{width:auto;gap:10px;border-left:0;border-bottom:3px solid transparent;margin-bottom:-1px;padding:8px 12px}
 button.item[aria-current=true]{border-bottom-color:var(--acc);background:none}.side #drop{margin:0;flex:0 1 auto}.prep .treebox{max-height:max(320px,calc(100vh - 420px))}.prep textarea.code{height:max(280px,calc(100vh - 480px))}}
 @media(max-width:1150px){.treewrap{grid-template-columns:1fr}}
+.chat>.top{gap:8px}.chat>.top h2{margin-right:auto}
+html.nochat .page,html.nochat .mainp{grid-template-columns:minmax(0,1fr) 42px}
+html.nochat aside.chat>:not(.top),html.nochat aside.chat>.top>:not(.fold){display:none!important}
+html.nochat aside.chat>.top{border:0;padding:10px 4px;justify-content:center}
+html.nochat aside.chat .fold{writing-mode:vertical-rl;padding:12px 4px;min-height:0;letter-spacing:1px}
+.chat.shut>:not(.top){display:none!important}html .work aside:has(.chat.shut){grid-template-rows:minmax(0,1fr) auto!important}html .work .chat.shut{min-height:0;height:auto}
+@media(max-width:900px){html.nochat .page,html.nochat .mainp{grid-template-columns:minmax(0,1fr)}html.nochat aside.chat .fold{writing-mode:horizontal-tb}html.nochat .chat{height:auto}}
+.lg h3{font-size:13px;margin:16px 0 2px;padding:0 8px 4px;border-bottom:1px solid var(--line)}.lg:first-child h3{margin-top:0}.lg button.item{padding-left:16px}
+.form h3{font-size:15px;margin:26px 0 8px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+.form input[type=text],.form textarea,.form select{border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);padding:7px 9px;font:inherit;font-size:14px;width:100%;min-width:0;margin:0}
+.form textarea{line-height:1.5;resize:vertical}
+.frow{display:grid;gap:8px;align-items:start;padding:8px 0;border-bottom:1px solid var(--line)}.frow.hd{padding:2px 0 4px;font-size:13px;color:var(--sub)}
+.frow.two{grid-template-columns:70px minmax(0,1fr) 40px minmax(0,1fr);align-items:center;border:0;max-width:560px}
+.frow.ct{grid-template-columns:minmax(120px,200px) minmax(0,1fr) 56px}
+.frow.rl{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) 96px 56px}.frow.rl textarea{grid-column:1/4}
+.frow.pr{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) 130px 56px}.frow.pr textarea{grid-column:1/5}
+.frow label,.uses label{display:flex;gap:6px;align-items:center;margin:0;color:var(--ink);font-size:14px;min-height:36px}
+.uses{display:flex;flex-wrap:wrap;gap:2px 22px}.form>button.mini{margin-top:10px}.rest{margin:18px 0 0}
+.savebar{position:sticky;bottom:34px;background:var(--bg);border-top:1px solid var(--line);padding:10px 0;margin-top:18px}
+dialog#dlg{border:1px solid var(--line);border-radius:10px;padding:20px 22px;width:min(720px,92vw);max-height:84vh;background:var(--bg);color:var(--ink)}dialog#dlg::backdrop{background:rgba(0,0,0,.35)}
+#dlg h2{margin:0 0 12px}.dbody{overflow:auto;max-height:58vh;margin-bottom:14px}.dbody:empty{display:none}
+.chg>div{padding:8px 0;border-bottom:1px solid var(--line)}.chg b{display:block;margin-bottom:4px;font-size:14px}.chg .m,.chg .p{white-space:pre-wrap;padding:3px 8px;border-radius:4px;font-size:13.5px;margin-top:2px}.chg .m{background:var(--badbg)}.chg .p{background:var(--mist)}
+table.vers{border-collapse:collapse;width:100%;font-size:14px}.vers th,.vers td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}.vers th{font-size:13px;color:var(--sub);font-weight:500}.vers td:last-child{text-align:right}
+@media(max-width:1400px){.lg{display:flex;align-items:center}.lg h3{border:0;margin:0 4px 0 10px;padding:0}.lg button.item{padding-left:12px}}
+@media(max-width:1000px){.frow.rl,.frow.pr{grid-template-columns:1fr 1fr}.frow.rl textarea,.frow.pr textarea{grid-column:1/-1}.frow.hd{display:none}}
