@@ -268,13 +268,13 @@ def t_tree(root):
 
 
 def t_map(root):
-    """지도와 표본 — 적용한 그래프를 그리고, 엑셀 원문을 그대로 돌려준다."""
+    """지도와 표본 — 맵의 재료(관계, 종류의 층)를 주고, 엑셀 원문을 그대로 돌려준다."""
     p, m = make(root), service.Map()
     assert refused(lambda: m.all(p))
     put(p, "common", "quality", "process", "skeleton")
     f = p.apply(p.check()["sha"])
     d = m.all(p)
-    assert "<svg" in d["svg"] and set(d["homes"]) == set(f["categories"]) and set(d["homes"].values()) <= set(d["layers"]) and m.all(p) is d
+    assert d["lines"] and "svg" not in d and set(d["homes"]) == set(f["categories"]) and set(d["homes"].values()) <= set(d["layers"]) and m.all(p) is d
     assert {(x["src"], x["rel"], x["dst"]) for x in d["lines"]}
     x = (ROOT / "tests/fixtures/raw/CP01.xlsx").read_bytes()
     p.add_sample("../../표본.xlsx", x)

@@ -10,49 +10,43 @@
 <body>
 <header data-page="/prepare"></header>
 <div class="page">
-  <main>
-    <h1>준비</h1>
-    <p class="lead">문서를 읽을 때 기준이 되는 층 설정, 공통 설정, 공정 골격을 넣습니다.</p>
-
-    <section id="facts" hidden></section>
-
-    <section>
-      <div id="drop" tabindex="0" role="button" aria-label="파일 고르기">
-        <b>파일을 여기에 놓거나 눌러서 고르세요</b>
-        <span>여러 개를 한꺼번에 놓아도 됩니다. 폴더째 놓아도 됩니다.</span>
-      </div>
-      <input id="file" type="file" accept=".json,.txt,.md" multiple hidden>
-      <div class="row"><button id="pasteb" type="button">붙여 넣기</button></div>
-      <form id="paste" hidden>
-        <label>종류
-          <select id="pkind">
-            <option value="">내용을 보고 알아보기</option>
-            <option value="config">층 설정</option>
-            <option value="common">공통 설정</option>
-            <option value="skeleton">공정 골격 (들여쓴 목록도 됩니다)</option>
-          </select></label>
-        <label>내용<textarea id="ptext" rows="9" spellcheck="false"></textarea></label>
-        <div class="row"><button class="go">넣기</button><button type="button" id="pclose">닫기</button></div>
-      </form>
-      <div id="left" role="alert"></div>
-    </section>
-
-    <section>
-      <h2>넣은 것</h2>
-      <div id="items"></div>
-    </section>
-
-    <section id="checkbox">
+  <main class="prep">
+    <div class="phead"><h1>준비</h1><span id="busy" role="status"></span>
       <div class="row">
-        <button id="check" type="button">검사</button>
-        <button id="apply" type="button" class="go" disabled>적용</button>
         <button id="undo" type="button" hidden>한 번 되돌리기</button>
         <button id="revert" type="button" hidden>고치던 것 버리기</button>
-        <span id="busy" role="status"></span>
+        <button id="check" type="button">검사</button>
+        <button id="apply" type="button" class="go" disabled>적용</button>
       </div>
-      <div id="result"></div>
-    </section>
+    </div>
 
+    <section id="facts" hidden></section>
+    <div id="result"></div>
+
+    <div class="split">
+      <div class="side">
+        <h2>넣은 것</h2>
+        <div id="items"></div>
+        <div id="drop" tabindex="0" role="button" aria-label="파일 고르기">파일을 놓거나 눌러서 넣기</div>
+        <input id="file" type="file" accept=".json,.txt,.md" multiple hidden>
+        <button id="pasteb" type="button" class="mini">붙여 넣기</button>
+      </div>
+      <div class="main2">
+        <form id="paste" hidden>
+          <label>종류
+            <select id="pkind">
+              <option value="">내용을 보고 알아보기</option>
+              <option value="config">층 설정</option>
+              <option value="common">공통 설정</option>
+              <option value="skeleton">공정 골격 (들여쓴 목록도 됩니다)</option>
+            </select></label>
+          <label>내용<textarea id="ptext" rows="9" spellcheck="false"></textarea></label>
+          <div class="row"><button class="go">넣기</button><button type="button" id="pclose">닫기</button></div>
+        </form>
+        <div id="left" role="alert"></div>
+        <div id="detail"></div>
+      </div>
+    </div>
   </main>
 
   <aside class="chat" aria-label="코파일럿">

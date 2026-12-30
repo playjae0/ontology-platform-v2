@@ -7,7 +7,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '
   const h = document.querySelector('header'), here = h.dataset.page, R = document.documentElement, slim = () => { try { return localStorage.getItem('nav') === 'slim'; } catch { return false; } };
   const a = ([p, t]) => p ? `<a href="${p}" ${p === here ? 'aria-current="page"' : ''}>${t}</a>` : `<span title="아직 만들지 않았습니다">${t}</span>`;
   R.classList.toggle('slim', slim());                                    // 표가 넓은 화면에서는 메뉴를 접어 둘 수 있다
-  h.innerHTML = `<b class="brand">온톨로지</b><nav aria-label="화면">${[['/', '메인'], ['/ingest', '문서 인입'], ['/schema', '스키마'], [null, '결과']].map(a).join('')}<i></i>${a(['/prepare', '준비'])}</nav>
+  h.innerHTML = `<b class="brand">온톨로지</b><nav aria-label="화면">${[['/', '메인'], ['/prepare', '준비'], ['/ingest', '문서 인입'], ['/schema', '스키마'], [null, '결과']].map(a).join('')}</nav>
     <button type="button" id="navb" aria-label="메뉴 접기와 펴기" title="메뉴 접기와 펴기">≡</button>`;
   $('navb').onclick = () => { const s = !R.classList.contains('slim'); R.classList.toggle('slim', s); try { localStorage.setItem('nav', s ? 'slim' : ''); } catch { /* 저장하지 못해도 접힌다 */ } };
 })();

@@ -27,9 +27,8 @@ const problem = (p, cls = '') => `<div class="problem ${cls}"><b>${p.key && p.ke
   ${p.raw ? `<details><summary>자세히</summary><pre>${esc(p.raw)}</pre></details>` : ''}</div>`;
 
 const KO = {Process: '공정', Unit: '설비 유닛', FailureEffect: '고장 영향', FailureMode: '고장 형태', FailureCause: '고장 원인', Property: '항목'};
-const nums = f => `<dl class="nums">${Object.entries(f.nodes).map(([c, n]) => `<div><dt>${esc(KO[c] || c)}</dt><dd>${n}</dd></div>`).join('')}
-  <div><dt>카테고리</dt><dd>${f.categories.length}</dd></div><div><dt>허용 관계</dt><dd>${f.relations}</dd></div></dl>
-  <p class="sub">층 ${esc(f.layers.join(', '))}. 카테고리 ${esc(f.categories.join(', '))}. 허용 관계는 층 안 ${f.relations_in_layer}개, 층 사이 ${f.relations_between}개입니다.</p>`;
+const nums = (f, docs) => `<dl class="nums"><div><dt>정보층</dt><dd>${f.layers.length}</dd></div>${Object.entries(f.nodes).map(([c, n]) => `<div><dt>${esc(KO[c] || c)}</dt><dd>${n}</dd></div>`).join('')}
+  <div><dt>종류</dt><dd>${f.categories.length}</dd></div><div><dt>허용 관계</dt><dd>${f.relations}</dd></div>${docs ? `<div><dt>넣은 문서</dt><dd>${docs}</dd></div>` : ''}</dl>`;
 
 const tree = ns => `<ul class="tree">${ns.map(n => {
   const t = `<button class="n" data-node="${n.path}" aria-pressed="${n.path === node}">${esc(n.name)}</button>${n.kids.length ? `<span class="cnt">${n.kids.length}</span>` : ''}${n.un ? '<span class="tag">순서 없음</span>' : ''}${n.aliases.length ? `<span class="al">[${esc(n.aliases.join(', '))}]</span>` : ''}`;
@@ -59,7 +58,7 @@ const fileOf = k => k === 'common' ? 'common.json' : k.startsWith('config:') ? `
 const flat = (ns, pre = '') => ns.flatMap(n => [{...n, full: pre + n.name}, ...flat(n.kids, pre + n.name + ' > ')]);
 function nodeBox(r) {
   const all = flat(r.tree.kids), n = all.find(x => x.path === node);
-  if (!n) return `<div class="nodebox"><b>고칠 공정을 누르세요.</b><p class="sub">이름, 다른 표기, 순서를 바꾸고 하위 공정을 더하거나 뺄 수 있습니다.</p>
+  if (!n) return `<div class="nodebox"><b>고칠 공정을 누르세요.</b>
     <label>맨 위에 공정 더하기<input type="text" id="nadd"></label><button class="mini" data-tree="add">더하기</button></div>`;
   return `<div class="nodebox"><label>이름<input type="text" id="nname" value="${esc(n.name)}"></label>
     <label>다른 표기 (한 줄에 하나)<textarea id="nal" rows="${Math.min(8, n.aliases.length + 2)}">${esc(n.aliases.join('\n'))}</textarea></label>
@@ -87,22 +86,21 @@ async function treeDo(what) {
   if (d && !d.ok) document.querySelector('.nodebox').insertAdjacentHTML('afterbegin', `<p class="err" role="alert">${esc(d.why)}</p>`);
 }
 
-function itemHtml(r) {
-  const bad = problemsOf(r.key), st = bad.length ? ['bad', `고칠 곳 ${bad.length}`] :
-    r.state === 'applied' ? ['ok', '적용됨'] : r.state === 'changed' ? ['', '고침, 적용 전'] : ['', '적용 전'];
-  const isOpen = open === r.key;
-  return `<div class="item ${bad.length ? 'bad' : ''}" data-key="${esc(r.key)}"><div class="head"><b>${esc(title(r.key))}</b><span class="sub">${esc(r.sum)}</span>
-    <span class="st ${st[0]}">${st[1]}</span>
-    <span class="row"><button class="mini" data-open="${esc(r.key)}" aria-expanded="${isOpen}">${isOpen ? '닫기' : '보기, 고치기'}</button></span></div>
-    ${r.key === 'skeleton:?' && V.owners.length > 1 ? `<div class="row" style="margin-top:8px">붙일 층: ${V.owners.map(o => `<button class="mini" data-assign="${esc(o)}">${esc(o)}</button>`).join('')}</div>` : ''}
-    ${isOpen ? `<div class="edit">
-      <div class="row bar">${r.tree ? `<div class="tabs"><button class="mini" data-mode="tree" aria-pressed="${mode === 'tree'}">골격</button><button class="mini" data-mode="text" aria-pressed="${mode === 'text'}">JSON</button></div>` : ''}
-        ${r.tree && mode === 'tree' ? `<input type="search" id="find" aria-label="공정 찾기" placeholder="공정 이름이나 다른 표기로 찾기" value="${esc(find)}"><span class="sub" id="found"></span><button class="mini" data-fold="1">모두 접기</button><button class="mini" data-fold="0">모두 펴기</button>` : ''}
-        <button class="mini" data-file="${esc(r.key)}">파일로 내려받기</button></div>
-      ${r.tree && mode === 'tree' ? `<div class="treewrap"><div class="treebox">${tree(r.tree.kids)}</div>${nodeBox(r)}</div>` :
-        `<textarea class="code" id="code" rows="18" spellcheck="false" aria-label="${esc(title(r.key))} 내용"></textarea><p class="err" id="live" role="alert"></p>
-         <div class="row" style="margin-top:8px"><button class="go" id="save">저장</button>
-         ${r.key.startsWith('config:') && r.state !== 'new' ? '' : `<button data-drop="${esc(r.key)}">빼기</button>`}</div>`}</div>` : ''}</div>`;
+const MADE = '__made';                                                    // 층 설정에서 자동으로 만든 공통 설정
+const stOf = r => { const bad = problemsOf(r.key).length; return bad ? ['bad', `고칠 곳 ${bad}`] : r.state === 'applied' ? ['ok', '적용됨'] : r.state === 'changed' ? ['', '고침, 적용 전'] : ['', '적용 전']; };
+const rowHtml = r => { const st = stOf(r); return `<button type="button" class="item" data-key="${esc(r.key)}" data-open="${esc(r.key)}" aria-current="${open === r.key}"><b>${esc(title(r.key))}</b><span class="st ${st[0]}">${st[1]}</span></button>`; };
+function detailHtml(r) {
+  if (!r) return V.made ? `<div class="dhead"><h2>공통 설정</h2><span class="st">층 설정에서 자동으로 만듭니다</span></div>${V.made.text ? `<pre class="made">${esc(V.made.text)}</pre>` : ''}` : '';
+  const st = stOf(r), tr = r.tree && mode === 'tree';
+  return `<div class="dhead"><h2>${esc(title(r.key))}</h2><span>${esc(r.sum)}</span><span class="st ${st[0]}">${st[1]}</span></div>
+    ${r.key === 'skeleton:?' && V.owners.length > 1 ? `<div class="row" style="margin-bottom:8px">붙일 층: ${V.owners.map(o => `<button class="mini" data-assign="${esc(o)}">${esc(o)}</button>`).join('')}</div>` : ''}
+    <div class="row bar">${r.tree ? `<div class="tabs"><button class="mini" data-mode="tree" aria-pressed="${mode === 'tree'}">골격</button><button class="mini" data-mode="text" aria-pressed="${mode === 'text'}">JSON</button></div>` : ''}
+      ${tr ? `<input type="search" id="find" aria-label="공정 찾기" placeholder="공정 이름이나 다른 표기로 찾기" value="${esc(find)}"><span class="st" id="found"></span><button class="mini" data-fold="1">모두 접기</button><button class="mini" data-fold="0">모두 펴기</button>` : '<i style="flex:1"></i>'}
+      <button class="mini" data-file="${esc(r.key)}">파일로 내려받기</button></div>
+    ${tr ? `<div class="treewrap"><div class="treebox">${tree(r.tree.kids)}</div>${nodeBox(r)}</div>` :
+      `<textarea class="code" id="code" spellcheck="false" aria-label="${esc(title(r.key))} 내용"></textarea><p class="err" id="live" role="alert"></p>
+       <div class="row" style="margin-top:8px"><button class="go" id="save">저장</button>
+       ${r.key.startsWith('config:') && r.state !== 'new' ? '' : `<button data-drop="${esc(r.key)}">빼기</button>`}</div>`}`;
 }
 
 // 적는 동안 형식이 깨지면 바로 알린다. 뜻이 맞는지는 저장과 검사가 본다.
@@ -128,10 +126,15 @@ function buttons() {
 function render() {
   const f = $('facts');
   f.hidden = !V.applied;
-  if (V.applied) f.innerHTML = `<h2>지금 적용된 것</h2>${nums(V.applied)}${V.docs ? `<p class="sub">넣은 문서 ${V.docs}건</p>` : ''}
-    <div class="row"><a class="go" href="/ingest">문서 인입으로</a><a class="ghost" href="/">메인에서 온톨로지 맵 보기</a>${V.dirty ? '<span class="sub">고치던 내용은 아직 적용되지 않았습니다.</span>' : ''}</div>`;
-  $('items').innerHTML = V.items.length ? V.items.map(itemHtml).join('') + (V.made ? `<div class="item"><div class="head"><b>공통 설정</b><span class="sub">층 설정의 공통 내용에서 자동으로 만듭니다.</span><span class="st">자동</span><span></span></div>
-    ${V.made.text ? `<details class="more"><summary>만들어진 내용 보기</summary><pre>${esc(V.made.text)}</pre></details>` : ''}</div>` : '') : '<p class="sub">아직 없습니다.</p>';
+  if (V.applied) f.innerHTML = `<h2>적용된 것</h2>${nums(V.applied, V.docs)}
+    <div class="row"><a class="go" href="/ingest">문서 인입으로</a><a href="/">메인에서 보기</a>${V.dirty ? '<span class="st">고치던 내용은 아직 적용되지 않았습니다.</span>' : ''}</div>`;
+  if (!V.items.some(i => i.key === open) && !(open === MADE && V.made)) {       // 늘 하나는 열려 있다: 고칠 곳이 있는 것, 없으면 골격
+    const s = V.items.find(i => problemsOf(i.key).length) || V.items.find(i => i.tree) || V.items[0];
+    open = s?.key || null; mode = s?.tree ? 'tree' : 'text';
+  }
+  $('items').innerHTML = V.items.map(rowHtml).join('') + (V.made ? `<button type="button" class="item" data-open="${MADE}" aria-current="${open === MADE}"><b>공통 설정</b><span class="st">자동</span></button>` : '');
+  $('detail').innerHTML = V.items.length ? detailHtml(V.items.find(i => i.key === open)) : '<p>아직 넣은 것이 없습니다. 층 설정, 공통 설정, 공정 골격 파일을 넣으세요.</p>';
+  document.querySelector('.split').classList.toggle('empty', !V.items.length);
   document.querySelectorAll('.treebox details').forEach(d => { d.querySelector('summary').addEventListener('click', e => { if (!find.trim() && !e.target.closest('.n')) d.open ? shut.add(d.dataset.path) : shut.delete(d.dataset.path); }); });
   if ($('find')) { $('find').oninput = () => { find = $('find').value; sift(); }; if (find) sift(); }
   const code = $('code'), it = V.items.find(i => i.key === open);
@@ -182,9 +185,10 @@ const drop = $('drop');
 drop.onclick = () => $('file').click();
 drop.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('file').click(); } };
 $('file').onchange = e => { readFiles(e.target.files).then(() => { e.target.value = ''; }); };
-drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
-drop.ondragleave = () => drop.classList.remove('over');
-drop.ondrop = async e => {
+const whole = document.querySelector('main');                              // 화면 어디에 놓아도 받는다
+whole.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
+whole.ondragleave = e => { if (!whole.contains(e.relatedTarget)) drop.classList.remove('over'); };
+whole.ondrop = async e => {
   e.preventDefault(); drop.classList.remove('over');
   const es = [...e.dataTransfer.items].map(i => i.webkitGetAsEntry?.()).filter(Boolean), fs = [...e.dataTransfer.files];
   readFiles(es.length ? (await Promise.all(es.map(walk))).flat() : fs);
@@ -196,7 +200,7 @@ $('paste').onsubmit = e => { e.preventDefault(); put([{name: '붙여 넣은 글'
 // ---------------------------------------------------------------- 고치기, 검사, 적용
 function goLine(key, line) {
   open = key; mode = line ? 'text' : (V.items.find(i => i.key === key)?.tree ? 'tree' : 'text'); render();
-  if (!line) { document.querySelector('.item .edit').scrollIntoView({block: 'center'}); return; }
+  if (!line) { $('detail').scrollIntoView({block: 'nearest'}); return; }
   const t = $('code'), ls = t.value.split('\n'), at = ls.slice(0, line - 1).join('\n').length + (line > 1 ? 1 : 0);
   t.focus(); t.setSelectionRange(at, at + (ls[line - 1] || '').length);
   t.scrollTop = Math.max(0, (line - 6) * 19.5); t.scrollIntoView({block: 'center'});
@@ -205,7 +209,7 @@ const leave = () => !dirty || confirm('저장하지 않은 내용이 있습니�
 async function check() { const d = await post('check', {}, '검사하는 중입니다. 몇 초 걸립니다.'); render(); fail(d); }
 document.querySelector('main').onclick = async e => {
   const b = e.target.closest('button'); if (!b) return;
-  if (b.dataset.open) { if (!leave()) return; dirty = null; node = ''; open = open === b.dataset.open ? null : b.dataset.open; mode = open?.startsWith('skeleton') ? 'tree' : 'text'; render(); }
+  if (b.dataset.open) { if (open === b.dataset.open || !leave()) return; dirty = null; node = ''; open = b.dataset.open; mode = V.items.find(i => i.key === open)?.tree ? 'tree' : 'text'; render(); }
   else if (b.dataset.node) { e.preventDefault(); node = node === b.dataset.node ? '' : b.dataset.node; const y = document.querySelector('.treebox').scrollTop; render(); document.querySelector('.treebox').scrollTop = y; }
   else if (b.dataset.tree) treeDo(b.dataset.tree);
   else if (b.dataset.fold) { document.querySelectorAll('.treebox details').forEach(d => { d.open = b.dataset.fold === '0'; d.open ? shut.delete(d.dataset.path) : shut.add(d.dataset.path); }); }
@@ -283,7 +287,6 @@ window.onbeforeunload = e => { if (dirty) e.preventDefault(); };
 (async () => {
   try {
     V = await (await fetch('/api/prepare', {cache: 'no-store'})).json();
-    const s = V.items.find(i => i.tree); if (s) { open = s.key; mode = 'tree'; }       // 골격은 늘 보이게 펴 둔다
     render();
   }
   catch { $('result').innerHTML = '<div class="problem"><b>서버에 연결하지 못했습니다.</b>서버가 켜져 있는지 확인하세요.</div>'; }
