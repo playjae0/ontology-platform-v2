@@ -186,7 +186,13 @@ def _h(v):
 def material(name, labs, ref=(), doc_id=None, old=()):
     """재료 — 줄 보기 · 사실(묶음 사실 + 반복 줄 사실) · 앞 판단(`old` 옛 길 확정 줄이 맨 앞 · 참고 — 열쇠 밖)."""
     v, folds = view(labs)
-    m = {"sheet": name, "view": v, "facts": facts(labs) + repeat_facts(doc_id, name, labs)}   # 크기 칸 0 (B234 ②)
+    from parser.struct_map import CHUNK_MAX_CHARS
+    n, at = 0, []                                 # 누적 글자 수 — 자를 자리는 LLM이 크기를 알고 정한다(줄 보기에 붙이면 본문을 제목으로 본다)
+    for x in body(labs):
+        at.append(f"R{x['row']}:{n}")
+        n += len(_t(x)) + 1
+    size = {"max": CHUNK_MAX_CHARS, "all": n, "before": " ".join(at)}
+    m = {"sheet": name, "view": v, "size": size, "facts": facts(labs) + repeat_facts(doc_id, name, labs)}
     return {**m, "ref": list(old) + ref_lines(ref, labs), "folds": folds, "hash": _h(m)}
 
 
@@ -211,7 +217,7 @@ def _mock(doc_id, sheet, k, hinted=False):
 def ask(doc_id, mat, hints, retry=None, k=0, before=None, shadow=True):
     """판단 한 번 — 실호출(태그 `structure` · 사용량은 비교면 `<doc_id>@그림자` · 인입이면 그 문서 — B234 ④) 또는 mock 힌트 · 판정 없음이면
     None · `before`는 그 시트의 앞 결과(힌트로 다시 물을 때 — B232)."""
-    data = {"task": "sheet_tree", **{k_: mat[k_] for k_ in ("sheet", "view", "facts", "ref")}, "hints": list(hints),
+    data = {"task": "sheet_tree", **{k_: mat[k_] for k_ in ("sheet", "view", "size", "facts", "ref")}, "hints": list(hints),
             **({"retry": retry} if retry else {}), **({"before": before} if before else {})}
     before = dict(gateway.DOC)
     gateway.set_doc(f"{doc_id}@그림자" if shadow else doc_id, before.get("lens"))
@@ -244,7 +250,7 @@ def check(ans, labs):
             bad.append({"row": (s or {}).get("from") if isinstance(s, dict) else None, "why": "무시 구간이 시트 밖"})
     items = [x for x in (ans or {}).get("headings") or [] if isinstance(x, dict)]
     for x in sorted(items, key=lambda x: order.get(x.get("row"), 10 ** 9)):
-        r, p = x.get("row"), x.get("parent")
+        r, p = x.get("row"), x.get("parent") if x.get("parent") != res["head"] else None      # 머리를 부모로 적은 것은 「머리 바로 아래」와 같은 말
         why = ("줄이 시트 밖" if r not in rows else "머리 줄" if r == res["head"] else "같은 줄 둘" if r in res["headings"]
                else "부모가 앞의 제목이 아님" if p is not None and (p not in res["headings"] or order[p] >= order[r])
                else "역할이 셋 밖" if x.get("role") not in ROLES
