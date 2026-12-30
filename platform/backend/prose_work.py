@@ -208,6 +208,21 @@ def edit(t, ops, labs):
             continue
         if r in t["ignore"]:
             raise Bad(f"{r}행은 읽지 않는 줄입니다. 먼저 「읽기」로 바꿔 주세요.")
+        if do in ("join", "split"):                                        # 조각 하나를 바로 위 제목째로 합치기, 바로 아래 제목마다 나누기
+            if r not in by:
+                raise Bad("제목이 없는 조각은 합치거나 나눌 수 없습니다. 먼저 제목을 정해 주세요.")
+            to = r if do == "split" or not by[r]["cut"] else by[r]["up"]
+            if to is None:
+                raise Bad("맨 위 제목의 조각이라 더 합칠 수 없습니다.")
+            kids, under = {h["row"] for h in t["heads"] if h["up"] == to}, {to}
+            if do == "split" and not kids:
+                raise Bad("아래에 제목이 없어 더 나눌 수 없습니다. 나눌 줄을 먼저 제목으로 바꿔 주세요.")
+            for h in t["heads"]:                                           # 부모가 늘 앞에 있다
+                if h["up"] in under:
+                    under.add(h["row"])
+            on = {to} if do == "join" else kids
+            t = {**t, "heads": [{**h, "cut": h["row"] in on} if h["row"] in under else h for h in t["heads"]]}
+            continue
         if do == "cut":
             if r not in by:
                 raise Bad(f"{r}행은 제목이 아니라서 여기서 자를 수 없습니다.")

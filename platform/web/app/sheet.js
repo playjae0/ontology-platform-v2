@@ -16,7 +16,7 @@ const Sheet = (() => {
     return Math.round(Math.max(min, Math.min(max, L.length ? L[Math.floor((L.length - 1) * .9)] + 1 : 0) * 7.4 + 16));
   }
   // mark = {head(열 글자) → 머리 글, col(열) → class, cell(행, 열) → 칸에 더할 class, row(행) → {cls, tag}, hideR, hideC: Set, min: 열의 최소 픽셀,
-  //   글 문서용: rows(보일 행 수), wide(열의 최대 글자 수), look(굵게, 색, 들여쓰기를 그대로), before(행) → 그 행 위에 넣을 한 줄, note: {head, cell(행) → 맨 오른쪽 칸}}
+  //   글 문서용: rows(보일 행 수), wide(열의 최대 글자 수), look(굵게, 색, 들여쓰기를 그대로), before(행) → 그 행 위에 넣을 한 줄, after(행, 마지막인가) → [{cls, body, note}] 그 행 아래에 넣을 줄들, note: {head, cell(행) → 맨 오른쪽 칸}}
   function html(s, mark = {}) {
     const nr = Math.min(s.max_row, mark.rows || MAXR), nc = Math.min(s.max_col, MAXC), hr = mark.hideR || new Set(), hc = mark.hideC || new Set();
     const R = [], Cs = [], span = {}, cover = new Set(), flat = new Set(), from = {};
@@ -43,6 +43,7 @@ const Sheet = (() => {
         h += `<td class="${cls[c]}${mark.cell?.(r, col(c)) || ''}"${p ? ` rowspan="${p[0]}" colspan="${p[1]}"` : ''}${as(a)}>${esc(text(s.cells?.[a]))}</td>`;
       }
       h += `${note ? `<td class="note">${note.cell(r) || ''}</td>` : ''}</tr>`;
+      for (const x of mark.after?.(r, r === R.at(-1)) || []) h += `<tr class="${x.cls}"><th class="r"></th><td colspan="${Cs.length}">${x.body}</td>${note ? `<td class="note">${x.note}</td>` : ''}</tr>`;
     }
     return `<div class="gridbox"><table class="grid" style="width:${w.reduce((a, b) => a + b, 0) + 74 + (note ? NW : 0)}px"><colgroup><col style="width:74px">${w.map(x => `<col style="width:${x}px">`).join('')}${note ? `<col style="width:${NW}px">` : ''}</colgroup>${h}</tbody></table></div>
       ${s.max_row > nr || s.max_col > nc ? `<p class="sub">${s.max_row}행, ${s.max_col}열 가운데 ${nr}행, ${nc}열까지 보입니다. 판정은 전체로 합니다.</p>` : ''}`;

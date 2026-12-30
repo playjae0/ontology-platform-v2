@@ -817,8 +817,9 @@ class Project:
             raise Refused("없는 표본입니다.")
         (self.root / "samples" / name).unlink()
 
-    def _grid(self, path):
-        rc, out = self.run(["show", "grid", str(path), "--json"], self.env_of(self.state))
+    def _grid(self, path, images=None):
+        """문서의 격자. `images`(폴더)를 주면 문서 속 그림도 그 폴더에 꺼낸다."""
+        rc, out = self.run(["show", "grid", str(path), *(["--images", str(images)] if images else []), "--json"], self.env_of(self.state))
         return next((json.loads(x) for x in reversed(out.splitlines()) if x.startswith("{")), None) if rc == 0 else None
 
     def grid(self, name):

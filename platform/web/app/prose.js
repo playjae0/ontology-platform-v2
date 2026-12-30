@@ -2,7 +2,7 @@
 // 목차, 조각, 살펴볼 곳은 모두 서버가 준 것을 그린다. 여기서는 자르거나 판단하지 않는다.
 'use strict';
 const Prose = (() => {
-  const ROLE3 = {node: '노드', group: '묶음', text: '설명 글'}, SHEET = {read: '읽기', ref: '참고만', skip: '읽지 않음'};
+  const ROLE3 = {node: '노드', group: '묶음', text: '설명 글'}, SHEET = {read: '읽기', ref: '글만 보관', skip: '빼기'}, SEEN = ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/bmp'];
   let sheet = null, row = null, how = 'doc', tab = 'cut', lit = [], doc = null;      // how: doc 문서 그대로, all 목차와 본문. tab: cut 조각, look 살펴볼 곳, row 고른 줄
   const shut = new Set();
   const P = () => V.prose, S = () => P().read[sheet], info = () => P().sheets.find(s => s.name === sheet), reads = () => P().sheets.filter(s => s.role === 'read');
@@ -27,7 +27,7 @@ const Prose = (() => {
 
   function render() {
     if (doc !== V.name) { doc = V.name; sheet = row = null; shut.clear(); lit = []; tab = 'cut'; }
-    if (!P().sheets.some(s => s.name === sheet)) sheet = (reads()[0] || P().sheets[0])?.name;
+    if (sheet !== '' && !P().sheets.some(s => s.name === sheet)) sheet = P().sheets.length > 1 && !Object.keys(P().read).length ? '' : (reads()[0] || P().sheets[0])?.name;      // '' 는 시트 고르기
     document.body.classList.add('prose'); M = null; if (S()) model();
     if (row && !M?.text.has(row)) row = null;
     head(); tools(); body(); side(); chat();
@@ -40,13 +40,14 @@ const Prose = (() => {
   }
   function tools() {
     const s = info(), r = S();
-    $('tools').innerHTML = `<div class="shs" role="tablist" aria-label="시트">${P().sheets.map(x => { const y = P().read[x.name]; return `<button type="button" role="tab" data-psheet="${esc(x.name)}" aria-selected="${x.name === sheet}" class="${x.role}">${esc(x.name)}<small>${x.role !== 'read' ? SHEET[x.role] : !y ? '읽기 전' : y.ok ? '✓ 정함' : y.look.length ? `살펴볼 곳 ${y.look.length}` : '정하기 전'}</small></button>`; }).join('')}</div>
-      <label class="shr">이 시트 <select id="prole" ${r?.ok ? 'disabled' : ''}>${Object.entries(SHEET).map(([k, t]) => `<option value="${k}" ${k === s?.role ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`;
+    $('tools').innerHTML = `<div class="shs" role="tablist" aria-label="시트">${P().sheets.length > 1 ? `<button type="button" role="tab" data-plist="1" aria-selected="${sheet === ''}">시트 고르기<small>${reads().length}/${P().sheets.length}개 읽기</small></button>` : ''}${P().sheets.map(x => { const y = P().read[x.name]; return `<button type="button" role="tab" data-psheet="${esc(x.name)}" aria-selected="${x.name === sheet}" class="${x.role}">${esc(x.name)}<small>${x.role !== 'read' ? SHEET[x.role] : !y ? '읽기 전' : y.ok ? '✓ 정함' : y.look.length ? `살펴볼 곳 ${y.look.length}` : '정하기 전'}</small></button>`; }).join('')}</div>
+      <label class="shr" ${s ? '' : 'hidden'}>이 시트 <select id="prole" ${r?.ok ? 'disabled' : ''}>${Object.entries(SHEET).map(([k, t]) => `<option value="${k}" ${k === s?.role ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`;
   }
 
   // ---------------------------------------------------------------- 가운데
   function body() {
     const D = $('doc'), s = S(), was = $('ol') || D.querySelector('.gridbox'), key = [V.name, sheet, how].join('|'), old = was?.dataset.key === key ? was.scrollTop : 0, g = () => G?.sheets.find(x => x.name === sheet);
+    if (sheet === '') { D.innerHTML = pickSheets(); return; }
     if (info()?.role !== 'read') { D.innerHTML = g() ? Sheet.html(g()) : ''; return; }
     if (!s) { D.innerHTML = `<div class="pstart"><p>시트 ${left().length}개의 목차를 읽습니다. 시트마다 30초쯤 걸립니다.</p>${B('data-pread="1"', '목차 읽기', true)}</div>${g() ? Sheet.html(g()) : ''}`; return; }
     const V2 = [['doc', '문서'], ['all', '목차와 본문']];
@@ -54,6 +55,13 @@ const Prose = (() => {
         ${s.ok ? B('data-pfix=""', '다시 고치기') : `${B(`data-pundo="1" ${s.undo ? '' : 'disabled'}`, '되돌리기')}${B('data-pfix="1"', '이대로 정하기', true)}`}</div>
       ${how === 'doc' ? paper(g()) : `<div id="ol" class="ol" tabindex="0">${lines()}</div>`}`;
     const box = $('ol') || D.querySelector('.gridbox'); if (box) { box.dataset.key = key; box.scrollTop = old; }
+  }
+  // 시트 고르기 — LLM이 정한 것을 사람이 확인하고 바꾼 뒤에 읽는다
+  function pickSheets() {
+    const n = left().length, size = x => { const g = G?.sheets.find(y => y.name === x.name); return g ? `${num(g.max_row)}행${g.images?.length ? `, 그림 ${g.images.length}개` : ''}` : ''; };
+    return `<div class="pstart"><p>${n ? `읽기로 한 시트 ${n}개의 목차를 LLM이 읽습니다. 시트마다 30초쯤 걸립니다.` : '읽기로 한 시트를 모두 읽었습니다.'}</p>${n ? B('data-pread="1"', '목차 읽기', true) : ''}</div>
+      <div class="shbox"><table class="shl"><thead><tr><th>시트</th><th>크기</th><th>어떻게 할까</th><th>LLM이 본 까닭</th><th>지금</th></tr></thead><tbody>${P().sheets.map(x => { const r = P().read[x.name];
+        return `<tr><td><button type="button" class="lnk" data-psheet="${esc(x.name)}">${esc(x.name)}</button></td><td>${size(x)}</td><td><div class="seg">${Object.entries(SHEET).map(([k, t]) => `<button type="button" data-prole="${k}" data-of="${esc(x.name)}" aria-pressed="${x.role === k}" ${r?.ok ? 'disabled' : ''}>${t}</button>`).join('')}</div></td><td>${x.by ? '직접 고름' : esc(x.why || '')}</td><td>${x.role !== 'read' ? '' : !r ? '읽기 전' : `조각 ${r.pieces.length}개${r.ok ? ', 정함' : ''}`}</td></tr>`; }).join('')}</tbody></table></div>`;
   }
   function level(c, lock) {
     const hs = M.by(c.level);
@@ -77,13 +85,20 @@ const Prose = (() => {
   function paper(g) {
     if (!g) return '';
     const s = S(), doubt = new Map((s.more || []).flatMap(x => x.rows.map(r => [r, x.say]))), top = r => r === s.tree.head;
-    const at = new Map([...M.start]);
+    const at = M.start, serve = new Map(), span = L => L.length === 1 ? `조각 ${L[0] + 1}` : `조각 ${L[0] + 1}~${L.at(-1) + 1}`;      // serve: 제목 줄 → 그 제목을 쓰는 조각들
+    s.pieces.forEach((p, i) => p.path.forEach(r => serve.set(r, [...(serve.get(r) || []), i])));
+    const acts = p => {                                                    // 이 조각에서 바로: 바로 위 제목째로 합치기, 아래 제목마다 나누기
+      const r = p.path.at(-1), h = M.H.get(r), to = !h ? null : h.cut ? h.up : r, many = serve.get(to) || [];
+      return s.ok || !h ? '' : `${many.length > 1 ? `<button type="button" data-pjoin="${r}">${span(many)} 합치기</button>` : ''}${h.cut && s.tree.heads.some(x => x.up === r) ? `<button type="button" data-psplit="${r}">나누기</button>` : ''}`;
+    };
+    const pics = (g.images || []).map((x, k) => ({...x, k: k + 1, row: +/\d+/.exec(x.cell || '1')[0]})), host = r => { const L = [...at].filter(([a]) => a <= r).map(([, i]) => i); return L.length ? Math.max(...L) : 0; };
     return Sheet.html(g, {rows: 3000, wide: Math.max(38, Math.floor(($('doc').clientWidth - 450) / 7.4)), look: true, min: 40,
-      before: r => { const i = at.get(r); if (i === undefined) return ''; const p = s.pieces[i]; return `<b>조각 ${i + 1}</b><span>${p.path.length ? p.path.map(x => esc(short(nameOf(x), 40))).join(' › ') : '제목 없음'}</span><em>${p.lines}줄, ${num(p.chars)}자${p.auto ? ', 길어서 더 나눔' : ''}</em>`; },
-      row: r => { const i = M.piece.get(r); return {cls: [i === undefined ? 'np' : i % 2 ? 'p1' : 'p0', M.off.has(r) ? 'off' : M.H.has(r) || top(r) ? 'hh' : '', r === row ? 'on' : '', lit.includes(r) ? 'lit2' : ''].filter(Boolean).join(' ')}; },
+      before: r => { const i = at.get(r); if (i === undefined) return ''; const p = s.pieces[i]; return `<b>조각 ${i + 1}</b><span>${p.path.length ? p.path.map(x => `<button type="button" class="ttl" data-pgo="${x}" title="누르면 이 제목을 고칩니다">${esc(short(nameOf(x), 40))}</button>`).join(' › ') : '제목 없음'}</span><em>${p.lines}줄, ${num(p.chars)}자${p.auto ? ', 길어서 더 나눔' : ''}</em><i>${acts(p)}</i>`; },
+      after: (r, last) => pics.filter(x => x.row === r || last && x.row > r).map(x => ({cls: 'pic', body: SEEN.includes(x.mime) ? `<img loading="lazy" alt="그림 ${x.k}" src="/api/ingest/image?name=${encodeURIComponent(V.name)}&ref=${encodeURIComponent(x.ref)}">` : '화면에 보일 수 없는 형식의 그림', note: `<b>그림 ${x.k}</b> ${s.pieces.length ? `조각 ${host(x.row) + 1}에 딸림` : ''}`})),
+      row: r => { const i = M.piece.get(r) ?? serve.get(r)?.[0]; return {tag: serve.has(r) ? '제목' : '', cls: [serve.has(r) ? 'ttl' : '', i === undefined ? 'np' : i % 2 ? 'p1' : 'p0', M.off.has(r) ? 'off' : M.H.has(r) || top(r) ? 'hh' : '', r === row ? 'on' : '', lit.includes(r) ? 'lit2' : ''].filter(Boolean).join(' ')}; },
       note: {head: '제목으로 본 줄과 까닭', cell: r => {
-        const h = M.H.get(r), say = top(r) ? '시트의 제목' : M.off.has(r) ? '읽지 않음' : h ? `${M.depth.get(r)}단 제목${h.role ? `, ${ROLE3[h.role]}` : ''}` : '';
-        return `${say ? `<b>${say}</b>` : ''}${h && s.why[r] ? ` ${esc(s.why[r])}` : ''}${doubt.has(r) ? `<strong>${esc(doubt.get(r))}</strong>` : ''}`; }}});
+        const h = M.H.get(r), of = serve.get(r), say = top(r) ? '시트의 제목' : M.off.has(r) ? '읽지 않음' : h ? `${M.depth.get(r)}단 제목${h.role ? `, ${ROLE3[h.role]}` : ''}` : '';
+        return `${of ? `<b class="of">${span(of)}의 ${of.every(i => s.pieces[i].path.at(-1) === r) ? '' : '위 '}제목</b>` : ''}${say ? `<b>${say}</b>` : ''}${h && s.why[r] ? ` ${esc(s.why[r])}` : ''}${doubt.has(r) ? `<strong>${esc(doubt.get(r))}</strong>` : ''}`; }}});
   }
 
   // ---------------------------------------------------------------- 오른쪽
@@ -138,6 +153,9 @@ const Prose = (() => {
     const b = e.target.closest('button'), s = b?.dataset || {}, r = e.target.closest('[data-prow]')?.dataset.prow ?? e.target.closest('.grid tr')?.querySelector('th.r')?.dataset.r;
     if ('plit' in s) { if (s.psheet) { sheet = s.psheet; render(); } lit = s.plit.split(',').map(Number); row = null; shut.clear(); render(); see(); }
     else if (s.psheet) { sheet = s.psheet; row = null; lit = []; tab = 'cut'; shut.clear(); render(); }
+    else if (s.plist) { sheet = ''; row = null; lit = []; render(); }
+    else if (s.prole) post('role', {sheet: s.of, role: s.prole});
+    else if (s.pjoin || s.psplit) toc([{do: s.pjoin ? 'join' : 'split', row: +(s.pjoin || s.psplit)}]);
     else if (s.pread) readAll();
     else if (s.phow) { how = s.phow; render(); see(); }
     else if (s.pshut) { const x = +s.pshut; shut.has(x) ? shut.delete(x) : shut.add(x); render(); }

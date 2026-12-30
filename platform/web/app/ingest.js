@@ -290,7 +290,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest('button,#drop'); if (!b || busy || b.closest('#dlg,#llm')) return;
   const k = b.closest('.nm1')?.dataset.key, s = b.dataset;
   if (!V.name && Docs.click(e)) return;
-  if (s.prose) { post('prose', {}, '시트마다 읽을 글인지 보는 중입니다.').then(d => d.ok && Prose.readAll()); return; }
+  if (s.prose) { post('prose', {}, '시트마다 읽을 글인지 보는 중입니다.').then(d => d.ok && V.prose.sheets.length === 1 && Prose.readAll()); return; }
   if (b.id === 'up' || b.id === 'drop') $('file').click();
   else if (s.open) open(s.open);
   else if (s.take) post('add', {name: s.take}, '문서를 가져오는 중입니다.').then(d => d.ok && open(d.out.name));

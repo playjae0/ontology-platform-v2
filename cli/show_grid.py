@@ -10,8 +10,8 @@ import json
 import sys
 from pathlib import Path
 
-#: 격자로 내는 리더 칸(나머지 — 그림 · 글자 크기 · 글자 색 — 은 이 명령이 내지 않는다)
-KEYS = ("name", "max_row", "max_col", "cells", "merged", "bold", "fill", "indent")
+#: 격자로 내는 리더 칸(`images`는 그림의 자리만 · 나머지 — 글자 크기 · 글자 색 — 은 이 명령이 내지 않는다)
+KEYS = ("name", "max_row", "max_col", "cells", "merged", "bold", "fill", "indent", "images")
 USAGE = "사용법: python run.py show grid <파일> [--sheet <이름>] [--images <폴더>] --json"
 #: 그림 바이트의 확장자 — 리더가 준 mime 그대로(모르면 bin)
 EXT = {"image/png": "png", "image/jpeg": "jpg", "image/jpg": "jpg", "image/gif": "gif", "image/bmp": "bmp", "image/x-emf": "emf",
@@ -19,7 +19,7 @@ EXT = {"image/png": "png", "image/jpeg": "jpg", "image/jpg": "jpg", "image/gif":
 
 
 def grid(path, sheet=None, images=None):
-    """`{"path", "format", "sheets": [{name, max_row, max_col, cells, merged, bold, fill, indent}]}` — 격자가 없는 형식이면 `sheets` 빈 목록.
+    """`{"path", "format", "sheets": [{name, max_row, max_col, cells, merged, bold, fill, indent, images}]}` — 격자가 없는 형식이면 `sheets` 빈 목록.
 
     `images`(폴더)를 주면 리더가 `_images`에만 싣는 그림 바이트를 그 폴더에 `<그림 id>.<확장자>`로 내려 두고
     `"images": {그림 id: 파일 이름}`을 붙인다(작업대가 슬라이드의 그림 상자 안에 원본 그림을 그린다 — 판독 0 · 상태 자리 쓰기 0)."""

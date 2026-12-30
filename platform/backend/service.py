@@ -30,6 +30,7 @@ from engine import CONFIG_KEYS, ROOT, system  # noqa: E402
 
 WEB = ROOT / "platform" / "web" / "app"
 PAGES = {"/": "main.html", "/prepare": "prepare.html", "/register": "register.html", "/ingest": "ingest.html", "/schema": "schema.html"}
+PICS = {".png": "image/png", ".jpg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp", ".bmp": "image/bmp"}
 TYPES = {".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8"}
 MAX_BODY = 40 * 1024 * 1024
 
@@ -139,6 +140,9 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, self.ing.view(q.get("name")))
         if path == "/api/ingest/grid":
             return self._send(200, self.ing.grid(str(q.get("name"))))
+        if path == "/api/ingest/image":
+            raw, ext = self.ing.image(str(q.get("name")), q.get("ref"))
+            return self._send(200, raw, PICS[ext]) if ext in PICS else self._send(404, {"ok": False, "why": "화면에 보일 수 없는 그림입니다."})
         if path == "/api/schemas":
             return self._send(200, schemas.view(self.project, self.reg, self.ing))
         if path == "/api/main":

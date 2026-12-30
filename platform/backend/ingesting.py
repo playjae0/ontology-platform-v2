@@ -40,6 +40,7 @@ class Ingest:
         self.lock, self.by = threading.Lock(), WORK.stat().st_mtime_ns      # by: 읽는 코드가 바뀌면 전에 읽어 둔 것을 쓰지 않는다
         self.seen, self.tree = {}, self.dir / "folders.json"               # seen: 목록의 한 줄(문서 → 파일 시각, 줄), tree: 폴더의 이름과 문서의 자리
         self.prose = prose.Prose(self)
+        self.pics = threading.Lock()                                       # 그림을 꺼내는 일은 한 번에 하나
         self.last, self.step = self.dir / "last.json", self.dir / "step.json"      # 마지막에 넣은 것, 그 뒤에 마지막으로 정한 것
 
     # ------------------------------------------------------------ 저장
@@ -207,6 +208,22 @@ class Ingest:
         if not g:
             raise Refused("문서를 읽지 못했습니다.")
         return {"sheets": g["sheets"]}
+
+    def image(self, name, ref):
+        """문서 속 그림 하나 `(바이트, 확장자)`. 처음 볼 때 한 번 꺼내 두고, 문서가 바뀌면 새로 꺼낸다."""
+        self._file(name)
+        raw = self.raw / name
+        at = self.P.root / "pictures" / hashlib.sha256(raw.read_bytes()).hexdigest()[:16]
+        with self.pics:
+            if not (at / "names.json").is_file():
+                g = self.P._grid(raw, at)
+                if not g:
+                    raise Refused("문서를 읽지 못했습니다.")
+                (at / "names.json").write_text(json.dumps(g.get("images") or {}), encoding="utf-8")
+        f = json.loads((at / "names.json").read_text(encoding="utf-8")).get(ref)
+        if not f or not (at / f).is_file():
+            raise Refused("없는 그림입니다.")
+        return (at / f).read_bytes(), (at / f).suffix
 
     def coord(self, name, coord):
         """이 문서가 어느 공정의 것인가. 바뀌면 다시 읽는다."""

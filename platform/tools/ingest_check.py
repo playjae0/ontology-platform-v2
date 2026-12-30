@@ -375,6 +375,14 @@ def t_prose(root):
     I.prose.edit(name, sheet, [{"do": "cutlevel", "level": 1}])
     b = S()
     assert [p[2] for p in cut(b)] == [[1], [10]] and [x["on"] for x in b["cuts"]] == [True, False], cut(b)
+    I.prose.edit(name, sheet, [{"do": "split", "row": 1}])                                                                     # 조각 하나만 나누고, 다시 합친다
+    assert [p[2] for p in cut(S())] == [[1, 2], [1, 6], [10]], cut(S())
+    I.prose.edit(name, sheet, [{"do": "join", "row": 6}])
+    assert cut(S()) == cut(b)
+    bad(lambda: I.prose.edit(name, sheet, [{"do": "join", "row": 1}]), "더 합칠 수 없습니다")
+    bad(lambda: I.prose.edit(name, sheet, [{"do": "split", "row": 2}]), "더 나눌 수 없습니다")
+    I.prose.undo(name, sheet)
+    I.prose.undo(name, sheet)
     I.prose.edit(name, sheet, [{"do": "body", "row": 6}, {"do": "unskip", "row": 19}])
     assert 6 not in {h["row"] for h in S()["tree"]["heads"]} and cut(S())[-1][1] == 19, cut(S())
     for ops, say in (([{"do": "up", "row": 2, "up": 11}], "앞에 있는 제목"), ([{"do": "cut", "row": 3, "on": True}], "제목이 아니라서"), ([{"do": "role", "row": 999, "role": "node"}], "없습니다")):
@@ -391,6 +399,7 @@ def t_prose(root):
     bad(lambda: I.prose.stop(name), "정한 목차")
     assert I.line(name)["prose"] == {"all": 1, "ok": 1} and c.files() == was, "산문을 읽고 고쳤는데 골격이나 등록부가 바뀌었다"
     I.prose.fix(name, sheet, False)
+    bad(lambda: I.image(name, "img_001"), "없는 그림")
     I.prose.stop(name)
     assert I.view(name)["no"], "산문을 그만두면 처음으로 돌아간다"
 

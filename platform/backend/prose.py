@@ -268,6 +268,8 @@ def guide(p):
     if not reads:
         return {"now": "읽을 시트가 없습니다.", "todo": "시트의 역할을 「읽기」로 바꾸면 그 시트의 목차를 읽습니다."}
     left = [s["name"] for s in reads if not p["read"].get(s["name"])]
+    if left and not p["read"] and len(p["sheets"]) > 1:
+        return {"now": f"시트가 {len(p['sheets'])}개 있습니다. LLM은 {len(reads)}개를 읽자고 합니다.", "todo": "읽을 시트를 확인하고 「목차 읽기」를 누르세요."}
     if left:
         return {"now": f"목차를 아직 읽지 않은 시트가 {len(left)}개 있습니다.", "todo": "「목차 읽기」를 누르면 LLM이 시트마다 한 번 읽습니다."}
     wait = [s["name"] for s in reads if not p["read"][s["name"]]["ok"]]
