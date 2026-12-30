@@ -11,7 +11,7 @@ import json
 from pathlib import Path
 
 import llm
-from register_work import AS, COORD, I, S, TAKEN, Bad, Work, _obj, unreadable
+from register_work import AS, COORD, S, TAKEN, Bad, Work, _obj, unreadable
 
 VAR_SCHEMA = _obj(answer=S, edits={"type": "array", "items": _obj(role=S, cols={"type": "array", "items": S})})
 ASK = ("carry", "rows", "over", "clash", "shape")                  # 변형에서도 사람에게 묻는 것. 나머지는 역할을 기준으로 다시 만든다
