@@ -6,8 +6,8 @@
 목차를 읽는 것(시트마다 LLM 한 번), 고침의 검사, 조각으로 자르는 것은 모두 엔진의 함수다. 여기서 정하는 것은 화면의 말과 「단마다 한 번에」뿐이다.
 그래프, 골격, 등록부에는 쓰지 않는다. 엔진이 남기는 것은 LLM 답의 재사용 기록(`work/struct_maps/`)뿐이다.
 
-화면의 목차 `{head, ignore: [행], heads: [{row, up, role, name, cut}]}` — `head`는 시트의 제목 줄, `up`은 바로 위 제목의 행, `role`은 node(노드가 됨),
-group(묶음), text(설명 글), 빈 값(정하지 않음), `cut`은 그 제목부터 새 조각이라는 뜻이다.
+화면의 목차 `{head, ignore: [행], heads: [{row, up, role, name, cut}], spans: [[첫 행, 끝 행]]}` — `head`는 시트의 제목 줄, `up`은 바로 위 제목의 행, `role`은 node(노드가 됨),
+group(묶음), text(설명 글), 빈 값(정하지 않음), `cut`은 그 제목부터 새 조각이라는 뜻이다. `spans`는 사람이 줄로 정한 조각이고 제목에서 자르는 것보다 앞선다.
 """
 from __future__ import annotations
 
@@ -83,7 +83,7 @@ def engine(t, labs):
             joins[-1]["next"] = rows[i] if i < len(rows) else None
     for j in joins:
         j.pop("next")
-    return {"headings": sorted(hs, key=lambda h: rows.index(h["row"])), "joins": joins}
+    return {"headings": sorted(hs, key=lambda h: rows.index(h["row"])), "joins": joins, "spans": t.get("spans") or []}
 
 
 def depths(t):
@@ -115,7 +115,7 @@ def pieces(p, st):
     for c in got:
         a, b = map(int, c["source_locator"].split("-"))
         out.append({"from": a, "to": b, "lines": sum(a <= n <= b for n in on), "chars": len(c["text"]),
-                    "path": [x["row"] for x in c["meta"].get("structure") or []], "auto": bool(c["meta"].get("char_cap_part"))})
+                    "path": [x["row"] for x in c["meta"].get("structure") or []], "auto": bool(c["meta"].get("char_cap_part")), "span": next((i for i, (x, y) in enumerate(st.get("spans") or []) if x <= a and b <= y), None) is not None})
     return out
 
 
@@ -169,6 +169,10 @@ def outline(job):
     p, tr = ps[want], st["tree"]
     more = [{"rows": [x["row"]], "say": "LLM이 확신하지 못했습니다. " + str(x.get("why") or "")} for x in tr.get("unsure") or []]
     t = shown(st)
+    first = next((h["row"] for h in t["heads"]), None)
+    if t["head"] is not None and first is not None and first < t["head"]:  # 위에 다른 제목이 있는 줄은 시트의 제목일 수 없다 — 보통 제목으로 돌리고 알린다
+        r, t = t["head"], edit(t, [{"do": "up", "row": t["head"], "up": None}, {"do": "cut", "row": t["head"], "on": not any(h["cut"] for h in t["heads"] if h["row"] > t["head"])}], p["labs"])
+        more.append({"rows": [r], "say": "LLM이 시트의 제목으로 골랐지만 위에 다른 제목이 있어 보통 제목으로 두었습니다. 역할을 정해 주세요."})
     lines = [{"row": x["row"], "text": x["text"], "depth": x.get("depth") or 0, "bold": "굵게" in x["marks"], "gap": x["gap"]} for x in p["labs"] if x["row"]]
     return {"lines": lines, "why": {str(r): h["why"] for r, h in tr["result"]["headings"].items() if h.get("why")}, "more": more, **state(t, p, more)}
 
@@ -188,7 +192,7 @@ def edit(t, ops, labs):
                 raise Bad(f"{lv}단이 없습니다.")
             if do == "cutlevel":
                 at = cut_at(t, lv)
-                t = {**t, "heads": [{**h, "cut": h["row"] in at} for h in t["heads"]]}
+                t = {**t, "spans": [], "heads": [{**h, "cut": h["row"] in at} for h in t["heads"]]}
                 continue
             hs = [h for h in t["heads"] if d[h["row"]] == lv]
             free = {h["row"] for h in hs if h["role"] != "text"} or {h["row"] for h in hs}      # 섞여 있으면 설명 글은 그대로 둔다
@@ -196,6 +200,25 @@ def edit(t, ops, labs):
             continue
         if r not in rows:
             raise Bad(f"{r}행이 이 시트에 없습니다.")
+        if do in ("span", "unspan"):                                       # 줄로 정한 조각 — 겹치는 앞의 것은 풀린다
+            a, b = sorted((r, o["to"] if o.get("to") is not None else r))
+            if b not in rows:
+                raise Bad(f"{b}행이 이 시트에 없습니다.")
+            rest = [x for x in t.get("spans") or [] if x[1] < a or b < x[0]]
+            t = {**t, "spans": sorted([*rest, [a, b]] if do == "span" else rest)}
+            continue
+        if do in ("skip", "unskip") and o.get("to") not in (None, r):      # 여러 줄을 한꺼번에
+            mine = {x for x in rows if min(r, o["to"]) <= x <= max(r, o["to"])}
+            t = {**t, "ignore": sorted(set(t["ignore"]) | mine if do == "skip" else set(t["ignore"]) - mine)}
+            if do == "skip":
+                up = {h["row"]: h["up"] for h in t["heads"]}
+
+                def over(x):                                               # 빠진 제목의 아래는 그 위 제목으로
+                    while x in mine:
+                        x = up.get(x)
+                    return x
+                t = {**t, "head": None if t["head"] in mine else t["head"], "heads": [{**h, "up": over(h["up"])} for h in t["heads"] if h["row"] not in mine]}
+            continue
         if do in ("skip", "unskip"):
             off, gone = set(t["ignore"]), {r}
             if do == "skip" and r in by:                                   # 제목이면 그 아래 글까지 — 제목만 빼면 글이 제목 없이 남는다
@@ -221,11 +244,24 @@ def edit(t, ops, labs):
                 if h["up"] in under:
                     under.add(h["row"])
             on = {to} if do == "join" else kids
-            t = {**t, "heads": [{**h, "cut": h["row"] in on} if h["row"] in under else h for h in t["heads"]]}
+            end = next((h["row"] for h in t["heads"] if h["row"] > to and h["row"] not in under), max(rows) + 1)
+            t = {**t, "spans": [x for x in t.get("spans") or [] if x[1] < to or end <= x[0]], "heads": [{**h, "cut": h["row"] in on} if h["row"] in under else h for h in t["heads"]]}
             continue
         if do == "cut":
+            own, up = max((x for x in by if x <= r), default=None), {h["row"]: h["up"] for h in t["heads"]}
+            box = next((x for x in t.get("spans") or [] if x[0] <= r <= x[1]), None)
+            line = [own]
+            while line[-1] in up:
+                line.append(up[line[-1]])
+            big = next((x for x in line if x != r and x in by and by[x]["cut"]), None)
+            if o["on"] and (box or big or r not in by):                    # 이미 한 조각인 글의 가운데 — 이 줄부터 그 조각의 끝까지를 줄로 정한다
+                d = depths(t)
+                end = box[1] if box else max(x for x in rows if x < next((h["row"] for h in t["heads"] if h["row"] > r and (not big or d[h["row"]] <= d[big])), max(rows) + 1))
+                rest = [x for x in t.get("spans") or [] if x[1] < r or end < x[0]]
+                t = {**t, "spans": sorted([*rest, *([[box[0], max(x for x in rows if x < r)]] if box and box[0] < r else []), [r, end]])}
+                continue
             if r not in by:
-                raise Bad(f"{r}행은 제목이 아니라서 여기서 자를 수 없습니다.")
+                raise Bad(f"{r}행은 제목이 아니라서 자르기를 풀 것이 없습니다.")
             t = {**t, "heads": [{**h, "cut": bool(o["on"])} if h["row"] == r else h for h in t["heads"]]}
             continue
         if do == "top":                                                    # 시트의 제목 줄로 — 앞의 것은 보통 제목이 된다
@@ -253,7 +289,7 @@ def edit(t, ops, labs):
             why = bad[0]["버림"] if bad else ""
             raise Bad(f"{r}행: " + ("이미 제목입니다." if "이미 제목" in why else "위 제목은 그 줄보다 앞에 있는 제목이어야 합니다." if "앞의 제목" in why else "제목이 아닙니다." if "제목이 아니다" in why
                                    else "이름은 그 줄에 적힌 글자 그대로여야 합니다." if "글자 밖" in why else "할 수 없는 일입니다."))
-        t = shown({"headings": hs, "joins": js})
+        t = {**shown({"headings": hs, "joins": js}), "spans": t.get("spans") or []}
     for h in t["heads"]:                                                   # 노드의 이름은 언제나 줄의 글자에서 온다
         if h["role"] == "node" and not h["name"]:
             h["name"] = SG.strip_head(next(x["text"] for x in labs if x["row"] == h["row"])) or None
@@ -265,7 +301,9 @@ def change(job):
     p = ps[job["sheet"]]
     was, t = {h["row"]: h for h in job["tree"]["heads"]}, edit(job["tree"], job["ops"], p["labs"])
     now, on = {h["row"]: h for h in t["heads"]}, {"head": [t["head"], job["tree"]["head"]] if t["head"] != job["tree"]["head"] else [], "ignore": set(t["ignore"]) ^ set(job["tree"]["ignore"])}
-    diff = {r for r in {*was, *now} if was.get(r) != now.get(r)} | {r for r in on["head"] if r} | on["ignore"]
+    sp, old = t.get("spans") or [], job["tree"].get("spans") or []
+    lines = {n for x in [*sp, *old] if (x in sp) != (x in old) for n, _t in p["lines"] if x[0] <= n <= x[1]}
+    diff = lines | {r for r in {*was, *now} if was.get(r) != now.get(r)} | {r for r in on["head"] if r} | on["ignore"]
     more = [x for x in job.get("more") or [] if not diff & set(x["rows"])]              # 사람이 고친 줄은 더 묻지 않는다
     return {**state(t, p, more), "more": more, "changed": sorted(diff)}
 

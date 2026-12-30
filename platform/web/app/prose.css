@@ -18,19 +18,26 @@ table.lv{border-collapse:collapse;width:100%;font-size:14px;flex:none}
 .cutb::before{content:"";position:absolute;left:9px;top:50%;width:12px;height:12px;margin-top:-6px;border:1.5px solid var(--sub);border-radius:50%}
 .cutb[aria-pressed=true]{border-color:#007a47;font-weight:700}.cutb[aria-pressed=true]::before{border:4px solid #007a47}
 .obar{display:flex;gap:6px 12px;align-items:center;flex-wrap:wrap;font-size:13.5px;flex:none;padding:4px 0 2px}.obar .go{min-height:34px;padding:4px 14px}
-.ol{flex:1;min-height:160px;overflow:auto;border-top:1px solid var(--line);font-size:14px;position:relative;outline-offset:-2px}
-.ol>div{display:grid;grid-template-columns:62px 40px minmax(0,1fr) auto 62px;align-items:baseline;cursor:pointer;border-left:5px solid transparent;scroll-margin:40px}
-.ol>div:hover{background:var(--soft)}
-.ol .p0{border-left-color:light-dark(#4d9f7c,#2f8a63)}.ol .p1{border-left-color:light-dark(#8fb2de,#4a6f9e)}
-.ol .st{border-top:1px solid var(--sub)}
-.ol i,.ol u,.ol s,.ol em{font-style:normal;text-decoration:none;font-size:12.5px;color:var(--sub);white-space:nowrap;font-variant-numeric:tabular-nums}
-.ol i{padding-left:8px;color:var(--ink)}.ol u{text-align:right;padding-right:8px}.ol s{text-align:right;padding-right:8px}.ol em{padding:0 12px}
-.ol p{margin:0;display:flex;align-items:baseline;padding:2px 0;white-space:pre-line}
-.ol .h p{font-weight:700}.ol .b p{color:light-dark(#3a404c,#bcc6c0)}
-.ol .tw{flex:0 0 20px;min-height:0;padding:0;border:0;background:none;color:var(--sub);font-size:12px}
-.ol .top em{color:var(--ink);font-weight:700}
+/* 목차와 본문 — 띠가 조각의 머리이고, 왼쪽 색이 조각의 끝까지 이어진다 */
+.ol{flex:1;min-height:200px;overflow:auto;border-top:1px solid var(--line);font-size:14.5px;position:relative;outline-offset:-2px;user-select:none;--p:var(--line)}
+.ol .p0{--p:light-dark(#2f8a63,#2f8a63)}.ol .p1{--p:light-dark(#4a78b5,#4a6f9e)}
+.ol .ln,.ol .pic{display:grid;grid-template-columns:46px minmax(0,1fr) minmax(150px,300px);border-left:6px solid var(--p);cursor:pointer}
+.ol .pic{border-left-color:var(--line);cursor:default}.ol .pic img{display:block;max-width:100%;max-height:280px;margin:6px 0 6px 20px}
+.ol .ln:hover{background:var(--soft)}
+.ol u{text-decoration:none;font-size:12.5px;color:var(--sub);text-align:right;padding:4px 8px 0 0;font-variant-numeric:tabular-nums}
+.ol p{margin:0;display:flex;white-space:pre-line;line-height:1.5}.ol p>span:last-child{padding:3px 12px 3px 0;min-width:0;overflow-wrap:anywhere}
+.ol q{quotes:none;flex:0 0 26px;border-left:1px solid var(--line);margin-left:9px;margin-right:-9px}.ol q::before,.ol q::after{content:none}
+.ol .tw{flex:0 0 20px;min-height:0;height:27px;padding:0;border:0;background:none;color:var(--sub);font-size:12px}
+.ol .h p{font-weight:700}.ol .h1 p,.ol .top p{font-size:16.5px}.ol .h2 p{font-size:15.5px}.ol .b p{color:light-dark(#3a404c,#bcc6c0)}
+.ol .ttl{background:color-mix(in srgb,var(--p) 13%,var(--bg))}
+.ol em{font-style:normal;font-size:13px;padding:4px 10px 3px;border-left:1px solid var(--line)}.ol em b,.ol em span{margin-right:8px}.ol em small{display:block;font-size:12.5px;color:var(--sub);line-height:1.4}.ol em strong{display:block;color:var(--bad);font-weight:500}
 .ol .off p{color:var(--sub);text-decoration:line-through}
-.ol .ch{background:var(--warnbg)}.ol .lit{background:var(--mist)}.ol .on,.ol .on:hover{background:var(--mist);box-shadow:inset 0 0 0 2px var(--acc)}
+.ol .ch{background:var(--warnbg)}.ol .lit{background:var(--mist);box-shadow:inset 0 0 0 1px var(--acc)}.ol .on,.ol .on:hover{background:light-dark(#d9ecff,#1c3350)}
+.ol .band{position:sticky;top:0;z-index:2;display:flex;flex-wrap:wrap;gap:2px 14px;align-items:center;background:var(--p);color:#fff;padding:5px 12px;min-height:36px;margin-top:10px;font-size:14px}
+.band i{font-style:normal;margin-left:auto}.ol .band em{border:0;padding:0;font-variant-numeric:tabular-nums}
+.band i button{min-height:26px;padding:1px 10px;margin-left:6px;font-size:13px;border:1px solid #fff;border-radius:6px;background:none;color:#fff}.band i button:hover{background:#fff;color:#111}
+.ol .band .ttl{all:unset;cursor:pointer;font-weight:700}.band .ttl:hover,.band .ttl:focus-visible{text-decoration:underline}
+.rbar{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;flex:none;padding:8px 12px;border:2px solid light-dark(#3d7cc4,#4a78b5);font-size:14px}.rbar button{min-height:34px;padding:3px 12px}
 #names .ln1{display:block;text-align:left;min-height:26px;color:var(--ink)}
 .ptext{font-weight:700;margin:4px 0;white-space:pre-line}.pchain{margin:0 0 6px;font-size:13.5px}
 .prow{display:grid;grid-template-columns:78px minmax(0,1fr);gap:4px 10px;align-items:center;border-top:1px solid var(--line);padding:7px 0;font-size:13.5px}.prow>span{color:var(--sub)}
@@ -40,22 +47,11 @@ table.lv{border-collapse:collapse;width:100%;font-size:14px;flex:none}
 .pops{margin:8px 0;padding-left:18px}.msg:has(.pops){white-space:normal}
 /* 기다리는 말은 화면을 밀지 않게 아래에 띄운다 */
 .prose #notice .run{position:fixed;left:calc(var(--nav) + 16px);bottom:46px;z-index:12;background:var(--ink);color:var(--bg);padding:8px 16px;border-radius:8px}
-@media(max-width:1000px){.work:has(.ol){height:auto}.ol{max-height:70vh}.lv small{display:block;margin:2px 0 0}.ol>div{grid-template-columns:52px 34px minmax(0,1fr) auto}.ol s{display:none}}
+@media(max-width:1000px){.work:has(.ol){height:auto}.ol{max-height:70vh}.ol .ln,.ol .pic{grid-template-columns:36px minmax(0,1fr)}.ol em{grid-column:2;border:0;padding:0 0 4px 20px}}
 /* 시트 고르기 */
 .shbox{overflow:auto}.shl{border-collapse:collapse;width:100%;font-size:14px}.shl th,.shl td{text-align:left;padding:9px 14px 9px 0;border-bottom:1px solid var(--line);vertical-align:middle}.shl th{font-size:12.5px;font-weight:500;color:var(--sub)}
 .shl td:nth-child(2),.shl td:nth-child(3),.shl td:last-child{white-space:nowrap}.shl .lnk{color:var(--ink);font-weight:700;text-align:left}
-/* 문서 그대로 — 조각의 띠와 판단 칸 */
-.prose .grid .ttl:not(.band) td{background:light-dark(#e6f2ec,#12291f)}.prose .grid .ttl.p1:not(.band) td{background:light-dark(#e8eef7,#17212e)}.note .of{display:block}
-.band i{font-style:normal;margin-left:14px}.band i button{min-height:26px;padding:1px 10px;margin-left:6px;font-size:13px;border:1px solid #fff;border-radius:6px;background:none;color:#fff;cursor:pointer}.band i button:hover{background:#fff;color:#111}
-.band button.ttl{all:unset;cursor:pointer;font-weight:700}.band button.ttl:hover,.band button.ttl:focus-visible{text-decoration:underline}
-.grid .pic img{display:block;max-width:100%;max-height:280px}
-.prose .grid td{white-space:pre-wrap;font-size:14px}
-.prose .grid .p0 th.r{border-left:5px solid light-dark(#4d9f7c,#2f8a63)}.prose .grid .p1 th.r{border-left:5px solid light-dark(#8fb2de,#4a6f9e)}
-.prose .grid .band td{position:sticky;top:29px;z-index:2;padding:6px 10px;color:#fff;border:0;cursor:default}
-.prose .grid .band.p0 td{background:#1f6b4b}.prose .grid .band.p1 td,.prose .grid .band.np td{background:#35588a}
-.band b,.band span{margin-right:14px}.band em{font-style:normal;font-variant-numeric:tabular-nums}
-.prose .grid .note{border-left:2px solid var(--line);font-size:13px;font-weight:400;text-align:left;white-space:normal}.prose .grid td.note b{margin-right:4px}.note strong{display:block;color:var(--bad)}
-.prose .grid .off td:not(.note){color:var(--sub);text-decoration:line-through}
+/* 조각의 목록 */
 .plist{list-style:none;margin:10px 0 0;padding:0}.plist li{border-bottom:1px solid var(--line)}
 .plist button{all:unset;box-sizing:border-box;width:100%;display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:8px;padding:7px 2px;font-size:14px;cursor:pointer}.plist button:hover{background:var(--soft)}.plist button:focus-visible{outline:2px solid var(--acc)}
 .plist em{font-style:normal;font-size:13px;color:var(--sub);font-variant-numeric:tabular-nums}

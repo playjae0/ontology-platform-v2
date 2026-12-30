@@ -17,7 +17,7 @@ WORK = Path(__file__).with_name("prose_work.py")
 ROLES = ("read", "ref", "skip")
 KEEP = ("tree", "best", "small", "pieces", "look", "cuts", "more", "changed")
 SAY = {"node": "노드", "group": "묶음", "text": "설명 글"}
-DOS = ["head", "body", "up", "role", "name", "top", "skip", "unskip", "cut", "uncut", "level", "cutlevel"]
+DOS = ["head", "body", "up", "role", "name", "top", "skip", "unskip", "cut", "uncut", "level", "cutlevel", "span", "unspan", "join", "split"]
 
 
 def _o(**p):
@@ -25,7 +25,7 @@ def _o(**p):
 
 
 _S, _N = {"type": "string"}, {"type": ["integer", "null"]}
-TALK = _o(answer=_S, ops={"type": "array", "items": _o(do={"type": "string", "enum": DOS}, row=_N, up=_N, level=_N, role={"type": ["string", "null"], "enum": ["node", "group", "text", None]}, name={"type": ["string", "null"]}, why=_S)})
+TALK = _o(answer=_S, ops={"type": "array", "items": _o(do={"type": "string", "enum": DOS}, row=_N, to=_N, up=_N, level=_N, role={"type": ["string", "null"], "enum": ["node", "group", "text", None]}, name={"type": ["string", "null"]}, why=_S)})
 
 
 class Prose:
@@ -149,7 +149,7 @@ class Prose:
             self.I.save(name, d)
 
     # ------------------------------------------------------------ 대화
-    def ask(self, name, sheet, text, row=None):
+    def ask(self, name, sheet, text, row=None, to=None):
         P, text = self.I.P, str(text or "").strip()
         self._llm()
         if not text:
@@ -157,7 +157,7 @@ class Prose:
         d = self._doc(name)
         s, rev = self._sheet(d, sheet), d["rev"]
         past = [{"role": "user" if m["who"] == "me" else "assistant", "content": m["text"]} for m in d["chat"] if m.get("sheet") == sheet][-P.settings()["chat_turns"]:]
-        body = {"요청": text, "시트": sheet, "가리킨 행": row, "정한 목차": bool(s.get("ok")), **seen(s, row, P.settings()["outline_rows"])}
+        body = {"요청": text, "시트": sheet, "가리킨 행": row if to in (None, row) else f"{min(row, to)}~{max(row, to)}", "정한 목차": bool(s.get("ok")), **seen(s, row, to or row, P.settings()["outline_rows"])}
         (P.root / "log").mkdir(exist_ok=True)
         try:
             a = llm.ask(P.env_of(P.state), [{"role": "system", "content": llm.text("screen_outline")}, *past, {"role": "user", "content": json.dumps(body, ensure_ascii=False)}],
@@ -217,17 +217,20 @@ def tidy(o):
         op["up"] = o["up"]
     if do in ("role", "level"):
         op["role"] = role
+    if do in ("span", "skip", "unskip"):
+        op["to"] = o["to"]
     if do == "name":
         op["name"] = o["name"]
     if do in ("level", "cutlevel"):
         op = {**op, "level": lv, "row": None}
-    say = {"head": f"{r}행을 제목으로", "body": f"{r}행은 제목 아님", "up": f"{r}행의 위 제목을 {o['up']}행으로" if o["up"] else f"{r}행을 맨 위 제목으로", "role": f"{r}행을 {SAY.get(role)}(으)로",
-           "name": f"{r}행의 이름을 「{o['name']}」(으)로", "top": f"{r}행을 시트의 제목으로", "skip": f"{r}행은 읽지 않음", "unskip": f"{r}행을 읽기", "cut": f"{r}행부터 새 조각", "uncut": f"{r}행에서 자르지 않음",
+    rs = f"{r}~{o['to']}행" if o["to"] not in (None, r) else f"{r}행"
+    say = {"span": f"{rs}을 조각 하나로", "unspan": f"{r}행의 조각을 줄로 정한 것 풀기", "join": f"{r}행의 조각을 위 제목째로 합치기", "split": f"{r}행의 조각을 아래 제목마다 나누기", "head": f"{r}행을 제목으로", "body": f"{r}행은 제목 아님", "up": f"{r}행의 위 제목을 {o['up']}행으로" if o["up"] else f"{r}행을 맨 위 제목으로", "role": f"{r}행을 {SAY.get(role)}(으)로",
+           "name": f"{r}행의 이름을 「{o['name']}」(으)로", "top": f"{r}행을 시트의 제목으로", "skip": f"{rs}은 읽지 않음", "unskip": f"{rs}을 읽기", "cut": f"{r}행부터 그 조각의 끝까지를 새 조각으로", "uncut": f"{r}행에서 자르지 않음",
            "level": f"{lv}단을 {SAY.get(role)}(으)로", "cutlevel": f"{lv}단에서 자르기"}[do]
     return {"op": op, "say": say, "why": str(o["why"])[:200]}
 
 
-def seen(s, row, most):
+def seen(s, row, to, most):
     """LLM에 보이는 목차와 글 — 제목은 모두, 본문은 줄이 많으면 가리킨 행의 둘레만."""
     t = s["tree"]
     by, up = {h["row"]: h for h in t["heads"]}, {h["row"]: h["up"] for h in t["heads"]}
@@ -244,9 +247,9 @@ def seen(s, row, most):
             out.append(f"{r}행 [제목, {deep(r)}단, 위 {h['up'] or '없음'}, {SAY.get(h['role'], '역할 없음')}{', 새 조각' if h['cut'] else ''}] {x['text'][:120]}")
         elif r == t["head"]:
             out.append(f"{r}행 [시트의 제목] {x['text'][:120]}")
-        elif few or row and abs(r - row) <= 20:
+        elif few or row and min(row, to) - 20 <= r <= max(row, to) + 20:
             out.append(f"{r}행 [{'읽지 않음' if r in t['ignore'] else '본문'}] {x['text'][:60]}")
-    return {"단마다": [f"{c['level']}단에서 자르면 {c['n']}조각({c['min']}~{c['max']}줄){' (지금)' if c['on'] else ''}" for c in s["cuts"]], "지금 조각 수": len(s["pieces"]), "줄": out}
+    return {"단마다": [f"{c['level']}단에서 자르면 {c['n']}조각({c['min']}~{c['max']}줄){' (지금)' if c['on'] else ''}" for c in s["cuts"]], "지금 조각": [f"조각 {i}: {c['from']}~{c['to']}행, {c['chars']}자, 제목 {c['path'][-1] if c['path'] else '없음'}" + (", 줄로 정함" if c.get("span") else "") for i, c in enumerate(s["pieces"], 1)], "줄": out}
 
 
 def line(d):

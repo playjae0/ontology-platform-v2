@@ -52,7 +52,8 @@ def frame_chunks(name, lines, rows, locator, sep, base_meta, *, structure_fn=Non
             if st.get("failed"):
                 why = f"구조 호출 실패 — 초안 {st['failed'][:120]}"
     frame_info = _chain_item(info[FRAME_ROW], name) if info.get(FRAME_ROW) else None
-    if not any(r["heading"] for r in rows):
+    spans = [tuple(x) for x in (st or {}).get("spans") or []]
+    if not any(r["heading"] for r in rows) and not spans:
         # **헤딩 0건 — 통째로 낸다.** 빈 산출도, 지어낸 분할도 만들지 않는다.
         meta = {"split_path": "flat", "frame": name, "section_path": name,
                 **base_meta, "hierarchy_unresolved": True,
@@ -68,7 +69,7 @@ def frame_chunks(name, lines, rows, locator, sep, base_meta, *, structure_fn=Non
             "meta": meta,
         }]
     if st is not None:                              # 구조 — 청크는 계층으로 · 청크 위 제목은 경로로만 (B234 ① · B236 — 유일한 길)
-        return _tree_chunks(name, lines, rows, info, locator, sep, base_meta, frame_info)
+        return _tree_chunks(name, lines, rows, info, locator, sep, base_meta, frame_info, spans)
     smap = {"rows": rows}                           # 판정 없음 — 고정 규칙 그대로(목차 위의 크기 구간 — B118)
     stats = struct_map.level_stats(smap, lines)
     pick, reason, oor = struct_map.choose_level(stats)
@@ -258,10 +259,11 @@ def _sibling_parts(body, rows):
     return out + ([acc] if acc else [])
 
 
-def _tree_chunks(name, lines, rows, info, locator, sep, base_meta, frame_info):
+def _tree_chunks(name, lines, rows, info, locator, sep, base_meta, frame_info, spans=()):
     """새 길(B234 ① — 방식 tree) 청크 — `cut` 제목 = 그 아래 전부(안쪽 제목 · 안쪽 `cut`은 본문 · 제목 글은 경로) · 머리와 `cut` 제목의
     조상은 **경로로만** · 그 밖의 글은 가장 가까운 경로 제목(없으면 시트) 아래 이어진 덩어리마다 따로 청크 · 머리(첫 제목) 위 글은 시트 청크 ·
-    상한(권장 × `CHUNK_OVER`)을 넘으면 코드가 형제 경계에서(`_sibling_parts` — 조각 전부 같은 경로). 글 줄은 정확히 한 청크에."""
+    상한(권장 × `CHUNK_OVER`)을 넘으면 코드가 형제 경계에서(`_sibling_parts` — 조각 전부 같은 경로). 글 줄은 정확히 한 청크에.
+    `spans`(사람이 정한 줄 범위 `[(첫 행, 끝 행)]` · 겹치지 않는다)는 저마다 한 청크다 — 그 줄 모두의 위에 있는 제목이 경로이고, 안의 다른 제목은 본문이다."""
     def up(r):                                      # 자기부터 조상까지(가까운 것부터)
         out = []
         while r not in (None, FRAME_ROW) and r in info and r not in out:
@@ -277,12 +279,25 @@ def _tree_chunks(name, lines, rows, info, locator, sep, base_meta, frame_info):
         top = next((a for a in reversed(ch) if a in cut), None)
         keys.append(None if n in path_only or n in cut else ("pre", None) if owner is None else (top, top) if top
                     else ("g", next((a for a in ch if a in path_only), None)))
+    ends = {}
+    for i, (a, b) in enumerate(spans):
+        owner, at = None, []
+        for j, (n, _t) in enumerate(lines):
+            owner = n if n in info and n != FRAME_ROW else owner
+            if a <= n <= b:
+                at.append((j, n, list(reversed(up(owner)))))
+        path = [x[0] for x in itertools.takewhile(lambda x: len(set(x)) == 1, zip(*(c for _j, _n, c in at)))]
+        if at and all(n in path for _j, n, _c in at):              # 제목 줄만 골랐다 — 맨 아래 제목은 본문으로 남긴다
+            path = path[:-1]
+        ends[i] = path[-1] if path else None
+        for j, n, _c in at:
+            keys[j] = None if n in path else ("span", i)
     text_of, chunks = dict(lines), []
     for k, grp in itertools.groupby(zip(keys, lines), key=lambda x: x[0]):
         ls = [ln for _k, ln in grp]
         if k is not None:
             chunks.append({"source_locator": locator(ls[0][0], ls[-1][0]), "section": "", "text": "\n".join(t for _n, t in ls),
-                           "meta": {}, "_lines": ls, "_key": k[1]})
+                           "meta": {}, "_lines": ls, "_key": ends[k[1]] if k[0] == "span" else k[1]})
     out = []
     for c in struct_map.cap_chars(chunks, {}, locator, {n for n, _t in lines}, struct_map.CHUNK_MAX_CHARS * CHUNK_OVER,
                                   lambda b: _sibling_parts(b, rows)):

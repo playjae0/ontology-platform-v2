@@ -383,9 +383,22 @@ def t_prose(root):
     bad(lambda: I.prose.edit(name, sheet, [{"do": "split", "row": 2}]), "더 나눌 수 없습니다")
     I.prose.undo(name, sheet)
     I.prose.undo(name, sheet)
+    rng = lambda: [(p["from"], p["to"], p["path"], p["span"]) for p in S()["pieces"]]                                             # noqa: E731
+    I.prose.edit(name, sheet, [{"do": "span", "row": 8, "to": 4}])                                                                # 줄로 정한 조각: 거꾸로 끌어도 같고, 앞뒤는 따로 남는다
+    assert rng() == [(2, 3, [1], False), (4, 8, [1], True), (9, 9, [1], False), (11, 18, [10], False)] and set(S()["changed"]) == {4, 5, 6, 7, 8}, rng()
+    I.prose.edit(name, sheet, [{"do": "span", "row": 6, "to": 9}])                                                                # 겹치면 앞의 것이 풀린다. 고른 줄 모두의 위 제목이 경로다
+    assert rng()[1] == (7, 9, [1, 6], True) and len(S()["tree"]["spans"]) == 1, rng()
+    I.prose.edit(name, sheet, [{"do": "unspan", "row": 7}])
+    assert cut(S()) == cut(b)
+    I.prose.edit(name, sheet, [{"do": "cut", "row": 15, "on": True}])                                                             # 큰 조각 안의 제목에서도, 본문 줄에서도 그 줄부터 새 조각이 된다
+    assert rng() == [(2, 9, [1], False), (11, 14, [10], False), (16, 18, [10, 15], True)], rng()
+    I.prose.edit(name, sheet, [{"do": "cut", "row": 17, "on": True}])
+    assert rng()[2:] == [(16, 16, [10, 15], True), (17, 18, [10, 15], True)], rng()
+    for _ in range(5):
+        I.prose.undo(name, sheet)
     I.prose.edit(name, sheet, [{"do": "body", "row": 6}, {"do": "unskip", "row": 19}])
     assert 6 not in {h["row"] for h in S()["tree"]["heads"]} and cut(S())[-1][1] == 19, cut(S())
-    for ops, say in (([{"do": "up", "row": 2, "up": 11}], "앞에 있는 제목"), ([{"do": "cut", "row": 3, "on": True}], "제목이 아니라서"), ([{"do": "role", "row": 999, "role": "node"}], "없습니다")):
+    for ops, say in (([{"do": "up", "row": 2, "up": 11}], "앞에 있는 제목"), ([{"do": "cut", "row": 3, "on": False}], "제목이 아니라서"), ([{"do": "role", "row": 999, "role": "node"}], "없습니다")):
         bad(lambda: I.prose.edit(name, sheet, ops), say)
     I.prose.undo(name, sheet)
     assert cut(S()) == cut(b)
