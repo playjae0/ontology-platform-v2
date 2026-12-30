@@ -11,10 +11,10 @@ import json
 from pathlib import Path
 
 import llm
-from register_work import AS, COORD, I, S, TAKEN, Bad, Work, _obj
+from register_work import AS, COORD, I, S, TAKEN, Bad, Work, _obj, unreadable
 
 VAR_SCHEMA = _obj(answer=S, edits={"type": "array", "items": _obj(role=S, cols={"type": "array", "items": S})})
-ASK = ("carry", "rows", "over", "clash")                  # 변형에서도 사람에게 묻는 것. 나머지는 역할을 기준으로 다시 만든다
+ASK = ("carry", "rows", "over", "clash", "shape")                  # 변형에서도 사람에게 묻는 것. 나머지는 역할을 기준으로 다시 만든다
 
 
 class Variant(Work):
@@ -141,6 +141,7 @@ class Variant(Work):
     def confirm(self, ans, sc, dec, was=None):
         from core.state import registry
         st, _b = self.state(ans, sc, dec)
+        unreadable(st)
         rows = [r for t in st["todo"] if t["kind"] == "rows" for r in st["rows"]["unread"]]
         ops = [{"do": "role", "field": t["field"], "cols": []} for t in st["todo"] if t["kind"] == "role"] + ([{"do": "leave", "rows": rows}] if rows else [])
         if ops and not st["blocks"]:

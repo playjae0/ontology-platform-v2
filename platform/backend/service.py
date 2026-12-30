@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""서비스 서버 — 준비, 양식 등록, 문서 인입, 결과 화면(`platform/docs/22_화면_합격기준.md`). 지금은 결과 화면만 없다.
+"""서비스 서버 — 메인, 준비, 양식 등록, 문서 인입, 스키마, 결과 화면(`platform/docs/22_화면_합격기준.md`). 지금은 결과 화면만 없다.
 
     python platform/backend/service.py --project <레포 밖 폴더> [--live <llm.json>] [--port 8770] [--open]
 
@@ -25,10 +25,11 @@ from project import Project, Refused  # noqa: E402
 from registering import Register  # noqa: E402
 from ingesting import Ingest  # noqa: E402
 import schemas  # noqa: E402
+from main_view import Main  # noqa: E402
 from engine import CONFIG_KEYS, ROOT, system  # noqa: E402
 
 WEB = ROOT / "platform" / "web" / "app"
-PAGES = {"/prepare": "prepare.html", "/register": "register.html", "/ingest": "ingest.html", "/schema": "schema.html"}
+PAGES = {"/": "main.html", "/prepare": "prepare.html", "/register": "register.html", "/ingest": "ingest.html", "/schema": "schema.html"}
 TYPES = {".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8"}
 MAX_BODY = 40 * 1024 * 1024
 
@@ -73,6 +74,13 @@ class Handler(BaseHTTPRequestHandler):
     reg: Register = None
     ing: Ingest = None
     maps = Map()
+    _main = None
+
+    @property
+    def main(self):
+        if not Handler._main or Handler._main.P is not self.project:
+            Handler._main = Main(self.project, self.ing, self.maps)
+        return Handler._main
 
     def log_message(self, *a):
         pass
@@ -100,10 +108,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(500, {"ok": False, "why": f"처리하지 못했습니다({type(e).__name__})."})
 
     def _get(self, path, q):
-        if path == "/":
-            return self._send(302, b"", Location="/prepare")
-        if path == "/map":                                # 지도는 준비 화면 안에 있다(앞서 쓰던 주소)
-            return self._send(302, b"", Location="/prepare#mapbox")
+        if path == "/map":                                # 지도는 메인 화면 안에 있다(앞서 쓰던 주소)
+            return self._send(302, b"", Location="/")
         if path in PAGES:
             return self._send(200, (WEB / PAGES[path]).read_bytes(), "text/html; charset=utf-8")
         m = re.fullmatch(r"/app/([A-Za-z0-9_\-]+\.(?:js|css))", path)
@@ -130,8 +136,14 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, self.ing.grid(str(q.get("name"))))
         if path == "/api/schemas":
             return self._send(200, schemas.view(self.project, self.reg, self.ing))
-        if path == "/api/map":
-            return self._send(200, self.maps.all(self.project))
+        if path == "/api/main":
+            return self._send(200, self.main.view())
+        if path == "/api/main/nodes":
+            return self._send(200, self.main.nodes(q.get("kind"), q.get("q"), q.get("start")))
+        if path == "/api/main/node":
+            return self._send(200, self.main.node(q.get("id")))
+        if path == "/api/main/pairs":
+            return self._send(200, self.main.pairs(q.get("src"), q.get("rel"), q.get("dst"), q.get("start")))
         return self._send(404, {"ok": False, "why": "없는 주소입니다."})
 
     def do_POST(self):
@@ -172,6 +184,8 @@ class Handler(BaseHTTPRequestHandler):
         view = P.view
         if self.path.startswith("/api/register/"):
             name, acts, view = self.path[len("/api/register/"):], regs, lambda: G.view(n)
+        if self.path.startswith("/api/main/"):
+            name, acts, view = self.path[len("/api/main/"):], {"ask": lambda: self.main.ask(b["text"]), "clear": self.main.clear}, self.main.view
         if self.path.startswith("/api/ingest/"):
             name, acts, view = self.path[len("/api/ingest/"):], ings, lambda: D.view(n if n in D.docs() else None)
         if name not in acts:
@@ -208,10 +222,10 @@ def main(argv=None):
         srv = ThreadingHTTPServer((a.host, a.port), Handler)
     except OSError:
         raise SystemExit(f"[서비스] {a.port} 포트를 이미 쓰고 있다. 켜 둔 서버를 끄거나 --port로 다른 번호를 준다") from None
-    print(f"[서비스] http://{a.host}:{a.port}/prepare · 프로젝트 {Handler.project.root}", flush=True)
+    print(f"[서비스] http://{a.host}:{a.port}/ · 프로젝트 {Handler.project.root}", flush=True)
     if a.open:
         import webbrowser
-        webbrowser.open(f"http://{a.host}:{a.port}/prepare")
+        webbrowser.open(f"http://{a.host}:{a.port}/")
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

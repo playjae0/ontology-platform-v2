@@ -1,13 +1,17 @@
-// 모든 화면이 함께 쓰는 것 — 화면 이동, 오른쪽 아래 LLM 사용 표시(개발하는 동안).
+// 모든 화면이 함께 쓰는 것 — 왼쪽의 화면 이동, 코파일럿의 첫 인사, 오른쪽 아래 LLM 사용 표시(개발하는 동안).
 'use strict';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 
 (() => {
-  const h = document.querySelector('header'), here = h.dataset.page;
-  const pages = [['/prepare', '준비'], ['/ingest', '문서 인입'], ['/schema', '스키마'], [null, '결과']];
-  h.innerHTML = `<b class="brand">온톨로지</b><nav aria-label="화면">${pages.map(([p, t]) => p ? `<a href="${p}" ${p === here ? 'aria-current="page"' : ''}>${t}</a>` : `<span title="아직 만들지 않았습니다">${t}</span>`).join('')}</nav>`;
+  const h = document.querySelector('header'), here = h.dataset.page, R = document.documentElement, slim = () => { try { return localStorage.getItem('nav') === 'slim'; } catch { return false; } };
+  const a = ([p, t]) => p ? `<a href="${p}" ${p === here ? 'aria-current="page"' : ''}>${t}</a>` : `<span title="아직 만들지 않았습니다">${t}</span>`;
+  R.classList.toggle('slim', slim());                                    // 표가 넓은 화면에서는 메뉴를 접어 둘 수 있다
+  h.innerHTML = `<b class="brand">온톨로지</b><nav aria-label="화면">${[['/', '메인'], ['/ingest', '문서 인입'], ['/schema', '스키마'], [null, '결과']].map(a).join('')}<i></i>${a(['/prepare', '준비'])}</nav>
+    <button type="button" id="navb" aria-label="메뉴 접기와 펴기" title="메뉴 접기와 펴기">≡</button>`;
+  $('navb').onclick = () => { const s = !R.classList.contains('slim'); R.classList.toggle('slim', s); try { localStorage.setItem('nav', s ? 'slim' : ''); } catch { /* 저장하지 못해도 접힌다 */ } };
 })();
+const hi = t => `<div class="msg hi">${esc(t)}</div>`;                      // 코파일럿의 첫 말
 
 const llmBox = document.createElement('div');
 llmBox.id = 'llm';

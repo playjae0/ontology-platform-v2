@@ -129,7 +129,7 @@ function render() {
   const f = $('facts');
   f.hidden = !V.applied;
   if (V.applied) f.innerHTML = `<h2>지금 적용된 것</h2>${nums(V.applied)}${V.docs ? `<p class="sub">넣은 문서 ${V.docs}건</p>` : ''}
-    <div class="row"><a class="go" href="/ingest">문서 인입으로</a><a class="ghost" href="#mapbox">온톨로지 맵 보기</a>${V.dirty ? '<span class="sub">고치던 내용은 아직 적용되지 않았습니다.</span>' : ''}</div>`;
+    <div class="row"><a class="go" href="/ingest">문서 인입으로</a><a class="ghost" href="/">메인에서 온톨로지 맵 보기</a>${V.dirty ? '<span class="sub">고치던 내용은 아직 적용되지 않았습니다.</span>' : ''}</div>`;
   $('items').innerHTML = V.items.length ? V.items.map(itemHtml).join('') + (V.made ? `<div class="item"><div class="head"><b>공통 설정</b><span class="sub">층 설정의 공통 내용에서 자동으로 만듭니다.</span><span class="st">자동</span><span></span></div>
     ${V.made.text ? `<details class="more"><summary>만들어진 내용 보기</summary><pre>${esc(V.made.text)}</pre></details>` : ''}</div>` : '') : '<p class="sub">아직 없습니다.</p>';
   document.querySelectorAll('.treebox details').forEach(d => { d.querySelector('summary').addEventListener('click', e => { if (!find.trim() && !e.target.closest('.n')) d.open ? shut.add(d.dataset.path) : shut.delete(d.dataset.path); }); });
@@ -153,7 +153,6 @@ function render() {
   }
   $('result').innerHTML = out.join('');
   talk(); buttons();
-  OMap(V.applied ? V.applied_sha : null);
 }
 
 // ---------------------------------------------------------------- 넣기
@@ -249,7 +248,7 @@ function talk() {
   guideAt = Math.min(guideAt, c.length);
   const gb = `<div class="msg now"><b>${esc(g.now)}</b>${esc(g.todo)}<div class="row">${g.step === 4 ? '<a class="go" href="/ingest">문서 인입으로</a>' : '<button class="mini" data-where="1">어디인지 보기</button>'}
     ${V.can_gather ? '<button class="mini" data-gather="1" title="층 설정만 있으면 공통 설정을 자동으로 만들게 합니다">공통 설정을 층 설정에서 만들기</button>' : ''}</div></div>`;
-  const parts = c.map(bubble); parts.splice(guideAt, 0, gb);
+  const parts = c.map(bubble); parts.splice(guideAt, 0, gb); parts.unshift(hi('안녕하세요. 준비 화면의 코파일럿입니다.\n정보층 설정과 공정 골격을 말로 고칠 수 있습니다. 고칠 안을 먼저 보여 드리고, 누르셔야 들어갑니다.'));
   if (waiting) parts.push(`${waiting.text ? `<div class="msg me">${esc(waiting.text)}</div>` : ''}<div class="msg sub" id="wait">${esc(waiting.say)}</div>`);
   if (!V.llm) parts.push('<div class="msg">LLM이 연결되어 있지 않아 대화는 할 수 없습니다. 안내와 직접 고치기는 됩니다.</div>');
   $('log').innerHTML = parts.join(''); $('log').scrollTop = $('log').scrollHeight; $('clear').hidden = !c.length;
@@ -286,7 +285,6 @@ window.onbeforeunload = e => { if (dirty) e.preventDefault(); };
     V = await (await fetch('/api/prepare', {cache: 'no-store'})).json();
     const s = V.items.find(i => i.tree); if (s) { open = s.key; mode = 'tree'; }       // 골격은 늘 보이게 펴 둔다
     render();
-    if (location.hash === '#mapbox' && V.applied) $('mapbox').scrollIntoView();
   }
   catch { $('result').innerHTML = '<div class="problem"><b>서버에 연결하지 못했습니다.</b>서버가 켜져 있는지 확인하세요.</div>'; }
 })();

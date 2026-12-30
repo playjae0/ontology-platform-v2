@@ -1,5 +1,5 @@
 /* 스키마 — 왼쪽은 문서 종류, 가운데는 역할의 표, 오른쪽은 그림. 표는 선만 쓰고 칸을 상자로 싸지 않는다 */
-.types{display:grid;grid-template-columns:200px minmax(0,1fr) 430px;height:calc(100vh - 87px)}
+.types{display:grid;grid-template-columns:200px minmax(0,1fr) 430px;height:calc(100vh - 34px - var(--top))}
 .types>*{overflow:auto}
 #list{display:block;border-right:1px solid var(--line);padding:12px 0}
 #list button{display:block;width:100%;border:0;border-radius:0;background:none;text-align:left;padding:8px 16px}

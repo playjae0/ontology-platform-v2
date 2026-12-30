@@ -26,7 +26,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
 SAID = "화면에서 확인"                      # 「윗행과 같음」을 사람이 승인했다는 표시. LLM의 답에서는 지운다
-STATE_V = 5                                # 화면에 주는 상태의 꼴이 바뀌면 올린다. 저장된 초안은 열 때 새 꼴로 만든다
+STATE_V = 6                                # 화면에 주는 상태의 꼴이 바뀌면 올린다. 저장된 초안은 열 때 새 꼴로 만든다
 ANCHOR = "@process_ref"
 LATER = {"G4H", "G4K"}                      # 표본의 이름이 골격에 있나 — 문서마다 다르므로 등록이 아니라 문서를 넣을 때 맞춘다
 TAKEN = {"cp", "pfmea", "ppt_process", "ppt_quality"}      # 엔진이 이미 쓰는 문서 종류 이름
@@ -409,6 +409,28 @@ class Work:
             return None
         return [n for n in out["notes"] if self.s.has(n["quote"], rows=rows + left)]        # 원문에 없는 근거는 버린다
 
+    def shapes(self, ans, dec, data):
+        """한 행 한 건, 한 칸 한 가지로 읽을 수 없어 보이는 곳. 풀리기 전에는 확정하지 못한다 — 틀리게 읽느니 읽지 않는다.
+        옆으로 나란한 표는 코드가 header에서 찾는다(확실하다). 줄 수로 본 짐작과 LLM이 본 것은 사람이 가린다."""
+        said, out = dec.get("shape") or {}, []
+        read = [c for c in self.s.cols if any(x["col"] == c for x in ans["columns"])]
+        hd = [" ".join(str(self.s.heads.get(c) or "").split()).casefold() for c in read]
+        twin = next(((i, j, n) for n in range(len(read) // 2, 1, -1) for i in range(len(read) - 2 * n + 1) for j in range(i + n, len(read) - n + 1)
+                     if all(hd[i + k] and hd[i + k] == hd[j + k] for k in range(n))), None)
+        if twin:
+            i, j, n = twin
+            out.append({"id": "twin", "sure": True, "col": read[j], "cols": read[j:j + n],
+                        "what": f"표가 옆으로 둘 이상 나란히 있습니다. {read[i]}~{read[i + n - 1]}열과 {read[j]}~{read[j + n - 1]}열의 header가 같습니다."})
+        cells = self.s.sh.get("cells") or {}
+        lines = lambda c, r: sum(1 for x in str(cells.get(f"{c}{r}") or "").splitlines() if x.strip())      # noqa: E731
+        even = [(r, n[0]) for r, _v in data for n in [sorted(k for k in (lines(c, r) for c in read) if k > 1)] if len(n) > 1 and n[0] == n[-1]]
+        if len({n for _r, n in even}) > 1:                               # 두 말로 적은 칸은 행마다 줄 수가 같다. 여러 건을 적은 칸은 행마다 다르다
+            out.append({"id": "lines", "rows": [r for r, _n in even][:50], "what": "한 칸에 여러 줄이 있고, 그 줄 수가 옆 칸과 같으면서 행마다 다릅니다. 한 칸에 여러 건을 줄을 바꿔 적은 표로 보입니다."})
+        for n in getattr(self, "notes", None) or []:
+            rs = [int(a) + k for a, b in re.findall(r"(\d+)(?:\s*[~-]\s*(\d+))?", str(n.get("rows"))) for k in range(min(300, int(b or a) - int(a) + 1))]
+            out.append({"id": f"n:{n.get('rows')}|{n.get('quote')}", "rows": [r for r in rs if 1 <= r <= self.s.R] or [ans["data"]["start"]], "what": str(n.get("what") or ""), "llm": True})
+        return [{"kind": "shape", **t, "said": said.get(t["id"])} for t in out if t.get("sure") or said.get(t["id"]) != "ok"]
+
     def check(self, ans, sc, dec):
         self.heads(ans)
         self.d.kept = {f: v for k, v in dec.items() if k.startswith("keep:") for f in [self.field_end(ans, k[5:])] if f}
@@ -487,6 +509,7 @@ class Work:
         over = sorted(r for r in read if r > d["end"])
         if over:                                                          # 엔진은 끝 행 아래도 데이터와 모양이 같으면 읽는다(문서마다 행 수가 달라서) — 정한 것과 다르니 묻는다
             todo.insert(0, {"kind": "over", "end": d["end"], "rows": over, "ex": [[r, self.s.line(r)[:120]] for r in over[:3]]})
+        todo[:0] = self.shapes(ans, dec, data)
         return {"v": STATE_V, "rows": {"header": [ans["header"]["from"], ans["header"]["to"]], "start": d["start"], "end": d["end"], "skip": d["skip"], "lock": "rows" in dec, "read": len(read),
                          "unread": unread[:200]},
                 "proc": any(m["as"] == "coord" and m["name"] == "process_ref" for c in cols for m in c["ms"]),
@@ -505,6 +528,9 @@ class Work:
                 g = next((g for g in self.d.met(ans, sc) or self.met(ans, sc) if self.col_of(ans, g["field"]) == op["col"]), None)
                 if g:
                     dec[f"keep:{op['col']}"] = g["split"]
+                continue
+            if op["do"] == "shape":                                       # 표의 모양에 대한 사람의 답: 문제없음, 읽을 수 없음, 답을 거둠
+                dec["shape"] = {k: v for k, v in {**(dec.get("shape") or {}), str(op["id"]): {True: "ok", False: "bad"}.get(op.get("ok"))}.items() if v}
                 continue
             if op["do"] == "leave":
                 dec["leave"] = sorted({*dec.get("leave", []), *map(int, op["rows"])})
@@ -627,6 +653,7 @@ class Work:
         """이 읽는 방법을 엔진의 등록부에 올린다 — 문서 인입이 이것을 쓴다. 같은 이름의 다른 양식은 덮지 않는다."""
         from core.state import registry
         st, _b = self.state(ans, sc, dec, offer=False)
+        unreadable(st)
         off = [c for t in st["todo"] if t["kind"] in ("lost", "empty", "unsure", "drop") for c in t.get("cols") or [t["col"]]]
         rows = [r for t in st["todo"] if t["kind"] == "rows" for r in st["rows"]["unread"]]
         ops = [{"do": "col", "col": c, "as": "skip"} for c in dict.fromkeys(off)] + ([{"do": "leave", "rows": rows}] if rows else [])
@@ -727,6 +754,15 @@ class Work:
 
 
 # ---------------------------------------------------------------- 시트와 제안
+def unreadable(st):
+    """표의 모양이 풀리지 않았으면 확정하지 않는다."""
+    bad = [t for t in st["todo"] if t["kind"] == "shape"]
+    if any(t.get("sure") or t.get("said") == "bad" for t in bad):
+        raise Bad("읽을 수 없는 표입니다. " + next(t["what"] for t in bad if t.get("sure") or t.get("said") == "bad"))
+    if bad:
+        raise Bad(f"표를 바르게 읽을 수 있는지 확인할 것이 {len(bad)}개 남아 있습니다. 「정할 것」에서 답해 주세요.")
+
+
 def sheets(job):
     from cli.sheet_gate import rows_of, suggest_read
     rows = suggest_read(job["file"], rows_of(job["file"]), None)
@@ -798,9 +834,10 @@ def run(job):
     else:
         w = Work(job)
     dec = dict(job.get("dec") or {})
-    notes = job.get("notes")
+    notes = w.notes = job.get("notes")
     if act == "judge":
         ans, sc, notes = w.judge(dec)
+        w.notes = notes
     else:
         ans, sc = copy.deepcopy(job["draft"]["ans"]), copy.deepcopy(job["draft"]["sc"])
         ans, sc = w.fresh(ans, sc)

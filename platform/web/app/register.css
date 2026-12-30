@@ -1,7 +1,7 @@
 /* 양식 등록 — 문서는 화면에 고정하고, 묻는 것은 문서 위에서 묻는다 */
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .c1{--t:#2563c9}.c2{--t:#00804d}.c3{--t:#7440c4}.c4{--t:#0b7289}.c5{--t:#666c78}.cu{--t:#c9213d}.c0{--t:#9aa0aa}
-.work{display:grid;grid-template-columns:minmax(0,1fr) 430px;height:calc(100vh - 87px)}
+.work{display:grid;grid-template-columns:minmax(0,1fr) 430px;height:calc(100vh - 34px - var(--top))}
 .work main{padding:12px 16px 10px;display:flex;flex-direction:column;gap:8px;overflow:hidden}
 .work aside{position:static;display:grid;grid-template-rows:minmax(0,46%) minmax(0,1fr);height:100%;overflow:hidden;align-self:stretch}
 .work section{margin:0}

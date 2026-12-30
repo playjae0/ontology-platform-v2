@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>메인 · 온톨로지</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/app/app.css">
+<link rel="stylesheet" href="/app/main.css">
+</head>
+<body>
+<header data-page="/"></header>
+<div class="mainp">
+  <main id="body">읽는 중입니다.</main>
+  <aside class="chat" aria-label="코파일럿">
+    <div class="top"><h2>코파일럿</h2><button id="clear" class="mini" type="button" hidden>대화 지우기</button></div>
+    <div id="log" role="log" aria-live="polite"></div>
+    <form id="askf">
+      <textarea id="ask" rows="1" aria-label="코파일럿에게 할 말" placeholder="메시지 입력"></textarea>
+      <button class="go">보내기</button>
+    </form>
+  </aside>
+</div>
+<script src="/app/common.js"></script>
+<script src="/app/map.js"></script>
+<script src="/app/main.js"></script>
+</body>
+</html>

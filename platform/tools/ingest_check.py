@@ -18,6 +18,8 @@ import prepare_check as PC  # noqa: E402
 import register_check as RC  # noqa: E402
 import ingesting as IG  # noqa: E402
 import schemas  # noqa: E402
+import service as SV  # noqa: E402
+from main_view import Main  # noqa: E402
 
 DOC = "점검표.xlsx"
 HEAD = RC.ROWS[:2]
@@ -104,6 +106,26 @@ def t_put(root):
     new = next(n for n in c.graph()[0] if n["canonical"].endswith("새공정가") and n["category"] == "Process")
     assert new["status"] == "auto", "새 공정이 골격에 바로 올라갔다"
     assert {x["surface"]: x["kind"] for x in v["names"]} == {"새공정나": "out", "새공정다": "name"} and v["count"]["todo"] == 0, v["names"]
+
+
+def t_main(root):
+    """메인의 수는 그래프와 같다. 종류 → 노드 → 값과 관계로 내려가고, 관계의 수는 두 끝의 종류가 맞는 것만 센다. 읽기만 한다."""
+    c = Case(root, [["노칭", "버 높이", "12", None]])
+    c.do("put")
+    before = c.files()
+    m = Main(c.p, c.i, SV.Map())
+    v, (ns, es) = m.view(), c.graph()
+    assert v["ready"] and v["counts"]["nodes"] == len(ns) and v["counts"]["edges"] == len(es) == sum(x["n"] for x in v["lines"]) and v["counts"]["docs"] == 1, v["counts"]
+    assert {k["name"]: k["n"] for k in v["kinds"]}["Property"] == 1 and all(k["layer"] for k in v["kinds"]), v["kinds"]
+    line = next(x for x in v["lines"] if x["dst"] == "Property" and x["n"])
+    assert line["n"] == 1 and all(x["n"] == 0 for x in v["lines"] if x["src"] not in ("Process",) and x["dst"] == "Property"), v["lines"]
+    rows = m.nodes("Property")
+    assert rows["total"] == 1 and [x["name"] for x in rows["rows"]] == ["버 높이"] and m.nodes("Property", "버")["total"] == 1 and not m.nodes("Property", "없는")["total"] and m.nodes(None)["total"] == len(ns), rows
+    n = m.node(rows["rows"][0]["id"])
+    assert n["kind"] == "Property" and [a["value"] for a in n["texts"]] == ["12"] and n["n_in"] == 1 and n["in"][0]["name"] == "노칭" and "점검표" in n["texts"][0]["from"][0], n
+    p = m.pairs(line["src"], line["rel"], "Property")
+    assert p["total"] == 1 and p["rows"][0]["b"]["name"] == "버 높이" and p["rows"][0]["a"]["name"] == "노칭" and m.node(p["rows"][0]["a"]["id"])["n_out"] >= 1, p
+    assert PC.refused(lambda: m.node("없는것")) and PC.refused(lambda: m.ask("몇 개야?")) and c.files() == before
 
 
 def t_empty(root):
@@ -321,7 +343,7 @@ def t_first(root):
     assert r.r.view(DOC)["back"] and not r.r.view(DOC)["form"].get("base")
 
 
-TESTS = [t_folder, t_first, t_ahead, t_decide, t_variant, t_read, t_put, t_empty, t_learn, t_undo, t_fail, t_guard, t_talk]
+TESTS = [t_main, t_folder, t_first, t_ahead, t_decide, t_variant, t_read, t_put, t_empty, t_learn, t_undo, t_fail, t_guard, t_talk]
 
 
 def main():

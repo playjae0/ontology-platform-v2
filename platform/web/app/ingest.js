@@ -229,7 +229,7 @@ function auto() {
 }
 function chat() {
   const g = V.guide;
-  $('log').innerHTML = `<div class="msg now"><b>${esc(g.now)}</b>${esc(g.todo)}</div>` + V.chat.map(m => {
+  $('log').innerHTML = hi('안녕하세요. 문서 인입의 코파일럿입니다.\n공정 이름을 어디에 맞출지 묻거나 말로 정할 수 있습니다. 정할 안을 먼저 보여 드리고, 받으셔야 정해집니다.') + `<div class="msg now"><b>${esc(g.now)}</b>${esc(g.todo)}</div>` + V.chat.map(m => {
     const e = m.edit, n = e?.picks ? Object.keys(e.picks).length : 0;
     return `<div class="msg ${m.who === 'me' ? 'me' : ''} ${m.bad ? 'bad' : ''}">${esc(m.text)}${e ? e.state === 'open' ? `<div class="row">${B('data-all="1"', `${n}개 모두 받기`)}${B('data-all=""', '그만두기')}</div><div class="sub">하나씩 받으려면 위의 이름에서 「받기」를 누르세요.</div>` : `<div class="sub">${e.state === 'done' ? '받았습니다.' : '받지 않은 안입니다.'}</div>` : ''}</div>`;
   }).join('') + (waiting ? `<div class="msg me">${esc(waiting)}</div><div class="msg">생각하는 중입니다…</div>` : '');

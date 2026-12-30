@@ -2,19 +2,20 @@
 --bg:light-dark(#fff,#0b0f0d);--ink:light-dark(#0b0b10,#e8efe9);--sub:light-dark(#5b6170,#9aa5a0);
 --line:light-dark(#e3e6ea,#26302b);--soft:light-dark(#f5f7f8,#121a16);
 --acc:light-dark(#007a47,#00a862);--mist:light-dark(#eafaf2,#0f2a1d);--bad:light-dark(#b3261e,#ff8a80);--badbg:light-dark(#fdeceb,#3a1614);
---warnbg:light-dark(#fff6dd,#3a2f12)}
+--warnbg:light-dark(#fff6dd,#3a2f12);--nav:164px;--top:0px}
+html.slim{--nav:44px}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
-body{margin:0;padding-bottom:34px;background:var(--bg);color:var(--ink);font:15px/1.55 "Noto Sans KR","Malgun Gothic",system-ui,sans-serif;word-break:keep-all;overflow-wrap:anywhere}
-header{position:sticky;top:0;z-index:10;background:var(--bg);min-height:52px;display:flex;align-items:center;gap:24px;padding:0 24px;border-bottom:1px solid var(--line);flex-wrap:wrap}
-.brand{font-size:16px}
+body{margin:0;padding:0 0 34px var(--nav);background:var(--bg);color:var(--ink);font:15px/1.55 "Noto Sans KR","Malgun Gothic",system-ui,sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+header{position:fixed;left:0;top:0;bottom:34px;width:var(--nav);z-index:10;background:var(--soft);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:14px 0 6px;overflow:hidden}
+.brand{font-size:16px;padding:0 18px 14px;white-space:nowrap}
 nav{display:flex;gap:4px;flex-wrap:wrap}
 nav a,nav span{padding:14px 12px;color:var(--sub);text-decoration:none}
 nav span{opacity:.55}
 nav a[aria-current]{color:var(--ink);font-weight:700;box-shadow:inset 0 -3px var(--acc)}
 .page{display:grid;grid-template-columns:minmax(0,1fr) 380px;max-width:1440px;margin:0 auto}
 main{padding:24px}
-aside{border-left:1px solid var(--line);position:sticky;top:52px;align-self:start}
+aside{border-left:1px solid var(--line);position:sticky;top:var(--top);align-self:start}
 h1{font-size:24px;margin:0}
 h2{font-size:16px;margin:0 0 10px}
 .lead{color:var(--sub);margin:4px 0 20px}
@@ -69,7 +70,7 @@ ul.tree{list-style:none;margin:0;padding-left:20px}
 .treebox{max-height:440px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:10px 4px}
 .treebox>ul{padding-left:6px}
 .tree summary{cursor:pointer}
-.chat{display:flex;flex-direction:column;height:calc(100vh - 86px);padding:0;overflow:hidden}
+.chat{display:flex;flex-direction:column;height:calc(100vh - 34px - var(--top));padding:0;overflow:hidden}
 .chat>.top{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line)}
 .chat h2{margin:0}
 #log{flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:10px}
@@ -112,18 +113,28 @@ a.ghost{display:inline-flex;align-items:center;min-height:40px;padding:8px 14px;
 .full{padding:20px 24px;max-width:none}
 .tabs{display:flex;gap:4px;flex-wrap:wrap;margin:12px 0}
 .tabs button[aria-pressed=true]{background:#007a47;border-color:#007a47;color:#fff}
-#omap{border:1px solid var(--line);border-radius:12px;padding:8px;background:#fff;color:#111;--panel:#fff}
-#omap svg{display:block;max-height:72vh;margin:auto}
-#omap text{font:12px "Noto Sans KR","Malgun Gothic",sans-serif;fill:#111}
-#omap .name{font-weight:700;font-size:13px}
-#omap .off{opacity:.12}
-#omap .cat{cursor:pointer}
-#omap .zone{fill-opacity:.1;stroke-opacity:.45}
-#omap .zname{font-weight:700;font-size:15px}
-#mapbox,#facts{scroll-margin-top:64px}
+#facts{scroll-margin-top:12px}
 .key{display:inline-flex;align-items:center;gap:6px;margin-right:16px;font-size:13.5px}
 .key i{width:14px;height:14px;border-radius:50%}.key i.l{height:3px;border-radius:0;width:22px}
 table.list{border-collapse:collapse;width:100%;font-size:14px;margin-top:14px}
 .list th,.list td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
 .list th{color:var(--sub);font-weight:500}
 @media(max-width:900px){.treewrap{grid-template-columns:1fr}.full{padding:16px}}
+/* 왼쪽 메뉴. 좁은 화면에서는 위로 올라간다 */
+header nav{flex:1;flex-direction:column;flex-wrap:nowrap;gap:0}header nav a,header nav span{padding:9px 18px;white-space:nowrap}header nav i{flex:1}
+header nav a:hover{color:var(--ink)}header nav a[aria-current]{background:var(--bg);box-shadow:inset 3px 0 var(--acc)}
+#navb{align-self:flex-start;border:0;background:none;min-height:34px;padding:2px 14px;font-size:18px;color:var(--sub)}#navb:hover{color:var(--ink)}
+html.slim header .brand,html.slim header nav{display:none}html.slim #navb{margin-top:auto}
+@media(max-width:900px){:root,html.slim{--nav:0px;--top:52px}header{position:sticky;bottom:auto;width:auto;min-height:52px;flex-direction:row;align-items:center;flex-wrap:wrap;padding:0 16px;border-right:0;border-bottom:1px solid var(--line)}
+.brand{padding:0 12px 0 0}header nav{flex-direction:row;flex-wrap:wrap}header nav a,header nav span{padding:14px 10px}header nav a[aria-current]{box-shadow:inset 0 -3px var(--acc)}#navb{display:none}html.slim header .brand,html.slim header nav{display:flex}}
+/* 코파일럿: 대화창. 답은 왼쪽에 얼굴과 함께, 내 말은 오른쪽에 */
+#log{background:var(--soft);gap:12px}
+.msg{position:relative;margin-left:34px;max-width:calc(100% - 46px);background:var(--bg);border:1px solid var(--line);border-radius:3px 14px 14px 14px}
+.msg::before{content:"AI";position:absolute;left:-35px;top:0;width:26px;height:26px;border-radius:50%;background:#0f6b43;color:#fff;font-size:11px;font-weight:700;line-height:26px;text-align:center}
+.msg.me{margin-left:0;max-width:86%;border-color:#007a47;border-radius:14px 14px 3px 14px}.msg.me::before{content:none}
+.msg.now{background:var(--mist);border-color:transparent}.msg.bad{background:var(--badbg);border-color:transparent}.msg.wide{width:calc(100% - 46px)}
+.msg time{display:block;font-size:11px;color:var(--sub);margin-top:3px}.msg.me time{color:#cfe9da;text-align:right}
+.msg.dots{padding:12px 14px}.dots i{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--sub);margin:0 2px;animation:dots 1s infinite}.dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
+@keyframes dots{50%{transform:translateY(-4px)}}@media(prefers-reduced-motion:reduce){.dots i{animation:none}}
+.chips{display:flex;flex-direction:column;align-items:flex-end;gap:6px}.chips button{min-height:32px;padding:4px 13px;border-color:var(--acc);color:var(--acc);border-radius:16px;font-size:14px}.chips button:hover{background:var(--mist)}
+#ask{border-radius:20px;padding:9px 14px}#askf .go{border-radius:20px}

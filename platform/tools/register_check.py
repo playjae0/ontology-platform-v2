@@ -37,8 +37,9 @@ FAKE = {
             "blank": [{"field": f, "meaning": "값 없음", "quote": "", "approve": ""} for f in ("process_ref", "item", "spec")],
             "multi": [], "context_key": "", "fields": [field("item", "entity", category="Property", optional=False), field("spec", "content", attach_to_field="item")],
             "edges": [{"from": "@process_ref", "relation": "has_property", "to": "item", "optional": False}], "said": [], "fix": []},
-    "shape": {"notes": [{"what": "참고 사항이 적혀 있다.", "rows": "5", "quote": "참고 사항"}, {"what": "지어낸 근거", "rows": "3", "quote": "원문에 없는 글"}]},
+    "shape": {"notes": []},
     "talk": []}
+NOTES = {"notes": [{"what": "참고 사항이 적혀 있다.", "rows": "5", "quote": "참고 사항"}, {"what": "지어낸 근거", "rows": "3", "quote": "원문에 없는 글"}]}
 EDIT0 = {"do": "col", "col": "", "as": "", "name": "", "to": "", "by_model": False, "meaning": "", "on": False, "header_from": 0, "header_to": 0, "start": 0, "end": 0, "skip": [], "rel": "", "other": ""}
 
 
@@ -102,12 +103,12 @@ def t_setup(root):
 
 def t_judge(root):
     """읽지 않는 행과 열은 조용히 버리지 않고 묻는다. 원문에 없는 근거는 버린다."""
-    c = Case(root)
+    c = Case(root, shape=NOTES)
     s = c.do("judge")
     assert s["rows"]["header"] == [2, 2] and s["rows"]["unread"] == [5] and s["rows"]["read"] == 3, s["rows"]
-    assert kinds(s) == ["rows", "drop"] and "참고 사항" in s["todo"][0]["ex"][0][1], s["todo"]
-    assert [n["what"] for n in c.view()["notes"]] == ["참고 사항이 적혀 있다."]
-    s = c.do("edit", [{"do": "leave", "rows": [5]}, {"do": "col", "col": "D", "as": "skip"}])
+    assert kinds(s) == ["shape", "rows", "drop"] and "참고 사항" in s["todo"][1]["ex"][0][1], s["todo"]
+    assert [n["what"] for n in c.view()["notes"]] == ["참고 사항이 적혀 있다."] and s["todo"][0]["rows"] == [5]
+    s = c.do("edit", [{"do": "leave", "rows": [5]}, {"do": "col", "col": "D", "as": "skip"}, {"do": "shape", "id": s["todo"][0]["id"], "ok": True}])
     assert not s["todo"] and not s["blocks"], s["todo"]
     assert not kinds(c.do("judge")), "사람이 답한 것을 다시 판정한 뒤 또 물었다"
 
@@ -236,6 +237,31 @@ def t_of_process(root):
     s = Case(root, map=m).do("judge")
     t = [t for t in s["todo"] if t.get("col") == "C"]
     assert [x["kind"] for x in t] == ["drop"] and "공정 자체" in json.dumps(s, ensure_ascii=False), s["todo"]
+
+
+def t_shape(root):
+    """틀리게 읽느니 읽지 않는다: 옆으로 나란한 표는 확정하지 못하고, LLM이 본 모양 문제는 사람이 답해야 확정된다. 「읽을 수 없음」이라 답하면 막힌다."""
+    rows = [["공정", "관리 항목", "규격", None, "공정", "관리 항목", "규격"], ["노칭", "폭", "80", None, "적층", "정렬도", "0.5"], ["노칭", "버", "12", None, "적층", "두께", "3"]]
+    m = copy.deepcopy(FAKE["map"])
+    m["columns"] += [{"col": "F", "field": "item", "quote": "정렬도"}, {"col": "G", "field": "spec", "quote": "0.5"}]
+    m["unread"] = [{"col": c, "state": "읽지 않음", "why": "?"} for c in "DE"]
+    c = Case(root, rows)
+    c.fake(rows={**FAKE["rows"], "header": {"from": 1, "to": 1, "quote": "관리 항목"}, "data": {"start": 2, "end": 3, "skip": [], "quote": "노칭"}}, map=m)
+    s = c.do("judge")
+    t = [t for t in s["todo"] if t["kind"] == "shape"]
+    assert len(t) == 1 and t[0]["sure"] and t[0]["cols"] == ["F", "G"], s["todo"]
+    assert "읽을 수 없는 표" in PC.refused(lambda: c.do("confirm"))
+    s = c.do("edit", [{"do": "col", "col": x, "as": "skip"} for x in "FG"])                 # 한쪽 표만 읽기로 하면 풀린다
+    assert "shape" not in kinds(s), s["todo"]
+    c = Case(root, shape=NOTES)                                                             # LLM이 본 것
+    s = c.do("judge")
+    t = [t for t in s["todo"] if t["kind"] == "shape"]
+    assert len(t) == 1 and t[0]["llm"] and not t[0]["said"], s["todo"]
+    assert "확인할 것" in PC.refused(lambda: c.do("confirm"))
+    s = c.do("edit", [{"do": "shape", "id": t[0]["id"], "ok": False}])
+    assert [x["said"] for x in s["todo"] if x["kind"] == "shape"] == ["bad"] and "읽을 수 없는 표" in PC.refused(lambda: c.do("confirm"))
+    s = c.do("edit", [{"do": "shape", "id": t[0]["id"], "ok": True}])
+    assert "shape" not in kinds(s) and "shape" not in kinds(c.do("judge"))                  # 답한 것은 다시 판정해도 남는다
 
 
 def t_shared(root):
@@ -460,7 +486,7 @@ def t_variant_talk(root):
     assert role(c.v("answer", True), "spec")["cols"] == ["E"]
 
 
-TESTS = [t_adrift, t_of_process, t_variant, t_variant_need, t_variant_talk, t_setup, t_judge, t_lock, t_undo, t_carry, t_talk, t_before, t_wire, t_shared, t_result, t_stop, t_confirm, t_same_name, t_empty, t_parent]
+TESTS = [t_shape, t_adrift, t_of_process, t_variant, t_variant_need, t_variant_talk, t_setup, t_judge, t_lock, t_undo, t_carry, t_talk, t_before, t_wire, t_shared, t_result, t_stop, t_confirm, t_same_name, t_empty, t_parent]
 
 
 def main():
