@@ -2,18 +2,19 @@
 """산문(엑셀 글)의 인입 — 시트의 역할, 시트마다의 목차, 사람이 고친 것. 읽기와 자르기는 일꾼(`prose_work.py`)에 시킨다.
 
 문서마다의 것은 문서 인입과 같은 파일(`<프로젝트>/ingest/<문서>.json`)의 `prose`에 둔다:
-`{sheets: [{name, role, sure, why}], read: {시트: {lines, why, more, tree, pieces, look, cuts, changed, undo: [목차], ok}}}`.
-사람이 「이 목차로 정하기」를 누른 시트(`ok`)는 잠긴다. 엔진의 확정 기록에는 여기서 적지 않는다(표의 이름과 같이 「넣기」를 누를 때 적는다).
+`{sheets: [{name, role, sure, why}], read: {시트: {lines, why, more, tree, pieces, look, cuts, changed, undo: [목차], ok}}, got, mine}`.
+사람이 「이 목차로 정하기」를 누른 시트(`ok`)는 잠긴다. `got`은 뽑은 것(`prose_extract.py`의 답)이고, 사람이 고친 것은 `mine`에 따로 두어 다시 뽑아도 남는다. 엔진의 확정 기록에는 여기서 적지 않는다(표의 이름과 같이 「넣기」를 누를 때 적는다).
 """
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 
 import llm
 from project import Refused
 
-WORK = Path(__file__).with_name("prose_work.py")
+WORK, PICK = Path(__file__).with_name("prose_work.py"), Path(__file__).with_name("prose_extract.py")
 ROLES = ("read", "ref", "skip")
 KEEP = ("tree", "pieces", "look", "cuts", "more", "changed")
 SAY = {"node": "노드", "group": "묶음", "text": "설명 글"}
@@ -32,8 +33,8 @@ class Prose:
     def __init__(self, ingest):
         self.I = ingest
 
-    def _work(self, act, name, **kw):
-        return self.I.work(act, name, tool=WORK, log="prose.jsonl", **kw)
+    def _work(self, act, name, tool=WORK, **kw):
+        return self.I.work(act, name, tool=tool, log="prose.jsonl", **kw)
 
     def _doc(self, name):
         d = self.I.load(name)
@@ -146,6 +147,45 @@ class Prose:
             d = self._doc(name)
             s = self._sheet(d, sheet)
             s["ok"], s["changed"] = bool(on), []
+            self.I.save(name, d)
+
+    # ------------------------------------------------------------ 뽑기
+    def extract(self, name, layer, values):
+        """정한 조각에서 뽑는다. `values`는 값도 받을 종류 `{종류: 받는가}` — 그 정보층의 설정이 된다. 이미 읽은 조각은 LLM에 다시 묻지 않는다."""
+        d, P = self._doc(name), self.I.P
+        p = d["prose"]
+        if not fixed(p):
+            raise Refused("먼저 모든 시트의 조각을 정해 주세요.")
+        if layer not in P.kinds():
+            raise Refused("정보층을 골라 주세요.")
+        self._llm()
+        P.take_values({k: bool(v) for k, v in values.items()})
+        of, trees = mark(p), {n: p["read"][n]["tree"] for n in self._reads(d)}
+        got = self._work("extract", name, tool=PICK, timeout=3600, doc_id=self._id(name), sheets=p["sheets"], trees=trees, layer=layer)
+        with self.I.lock:
+            d = self._doc(name)
+            p, ids = d["prose"], {x["id"] for x in got["items"]}
+            got["items"] += [x for x in (p.get("got") or {}).get("items") or [] if x["id"] not in ids and "name" in p.get("mine", {}).get(x["id"], {})]      # 사람이 고친 것은 이번에 뽑히지 않아도 남는다
+            p["got"] = {**got, "layer": layer, "of": of}
+            self.I.save(name, d)
+
+    def mend(self, name, item, to):
+        """뽑은 것 하나를 고친다 `{name, value, own}` · 뺀다 `{drop: true}` · 처음대로 둔다 `null`."""
+        with self.I.lock:
+            d = self._doc(name)
+            p = d["prose"]
+            if not any(x["id"] == item for x in (p.get("got") or {}).get("items") or []):
+                raise Refused("없는 것입니다.")
+            mine = p.setdefault("mine", {})
+            if to is None:
+                mine.pop(item, None)
+            elif to.get("drop"):
+                mine[item] = {**mine.get(item, {}), "drop": True}
+            else:
+                new = {k: str(to.get(k) or "").strip() or None for k in ("name", "value", "own")}
+                if not new["name"]:
+                    raise Refused("이름을 적어 주세요.")
+                mine[item] = new
             self.I.save(name, d)
 
     # ------------------------------------------------------------ 대화
@@ -261,9 +301,29 @@ def line(d):
     return {"all": len(reads), "ok": sum(bool((p["read"].get(n) or {}).get("ok")) for n in reads)}
 
 
+def fixed(p):
+    """읽는 시트의 조각을 모두 정했나."""
+    reads = [s["name"] for s in p["sheets"] if s["role"] == "read"]
+    return bool(reads) and all((p["read"].get(n) or {}).get("ok") for n in reads)
+
+
+def mark(p):
+    """무엇에서 뽑았나 — 시트의 역할이나 목차가 바뀌면 달라진다."""
+    return hashlib.sha1(json.dumps([[s["name"], s["role"], (p["read"].get(s["name"]) or {}).get("tree")] for s in p["sheets"]], ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:12]
+
+
+def result(p):
+    """화면이 그리는 뽑은 것 — 사람이 고친 것을 얹는다. 뽑은 뒤 목차가 바뀌었으면 `old`."""
+    g, mine = p.get("got"), p.get("mine") or {}
+    if not g:
+        return None
+    items = [{**x, **mine[x["id"]], "was": {k: x[k] for k in ("name", "value", "own")}, "bad": []} if x["id"] in mine else x for x in g["items"]]
+    return {**{k: g[k] for k in ("failed", "left", "layer", "spent")}, "items": items, "old": g["of"] != mark(p)}
+
+
 def view(d):
     p = d["prose"]
-    return {"sheets": p["sheets"], "read": {n: {k: v for k, v in s.items() if k != "undo"} | {"undo": len(s["undo"])} for n, s in p["read"].items()}}
+    return {"got": result(p), "fixed": fixed(p), "sheets": p["sheets"], "read": {n: {k: v for k, v in s.items() if k != "undo"} | {"undo": len(s["undo"])} for n, s in p["read"].items()}}
 
 
 def guide(p):
@@ -278,4 +338,10 @@ def guide(p):
     wait = [s["name"] for s in reads if not p["read"][s["name"]]["ok"]]
     if wait:
         return {"now": f"조각과 제목을 확인할 시트가 {len(wait)}개 있습니다.", "todo": "조각이 알맞게 나뉘고 제목이 맞으면 「이대로 정하기」를 누르세요. 말로 고쳐도 됩니다."}
-    return {"now": "모든 시트의 조각을 정했습니다.", "todo": "다음은 제목을 골격의 어디에 둘지 정하는 단계입니다. 아직 만들지 않았습니다."}
+    g = result(p)
+    if not g or g["old"]:
+        return {"now": "뽑은 뒤에 조각이나 제목이 바뀌어 다시 뽑아야 합니다." if g else "모든 시트의 조각을 정했습니다.", "todo": "정보층과 값도 받을 종류를 고르고 「뽑기」를 누르세요."}
+    if g["failed"]:
+        return {"now": f"LLM이 답하지 않아 못 읽은 조각이 {len(g['failed'])}개 있습니다.", "todo": "「못 읽은 조각 다시 읽기」를 누르면 그 조각만 다시 묻습니다."}
+    n = sum(bool(x["bad"]) and not x.get("drop") for x in g["items"])
+    return {"now": f"{sum(not x.get('drop') for x in g['items'])}개를 뽑았습니다." + (f" 살펴볼 것이 {n}개 있습니다." if n else ""), "todo": "문서의 줄과 견주어 보고, 틀린 것은 눌러서 고치거나 빼세요. 그래프에 넣는 단계는 아직 만들지 않았습니다."}

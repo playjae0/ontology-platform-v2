@@ -190,6 +190,7 @@ class Handler(BaseHTTPRequestHandler):
                 "prose": lambda: D.prose.start(n), "table": lambda: D.prose.stop(n), "role": lambda: D.prose.role(n, b["sheet"], b["role"]), "outline": lambda: D.prose.outline(n, b["sheet"]),
                 "toc": lambda: D.prose.edit(n, b["sheet"], b["ops"]), "tocundo": lambda: D.prose.undo(n, b["sheet"]), "tocfix": lambda: D.prose.fix(n, b["sheet"], bool(b["on"])),
                 "tocask": lambda: D.prose.ask(n, b["sheet"], b["text"], b.get("row"), b.get("to")), "tocanswer": lambda: D.prose.answer(n, bool(b["yes"])),
+                "extract": lambda: D.prose.extract(n, b["layer"], b.get("values") or {}), "mend": lambda: D.prose.mend(n, b["id"], b["to"]),
                 "pick": lambda: D.pick(n, b["keys"], b["do"], b.get("to"), b.get("why")), "put": lambda: D.put(n), "undo": lambda: D.undo(n),
                 "decide": lambda: D.decide(n, b["id"], b.get("to")), "back": lambda: D.back(n), "ask": lambda: D.ask(n, b["text"], b.get("key")), "answer": lambda: D.answer(n, bool(b["yes"]), b.get("key")), "clear": lambda: D.clear(n)}
         name = self.path[len("/api/prepare/"):] if self.path.startswith("/api/prepare/") else None

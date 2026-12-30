@@ -5,6 +5,7 @@
 """
 from __future__ import annotations
 
+import copy
 import json
 import os
 import shutil
@@ -410,6 +411,24 @@ def t_prose(root):
     bad(lambda: I.prose.edit(name, sheet, [{"do": "cutlevel", "level": 1}]), "다시 고치기")
     bad(lambda: I.prose.stop(name), "정한 목차")
     assert I.line(name)["prose"] == {"all": 1, "ok": 1} and c.files() == was, "산문을 읽고 고쳤는데 골격이나 등록부가 바뀌었다"
+    one = lambda i, v: {"id": i, "sheet": sheet, "from": 3, "to": 5, "row": 3, "kind": "item", "name": "폭", "cat": "Property", "value": v, "own": None, "bad": ["붙을 대상을 찾지 못했습니다."]}      # noqa: E731
+    says = [[one("a", "80"), one("b", "90")], [one("b", "90")]]                                                                   # 뽑기의 답 자리에는 지어낸 것을 넣는다
+    I.work = lambda act, n, **kw: {"items": copy.deepcopy(says.pop(0)), "rels": [], "failed": [], "left": [], "takes": {}, "spent": {}} if act == "extract" else work(act, n, **kw)
+    got, lay = lambda: I.view(name)["prose"]["got"], next(iter(I.P.kinds()))                                                       # noqa: E731
+    bad(lambda: I.prose.extract(name, "없는 층", {}), "정보층")
+    I.prose.extract(name, lay, {})
+    I.prose.mend(name, "a", {"name": "너비", "value": "80", "own": "가하나"})
+    I.prose.mend(name, "b", {"drop": True})
+    a, b = got()["items"]
+    assert (a["name"], a["was"]["name"], a["bad"], b["drop"]) == ("너비", "폭", [], True) and not got()["old"], got()
+    I.prose.extract(name, lay, {})                                                                                                # 다시 뽑아도 사람이 고친 것은 남는다
+    assert {x["id"]: (x["name"], x.get("drop")) for x in got()["items"]} == {"a": ("너비", None), "b": ("폭", True)}, got()
+    I.prose.mend(name, "b", None)
+    assert "drop" not in next(x for x in got()["items"] if x["id"] == "b")
+    I.prose.fix(name, sheet, False)
+    bad(lambda: I.prose.extract(name, lay, {}), "먼저 모든 시트")
+    I.prose.edit(name, sheet, [{"do": "cutlevel", "level": 1}])
+    assert got()["old"], "조각이 바뀌었는데 뽑은 것이 그대로 쓰인다"
     I.prose.fix(name, sheet, False)
     bad(lambda: I.image(name, "img_001"), "없는 그림")
     I.prose.stop(name)

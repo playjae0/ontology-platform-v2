@@ -190,7 +190,7 @@ class Ingest:
                "llm": llm.ready(P.live), "name": None, "chat": [], "picks": {}, "names": []}
         d = self.load(name) if name and out["ready"] else None
         if d and d.get("prose"):                                          # 산문은 양식도 골격도 보지 않으므로 다시 읽지 않는다
-            out.update(name=name, chat=d["chat"], prose=prose.view(d), guide=prose.guide(d["prose"]))
+            out.update(name=name, chat=d["chat"], prose={**prose.view(d), "layers": P.kinds()}, guide=prose.guide(d["prose"]))
             return out
         if d is not None:
             with self.lock:
