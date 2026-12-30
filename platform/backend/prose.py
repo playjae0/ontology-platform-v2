@@ -15,7 +15,7 @@ from project import Refused
 
 WORK = Path(__file__).with_name("prose_work.py")
 ROLES = ("read", "ref", "skip")
-KEEP = ("tree", "best", "small", "pieces", "look", "cuts", "more", "changed")
+KEEP = ("tree", "pieces", "look", "cuts", "more", "changed")
 SAY = {"node": "노드", "group": "묶음", "text": "설명 글"}
 DOS = ["head", "body", "up", "role", "name", "top", "skip", "unskip", "cut", "uncut", "level", "cutlevel", "span", "unspan", "join", "split"]
 
@@ -276,9 +276,6 @@ def guide(p):
     if left:
         return {"now": f"목차를 아직 읽지 않은 시트가 {len(left)}개 있습니다.", "todo": "「목차 읽기」를 누르면 LLM이 시트마다 한 번 읽습니다."}
     wait = [s["name"] for s in reads if not p["read"][s["name"]]["ok"]]
-    fine = [n for n in wait if p["read"][n]["small"]]
-    if fine:
-        return {"now": f"잘게 잘린 시트가 있습니다: {', '.join(fine)}", "todo": "권하는 단에서 자르면 조각이 알맞은 크기가 됩니다. 조각마다 제목이 맞는지도 보세요."}
     if wait:
         return {"now": f"조각과 제목을 확인할 시트가 {len(wait)}개 있습니다.", "todo": "조각이 알맞게 나뉘고 제목이 맞으면 「이대로 정하기」를 누르세요. 말로 고쳐도 됩니다."}
     return {"now": "모든 시트의 조각을 정했습니다.", "todo": "다음은 제목을 골격의 어디에 둘지 정하는 단계입니다. 아직 만들지 않았습니다."}

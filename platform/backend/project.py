@@ -649,6 +649,39 @@ class Project:
             if past and by:
                 p.write_text(json.dumps(past, ensure_ascii=False), encoding="utf-8")
 
+    def kinds(self):
+        """적용된 층마다 글에서 뽑는 종류 `{층: [{name, value, what}]}` — `value`는 글에서 값도 받는가. 빌려 쓰는 종류는 정의한 층의 것을 따른다."""
+        cs = {k[7:]: _parse(t)[0] or {} for k, t in self.applied().items() if k.startswith("config:")}
+        own = {n: (d.get("categories") or {}).get(n) for d in cs.values() for n in d.get("categories") or {}}
+        takes = {n for d in cs.values() for n in d.get("value_categories") or {}}
+        return {lay: [{"name": n, "value": n in takes, "what": own.get(n) or ""} for n in dict.fromkeys([*(d.get("categories") or {}), *sorted(d.get("uses") or [])]) if n in own] for lay, d in cs.items()}
+
+    def take_values(self, want):
+        """글에서 값도 받을 종류를 정한다 `{종류: 받는가}` — 그 종류를 정의한 층의 설정과 초안에 함께 적는다. 값의 이름은 이미 쓰는 것을 따른다."""
+        def put(text):
+            d = _parse(text)[0]
+            mine = {n: on for n, on in want.items() if n in (d.get("categories") or {})} if isinstance(d, dict) else {}
+            if all((n in (d.get("value_categories") or {})) == on for n, on in mine.items()):
+                return text
+            v = {**(d.get("value_categories") or {}), **{n: attr for n, on in mine.items() if on and n not in (d.get("value_categories") or {})}}
+            d["value_categories"] = {n: a for n, a in v.items() if mine.get(n, True)}
+            return json.dumps(d, ensure_ascii=False, indent=2) + "\n"
+        with self.lock:
+            app, items = self.applied(), self.items()
+            attr = next((a for k, t in app.items() if k.startswith("config:") for a in ((_parse(t)[0] or {}).get("value_categories") or {}).values()), "value")
+            new = {k: put(t) for k, t in app.items() if k.startswith("config:")}
+            new = {k: t for k, t in new.items() if t != app[k]}
+            if not new:
+                return False
+            self.backup("-values")
+            for k, t in new.items():
+                (self.state / "layers" / k[7:] / "config.json").write_text(t, encoding="utf-8", newline="\n")
+                if k in items:
+                    self._write(k, t if items[k] == app[k] else put(items[k]))
+            self.unmark()
+            self._mark("글에서 값을 받는 종류를 정함")
+            return True
+
     def apply(self, sha):
         """사람이 본 그 검사 결과만 적용한다. 실패하면 직전 상태로 되돌린다."""
         with self.lock:

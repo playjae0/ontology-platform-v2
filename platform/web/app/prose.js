@@ -111,7 +111,6 @@ const Prose = (() => {
     $('names').innerHTML = `<div class="pad">${tab === 'cut' ? cuts(s) : tab === 'look' ? look(s) : one(s)}</div>`;
   }
   const cuts = s => `<table class="lv"><thead><tr><th>단</th><th>제목</th><th>여기서 자르면</th></tr></thead><tbody>${s.cuts.map(c => level(c, s.ok ? 'disabled' : '')).join('')}</tbody></table>
-      ${s.small ? `<div class="psmall"><b>잘게 잘렸습니다.</b> ${s.best && !s.ok ? B(`data-pcut="${s.best}"`, `${s.best}단에서 자르기`, true) : s.best ? '' : '글이 짧은 시트라 어느 단에서 잘라도 짧습니다.'}</div>` : ''}
       <ol class="plist">${s.pieces.map((p, i) => `<li><button type="button" data-pband="${i}"><b>${i + 1}</b><span>${p.path.length ? esc(p.path.map(r => short(nameOf(r), 30)).join(' › ')) : '제목 없음'}</span><em>${num(p.chars)}자</em></button></li>`).join('')}</ol>`;
   const look = s => s.look.length ? s.look.map(x => `<div class="made1"><b>${esc(x.say)}</b>${x.rows.slice(0, 6).map(r => `<button type="button" class="lnk ln1" data-pgo="${r}">${r}행 ${esc(short(M.text.get(r), 34))}</button>`).join('')}${x.rows.length > 6 ? `<button type="button" class="lnk ln1" data-plit="${x.rows.join()}">모두 ${x.rows.length}줄 짚기</button>` : ''}</div>`).join('') : '<p>따로 살펴볼 곳이 없습니다.</p>';
   function one(s) {

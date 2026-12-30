@@ -347,7 +347,7 @@ def _payload(chunk, cfg):
               # **구조 사슬**(B119 ②) — 이 청크 위의 제목 줄(역할 · 글자 · 대상) 위에서 아래로 · 가장 구체적인 주인을 고르는 재료
               "structure_chain": _CHAIN.get(chunk.get("source_locator")) or [],
               # 청크 머리는 **맥락 줄 하나**(B102 ① — 문서 · 공정 · 시트 · 경로 · 포맷 전부 한 함수)
-              "chunk": extract_ctx.with_context(chunk, _DOC)}, ensure_ascii=False)
+              "chunk": extract_ctx.with_context(extract_ctx.marked(chunk), _DOC)}, ensure_ascii=False)
 
 
 # ---------------------------------------------------------------- 호출 보존 (B135 ① — 실호출만 · `extract_calls`)

@@ -409,9 +409,9 @@ class Work:
             return None
         return [n for n in out["notes"] if self.s.has(n["quote"], rows=rows + left)]        # 원문에 없는 근거는 버린다
 
-    def shapes(self, ans, dec, data):
+    def shapes(self, ans, dec):
         """한 행 한 건, 한 칸 한 가지로 읽을 수 없어 보이는 곳. 풀리기 전에는 확정하지 못한다 — 틀리게 읽느니 읽지 않는다.
-        옆으로 나란한 표는 코드가 header에서 찾는다(확실하다). 줄 수로 본 짐작과 LLM이 본 것은 사람이 가린다."""
+        옆으로 나란한 표는 코드가 header에서 찾는다(확실하다). 그 밖은 LLM이 보고 사람이 가린다."""
         said, out = dec.get("shape") or {}, []
         read = [c for c in self.s.cols if any(x["col"] == c for x in ans["columns"])]
         hd = [" ".join(str(self.s.heads.get(c) or "").split()).casefold() for c in read]
@@ -421,11 +421,6 @@ class Work:
             i, j, n = twin
             out.append({"id": "twin", "sure": True, "col": read[j], "cols": read[j:j + n],
                         "what": f"표가 옆으로 둘 이상 나란히 있습니다. {read[i]}~{read[i + n - 1]}열과 {read[j]}~{read[j + n - 1]}열의 header가 같습니다."})
-        cells = self.s.sh.get("cells") or {}
-        lines = lambda c, r: sum(1 for x in str(cells.get(f"{c}{r}") or "").splitlines() if x.strip())      # noqa: E731
-        even = [(r, n[0]) for r, _v in data for n in [sorted(k for k in (lines(c, r) for c in read) if k > 1)] if len(n) > 1 and n[0] == n[-1]]
-        if len({n for _r, n in even}) > 1:                               # 두 말로 적은 칸은 행마다 줄 수가 같다. 여러 건을 적은 칸은 행마다 다르다
-            out.append({"id": "lines", "rows": [r for r, _n in even][:50], "what": "한 칸에 여러 줄이 있고, 그 줄 수가 옆 칸과 같으면서 행마다 다릅니다. 한 칸에 여러 건을 줄을 바꿔 적은 표로 보입니다."})
         for n in getattr(self, "notes", None) or []:
             rs = [int(a) + k for a, b in re.findall(r"(\d+)(?:\s*[~-]\s*(\d+))?", str(n.get("rows"))) for k in range(min(300, int(b or a) - int(a) + 1))]
             out.append({"id": f"n:{n.get('rows')}|{n.get('quote')}", "rows": [r for r in rs if 1 <= r <= self.s.R] or [ans["data"]["start"]], "what": str(n.get("what") or ""), "llm": True})
@@ -509,7 +504,7 @@ class Work:
         over = sorted(r for r in read if r > d["end"])
         if over:                                                          # 엔진은 끝 행 아래도 데이터와 모양이 같으면 읽는다(문서마다 행 수가 달라서) — 정한 것과 다르니 묻는다
             todo.insert(0, {"kind": "over", "end": d["end"], "rows": over, "ex": [[r, self.s.line(r)[:120]] for r in over[:3]]})
-        todo[:0] = self.shapes(ans, dec, data)
+        todo[:0] = self.shapes(ans, dec)
         return {"v": STATE_V, "rows": {"header": [ans["header"]["from"], ans["header"]["to"]], "start": d["start"], "end": d["end"], "skip": d["skip"], "lock": "rows" in dec, "read": len(read),
                          "unread": unread[:200]},
                 "proc": any(m["as"] == "coord" and m["name"] == "process_ref" for c in cols for m in c["ms"]),

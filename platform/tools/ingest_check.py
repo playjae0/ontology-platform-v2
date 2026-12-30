@@ -371,7 +371,6 @@ def t_prose(root):
     a = S()
     cut = lambda s: [(p["from"], p["to"], p["path"]) for p in s["pieces"]]                                                         # noqa: E731
     assert cut(a) == [(3, 5, [1, 2]), (7, 9, [1, 6]), (12, 14, [10, 11]), (16, 18, [10, 15])], cut(a)
-    assert a["small"] and a["best"] is None or a["best"] == 1, (a["small"], a["best"])
     I.prose.edit(name, sheet, [{"do": "cutlevel", "level": 1}])
     b = S()
     assert [p[2] for p in cut(b)] == [[1], [10]] and [x["on"] for x in b["cuts"]] == [True, False], cut(b)

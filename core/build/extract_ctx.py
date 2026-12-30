@@ -58,6 +58,15 @@ def context_line(chunk, doc=None):
     return ("[" + " · ".join(f"{k}: {v}" for k, v in f) + "]") if f else ""
 
 
+def marked(chunk):
+    """추출이 보낼 글 — 청크 안의 제목 줄(`meta.inner`) 앞에 깊이만큼 `#` · 저장된 글은 그대로(값 대조 · 청크 id의 재료)."""
+    text = chunk.get("text", "")
+    for off, depth in reversed((chunk.get("meta") or {}).get("inner") or []):
+        if off < len(text) and (off == 0 or text[off - 1] == "\n"):
+            text = f"{text[:off]}{'#' * depth} {text[off:]}"
+    return {**chunk, "text": text}
+
+
 def with_context(chunk, doc=None):
     """추출 입력 — 맥락 줄 + 본문(맥락 칸이 없으면 본문 그대로)."""
     text = chunk.get("text", "")

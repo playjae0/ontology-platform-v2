@@ -263,6 +263,7 @@ def _tree_chunks(name, lines, rows, info, locator, sep, base_meta, frame_info, s
     """새 길(B234 ① — 방식 tree) 청크 — `cut` 제목 = 그 아래 전부(안쪽 제목 · 안쪽 `cut`은 본문 · 제목 글은 경로) · 머리와 `cut` 제목의
     조상은 **경로로만** · 그 밖의 글은 가장 가까운 경로 제목(없으면 시트) 아래 이어진 덩어리마다 따로 청크 · 머리(첫 제목) 위 글은 시트 청크 ·
     상한(권장 × `CHUNK_OVER`)을 넘으면 코드가 형제 경계에서(`_sibling_parts` — 조각 전부 같은 경로). 글 줄은 정확히 한 청크에.
+    청크 안의 제목은 `meta.inner = [[글 안의 자리, 경로 아래 깊이]]`로 남긴다(글은 그대로 — 추출이 보낼 때만 표시한다 · `extract_ctx.marked`).
     `spans`(사람이 정한 줄 범위 `[(첫 행, 끝 행)]` · 겹치지 않는다)는 저마다 한 청크다 — 그 줄 모두의 위에 있는 제목이 경로이고, 안의 다른 제목은 본문이다."""
     def up(r):                                      # 자기부터 조상까지(가까운 것부터)
         out = []
@@ -298,6 +299,7 @@ def _tree_chunks(name, lines, rows, info, locator, sep, base_meta, frame_info, s
         if k is not None:
             chunks.append({"source_locator": locator(ls[0][0], ls[-1][0]), "section": "", "text": "\n".join(t for _n, t in ls),
                            "meta": {}, "_lines": ls, "_key": ends[k[1]] if k[0] == "span" else k[1]})
+    flow, at = [ln for c in chunks for ln in c["_lines"]], 0              # 청크 차례의 줄 — 상한이 더 나눠도 순서와 글은 그대로다
     out = []
     for c in struct_map.cap_chars(chunks, {}, locator, {n for n, _t in lines}, struct_map.CHUNK_MAX_CHARS * CHUNK_OVER,
                                   lambda b: _sibling_parts(b, rows)):
@@ -305,7 +307,13 @@ def _tree_chunks(name, lines, rows, info, locator, sep, base_meta, frame_info, s
         for x in ("_row0", "_piece", "_owner"):
             c.pop(x, None)
         sec = sep.join(text_of[r].strip() for r in hs) or name
-        out.append({**c, "section": sec, "meta": {**c["meta"], "split_path": PATH_STRUCT, "frame": name, **base_meta, "split_level": 1,
+        inner, off, base = [], 0, info[hs[-1]]["depth"] if hs else 0
+        while off < len(c["text"]):
+            n, t = flow[at]
+            if n in info and n != FRAME_ROW:
+                inner.append([off, max(1, info[n]["depth"] - base)])
+            off, at = off + len(t) + 1, at + 1
+        out.append({**c, "section": sec, "meta": {**c["meta"], **({"inner": inner} if inner else {}), "split_path": PATH_STRUCT, "frame": name, **base_meta, "split_level": 1,
                                                   "section_path": sec, "structure": [_chain_item(info[r], text_of[r].strip(), r) for r in hs],
                                                   **({"structure_frame": frame_info} if frame_info else {})}})
     return out

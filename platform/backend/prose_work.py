@@ -131,21 +131,16 @@ def look(t, now, more=()):
     return out
 
 
-def small(ps):
-    """잘게 잘렸나 — 조각의 반 넘게가 엔진이 긴 조각을 나눌 때 지키는 최소 크기보다 작다."""
-    from parser import struct_map as SM
-    return sum(c["chars"] < SM.CHUNK_MAX_CHARS // SM.FLOOR_DIV for c in ps) * 2 > len(ps)
-
-
 def state(t, p, more=()):
     """화면이 그리는 것 한 벌 — 목차, 조각, 살펴볼 곳, 단마다 자르면 몇 조각인가."""
     now, d, cuts = pieces(p, engine(t, p["labs"])), depths(t), []
     for lv in sorted(set(d.values())):
         at = cut_at(t, lv)
         got = pieces(p, engine({**t, "heads": [{**h, "cut": h["row"] in at} for h in t["heads"]]}, p["labs"]))
-        cuts.append({"level": lv, "on": [(c["from"], c["to"]) for c in got] == [(c["from"], c["to"]) for c in now], "small": small(got), "n": len(got), "min": min(c["lines"] for c in got), "max": max(c["lines"] for c in got)})
-    fit = [c["level"] for c in cuts if not c["small"]]                     # 잘게 잘렸으면, 잘지 않은 단 가운데 가장 깊은 단을 권한다. 정하는 것은 사람이다
-    return {"tree": t, "best": fit[-1] if small(now) and fit else None, "small": small(now), "pieces": now, "look": look(t, now, more), "cuts": cuts}
+        if not got:                                                       # 줄이 모두 제목인 단 — 여기서 자르면 읽을 글이 남지 않는다
+            continue
+        cuts.append({"level": lv, "on": [(c["from"], c["to"]) for c in got] == [(c["from"], c["to"]) for c in now], "n": len(got), "min": min(c["lines"] for c in got), "max": max(c["lines"] for c in got)})
+    return {"tree": t, "pieces": now, "look": look(t, now, more), "cuts": cuts}
 
 
 # ---------------------------------------------------------------- 읽기
