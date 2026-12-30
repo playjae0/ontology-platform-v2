@@ -31,6 +31,8 @@ LAYER = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,40}$")
 SOURCE = re.compile(r"^[\w\-]+(?:\.[\w\-]+)*\.json$")
 COMMON = "common"
 TREE_EDIT = "공정 나무 고치기"
+DEFINE_NAMES = 40                                       # 설명 초안에 함께 보내는 공정 이름 수
+DEFINE_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["text"], "properties": {"text": {"type": "string"}}}
 MAX_TEXT = 5 * 1024 * 1024
 SHARED = ("also", "no_path", "parent_pairs", "null_markers")   # 층 설정의 common 칸(엔진 catalog_sync.collect)
 SAMPLE = re.compile(r'^[^\\/:*?"<>|\x00-\x1f.][^\\/:*?"<>|\x00-\x1f]{0,120}\.xls[xm]$', re.I)
@@ -297,11 +299,13 @@ class Project:
         self._write(key, text)
         return {"key": key, "replaced": replaced, "notes": notes}
 
-    def save(self, key, text, what=None):
-        """편집기나 양식에서 고친 글. 깨진 JSON도 저장한다(고치는 중일 수 있다). 검사가 막는다."""
+    def save(self, key, text, what=None, base=None):
+        """편집기나 양식에서 고친 글. 깨진 JSON도 저장한다(고치는 중일 수 있다). 검사가 막는다. `base`는 화면이 보고 고친 글이다."""
         with self.lock:
             if key not in self.items():
                 raise Refused("없는 항목입니다.")
+            if base is not None and self.items()[key] != base:
+                raise Refused("그사이 다른 곳에서 이 내용이 바뀌었습니다. 화면을 새로 고친 뒤 다시 고쳐 주세요.")
             if len(text) > MAX_TEXT:
                 raise Refused("파일이 너무 큽니다(5MB까지).")
             what = str(what or "내용 고치기")[:60]
@@ -672,6 +676,30 @@ class Project:
             self.last = None
             return self.facts(self.applied(), self.state)
 
+    # ------------------------------------------------------------ 설명 초안
+    def define(self, target, kinds, relations):
+        """종류의 정의나 관계의 뜻을 LLM이 초안으로 쓴다. 아무것도 고치지 않는다. 넣는 것은 사람이 화면에서 한다."""
+        if not llm.ready(self.live):
+            raise Refused("LLM이 연결되어 있지 않습니다.")
+        if not isinstance(target, dict) or not isinstance(kinds, list) or not isinstance(relations, list):
+            raise Refused("무엇의 초안인지 알 수 없습니다.")
+        names = []
+        for k, t in self.items().items():
+            if k.startswith("skeleton:"):
+                d = _parse(t)[0]
+                names += _names(draft_text.tree(d))[:DEFINE_NAMES] if isinstance(d, dict) else []
+        job = {"대상": target, "이미 있는 종류": kinds[:60], "이미 있는 관계": relations[:120], "공정 이름 일부": names[:DEFINE_NAMES]}
+        (self.root / "log").mkdir(exist_ok=True)
+        try:
+            d = llm.ask(self.env_of(self.state), [{"role": "system", "content": llm.text("screen_define")}, {"role": "user", "content": json.dumps(job, ensure_ascii=False)}],
+                        DEFINE_SCHEMA, "copilot", self.root / "log" / "copilot.jsonl")
+        except llm.NoAnswer as e:
+            raise Refused(f"LLM이 답하지 않았습니다({e}). 잠시 뒤 다시 해 보세요.") from None
+        text = str(d.get("text") or "").strip()
+        if not text:
+            raise Refused("LLM이 초안을 쓰지 못했습니다. 이름을 더 알기 쉽게 적거나 직접 적어 주세요.")
+        return {"text": text}
+
     # ------------------------------------------------------------ 공통 설정을 층 설정으로
     def gather(self):
         """공통 설정의 네 가지를 층 설정의 `common` 칸으로 옮기는 안. 옮긴 뒤 엔진이 만든 것이 지금과 같은 뜻인지 확인하고 보인다."""
@@ -730,7 +758,7 @@ class Project:
             rows = []
             for k, t in items.items():
                 d = _parse(t)[0]
-                row = {"key": k, "text": t, "state": "applied" if app.get(k) == t else ("changed" if k in app else "new"),
+                row = {"key": k, "text": t, "state": "applied" if app.get(k) == t else ("changed" if k in app else "new"), "was": app.get(k) if app.get(k) != t else None,
                        "sum": self._sum(k, d)}
                 if k.startswith("skeleton:"):
                     row["tree"] = tree_edit.view(d)

@@ -291,6 +291,9 @@ def t_versions(root):
     p.edit_tree(s, {"do": "add", "path": "", "name": "판시험1"})
     p.edit_tree(s, {"do": "add", "path": "", "name": "판시험2"})
     assert len(p.versions(s)) == n + 1 and "판시험2" in p.version(s, p.versions(s)[0]["id"])["text"]
+    assert "다른 곳" in refused(lambda: p.save(k, first, "겹침", base="화면이 보던 옛 글")) and p.save(k, p.items()[k] + " ", "같은 글에서", base=p.items()[k]) is None
+    assert "LLM" in refused(lambda: p.define({"무엇": "종류", "이름": "새것"}, [], [])), "LLM이 없으면 초안을 쓰지 않는다"
+    assert all(r["was"] is None for r in p.view()["items"]), "적용한 것이 없으면 견줄 글도 없다"
     (p.root / "settings.json").write_text('{"versions": 2}', encoding="utf-8")
     p.save(k, first, "넘침")
     assert len(p.versions(k)) == 2

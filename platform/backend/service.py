@@ -173,7 +173,7 @@ class Handler(BaseHTTPRequestHandler):
                 raise Refused("파일을 읽지 못했습니다.") from None
         acts = {"undo": P.undo, "tree": lambda: P.edit_tree(b["key"], b["op"]), "gather": P.gather, "decline": lambda: P.decline(b["sha"]),
                 "clear": P.clear_chat, "sample": lambda: P.add_sample(b["name"], data()), "drop_sample": lambda: self.reg.drop(b["name"]),
-                "add": lambda: P.add(b["files"]), "save": lambda: P.save(b["key"], b["text"], b.get("what")), "drop": lambda: P.drop(b["key"]),
+                "add": lambda: P.add(b["files"]), "save": lambda: P.save(b["key"], b["text"], b.get("what"), b.get("base")), "define": lambda: P.define(b["target"], b.get("kinds") or [], b.get("relations") or []), "drop": lambda: P.drop(b["key"]),
                 "assign": lambda: P.assign(b["layer"]), "revert": P.revert, "check": P.check, "apply": lambda: P.apply(b["sha"]),
                 "ask": lambda: P.ask(b["text"]), "accept": lambda: P.accept(b["sha"], b["after"])}
         G, n = self.reg, b.get("name")

@@ -7,11 +7,12 @@ const OMap = (() => {
   const P = (a, x, y) => [cx + x * Math.cos(a), cy + y * Math.sin(a)];
   const hit = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
 
-  // D: {kinds: [{name, layer, n}], lines: [{src, rel, dst, n}], layers: [층]}, go(무엇, 값): 눌렀을 때
+  // D: {kinds: [{name, layer, n}], lines: [{src, rel, dst, n}], layers: [층], plan}, go(무엇, 값): 눌렀을 때
+  // plan이면 수를 적지 않는다. n이 0인 것은 아직 적용하지 않은 것이고 「새」라고 적는다(준비 화면)
   function draw(el, D, go) {
     const ks = D.kinds, lay = [...new Set([...D.layers, ...ks.map(k => k.layer || '')])].filter(l => ks.some(k => (k.layer || '') === l));
     if (!ks.length) { el.innerHTML = '<p class="none">종류가 없습니다.</p>'; return; }
-    const hue = l => l ? PAL[lay.indexOf(l) % PAL.length] : '#7b8494', gap = .55, step = 2 * Math.PI / (ks.length + gap * lay.length), at = {}, of = {};
+    const plan = !!D.plan, hue = l => l ? PAL[lay.indexOf(l) % PAL.length] : '#7b8494', gap = .55, step = 2 * Math.PI / (ks.length + gap * lay.length), at = {}, of = {};
     ks.forEach(k => { of[k.name] = k; });
     const r = c => of[c].n ? 17 + Math.min(15, Math.log10(of[c].n + 1) * 4.6) : 13;
     let a0 = -Math.PI / 2 - step * .5, arcs = '', lines = '', nodes = '';
@@ -34,12 +35,12 @@ const OMap = (() => {
         d = `M${F(T(p, r(x.src)))} Q${F(c)} ${F(T(q, r(x.dst) + 4))}`;
       }
       lines += `<g class="ln ${x.n ? '' : 'none'}" data-i="${i}"><path d="${d}" fill="none" stroke-width="${w.toFixed(1)}" marker-end="url(#omapArrow)"/>
-        <text class="rel"${fix || ' text-anchor="middle"'} tabindex="0" role="link" data-go="${esc([x.src, x.rel, x.dst].join('|'))}">${esc(x.rel)}${x.n ? ` ${nf(x.n)}` : ''}</text></g>`;
+        <text class="rel"${fix || ' text-anchor="middle"'} tabindex="0" role="link" data-go="${esc([x.src, x.rel, x.dst].join('|'))}">${esc(x.rel)}${plan ? (x.n ? '' : ' (새)') : x.n ? ` ${nf(x.n)}` : ''}</text></g>`;
     });
     for (const k of ks) {
       const p = P(at[k.name], RX, RY), R = r(k.name), c = hue(k.layer);
-      nodes += `<g class="nd" data-k="${esc(k.name)}" tabindex="0" role="link" aria-label="${esc(k.name)} ${nf(k.n)}개"><circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${R.toFixed(1)}" fill="${k.n ? c : 'var(--bg)'}" stroke="${c}" stroke-width="2"/>
-        <text class="cnt" x="${p[0].toFixed(1)}" y="${(p[1] + 4.5).toFixed(1)}" text-anchor="middle" fill="${k.n ? '#fff' : c}">${nf(k.n)}</text><text class="nm" x="${p[0].toFixed(1)}" y="${(p[1] + R + 17).toFixed(1)}" text-anchor="middle">${esc(k.name)}</text></g>`;
+      nodes += `<g class="nd" data-k="${esc(k.name)}" tabindex="0" role="link" aria-label="${esc(k.name)}${plan ? (k.n ? '' : ' 새로 만든 것') : ` ${nf(k.n)}개`}"><circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${R.toFixed(1)}" fill="${k.n ? c : 'var(--bg)'}" stroke="${c}" stroke-width="2"/>
+        <text class="cnt" x="${p[0].toFixed(1)}" y="${(p[1] + 4.5).toFixed(1)}" text-anchor="middle" fill="${k.n ? '#fff' : c}">${plan ? (k.n ? '' : '새') : nf(k.n)}</text><text class="nm" x="${p[0].toFixed(1)}" y="${(p[1] + R + 17).toFixed(1)}" text-anchor="middle">${esc(k.name)}</text></g>`;
     }
     el.innerHTML = `<svg class="omap" viewBox="-70 0 ${W + 140} ${H}" role="img" aria-label="온톨로지 맵"><defs><marker id="omapArrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0L10,5L0,10z" fill="context-stroke"/></marker></defs>${arcs}${lines}${nodes}</svg>`;
     place(el);

@@ -177,3 +177,14 @@ dialog#dlg{border:1px solid var(--line);border-radius:10px;padding:20px 22px;wid
 table.vers{border-collapse:collapse;width:100%;font-size:14px}.vers th,.vers td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}.vers th{font-size:13px;color:var(--sub);font-weight:500}.vers td:last-child{text-align:right}
 @media(max-width:1400px){.lg{display:flex;align-items:center}.lg h3{border:0;margin:0 4px 0 10px;padding:0}.lg button.item{padding-left:12px}}
 @media(max-width:1000px){.frow.rl,.frow.pr{grid-template-columns:1fr 1fr}.frow.rl textarea,.frow.pr textarea{grid-column:1/-1}.frow.hd{display:none}}
+.omap{display:block;width:100%;max-height:470px;margin:auto}
+.omap text{font-family:inherit;fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-linejoin:round}
+.omap .lay{font-size:14px;font-weight:700;stroke-width:0}.omap .nm{font-size:13.5px;font-weight:700;stroke-width:4px}.omap .cnt{font-size:12px;font-weight:700;stroke-width:0;font-variant-numeric:tabular-nums}
+.omap .rel{font-size:11.5px;fill:light-dark(#3d4452,#c3c9d4);stroke-width:4px;cursor:pointer}.omap .rel:hover,.omap .rel:focus{fill:var(--ink);text-decoration:underline}
+.omap .ln path{stroke:light-dark(#687185,#8f98aa)}.omap .ln.none path{stroke:light-dark(#aab1bf,#565e6c);stroke-dasharray:3 5}.omap .ln.none .rel{fill:var(--sub)}
+.omap .ln.on path{stroke:var(--ink)}.omap .dim{opacity:.1}.omap .nd{cursor:pointer}.omap .nd:hover circle,.omap .nd:focus circle{stroke-width:4}.omap :focus{outline:none}
+.prep{container-type:inline-size}
+#mapsec{order:-1;grid-column:1/-1;margin:0;border-bottom:1px solid var(--line);padding-bottom:8px}#mapsec .row{justify-content:space-between}#mapsec h2{margin:0}
+#mapsec.shut #pmap,#mapsec.shut .key{display:none}#pmap .omap{max-height:400px}.key{margin:0;font-size:13px;color:var(--sub)}
+@container (min-width:1240px){.split{grid-template-columns:200px minmax(0,1fr) minmax(360px,34%)}#mapsec{order:0;grid-column:auto;position:sticky;top:calc(var(--top) + 16px);border:0}#mapsec #mapb{display:none}#mapsec.shut #pmap,#mapsec.shut .key{display:block}#pmap .omap{max-height:calc(100vh - 260px)}}
+.frow .side2{display:grid;gap:6px}

@@ -100,7 +100,7 @@ function listHtml() {
 function detailHtml(r) {
   if (!r) return V.made ? `<div class="dhead"><h2>공통 설정</h2><span class="st">층 설정에서 자동으로 만듭니다</span></div>${V.made.text ? `<pre class="made">${esc(V.made.text)}</pre>` : ''}` : '';
   const st = stOf(r), tab = (m, n) => `<button class="mini" data-mode="${m}" aria-pressed="${mode === m}">${n}</button>`;
-  if (mode === 'form') { if (F?.key !== r.key || F.base !== r.text) F = makeForm(r); } else F = null;
+  if (mode === 'form') { if (F?.key !== r.key || F.base !== r.text) F = makeForm(r, dirty?.key === r.key ? dirty.text : null); } else F = null;
   return `<div class="dhead"><h2>${esc(title(r.key))}</h2><span>${esc(r.sum)}</span><span class="st ${st[0]}">${st[1]}</span></div>
     ${r.key === 'skeleton:?' && V.owners.length > 1 ? `<div class="row" style="margin-bottom:8px">붙일 층: ${V.owners.map(o => `<button class="mini" data-assign="${esc(o)}">${esc(o)}</button>`).join('')}</div>` : ''}
     <div class="row bar"><div class="tabs">${r.tree ? tab('tree', '골격') : tab('form', '양식')}${tab('text', 'JSON')}${tab('ver', '이전 판')}</div>
@@ -119,7 +119,7 @@ function drawDetail() {
   const code = $('code'), it = V.items.find(i => i.key === open);
   if (code && it) {
     code.value = dirty?.key === open ? dirty.text : it.text;
-    code.oninput = () => { dirty = code.value === it.text ? null : {key: open, text: code.value}; live(code.value); buttons(); };
+    code.oninput = () => { dirty = code.value === it.text ? null : {key: open, text: code.value}; live(code.value); buttons(); mapSoon(); };
     live(code.value);
   }
   if (mode === 'ver' && it && (vers?.key !== open || vers.sha !== V.sha)) loadVers();
@@ -139,11 +139,12 @@ function formable(key, d) {
   return kindOf(key) === 'common' ? objs(d.parent_pairs) && strs(d.null_markers) :
     (d.categories === undefined || (isObj(d.categories) && Object.values(d.categories).every(v => typeof v === 'string'))) && strs(d.uses) && strs(d.relations) && objs(d.relation_patterns);
 }
-function makeForm(it) {
-  const d = parse(it.text), k = kindOf(it.key);
+// 저장하지 않은 글(JSON에서 고치다 넘어온 것)이 있으면 그것으로 양식을 채운다. saved는 저장된 글이다
+function makeForm(it, text) {
+  const d = parse(text ?? it.text), k = kindOf(it.key), saved = parse(it.text);
   if (!k || !formable(it.key, d)) return {key: it.key, base: it.text, off: true};
-  return k === 'common' ? {key: it.key, base: it.text, kind: k, d, pairs: (d.parent_pairs || []).map(p => ({...p})), nulls: (d.null_markers || []).join(', ')} :
-    {key: it.key, base: it.text, kind: k, d, ver: d.config_version ?? '', cats: Object.entries(d.categories || {}).map(([name, def]) => ({name, def, was: name})),
+  return k === 'common' ? {key: it.key, base: it.text, kind: k, d, saved, pairs: (d.parent_pairs || []).map(p => ({...p})), nulls: (d.null_markers || []).join(', ')} :
+    {key: it.key, base: it.text, kind: k, d, saved, ver: d.config_version ?? '', cats: Object.entries(d.categories || {}).map(([name, def]) => ({name, def, was: name})),
      uses: [...(d.uses || [])], rels: (d.relation_patterns || []).map(r => ({...r}))};
 }
 // 양식 → 글. 양식에 없는 칸과 칸의 차례는 그대로다
@@ -172,7 +173,7 @@ const allCats = () => { const s = new Set(); V.items.forEach(i => { const d = pa
 const opts = (list, cur) => [...new Set(['', ...list, cur || ''])].map(c => `<option value="${esc(c)}" ${c === (cur || '') ? 'selected' : ''}>${c ? esc(c) : '고르세요'}</option>`).join('');
 const rowsOf = t => Math.min(8, Math.max(2, Math.ceil(String(t || '').length / 54)));
 function formHtml() {
-  if (F.off) return '<p>이 내용은 양식으로 보일 수 없는 꼴입니다. JSON에서 고쳐 주세요.</p>';
+  if (F.off) return '<p>JSON 형식이 깨졌거나 양식으로 보일 수 없는 꼴입니다. JSON에서 고쳐 주세요.</p>';
   const rest = Object.keys(F.d).filter(k => !k.startsWith('_') && !FORMED[F.kind].includes(k));
   const tail = `${rest.length ? `<p class="rest">JSON에서 고치는 칸: ${esc(rest.join(', '))}</p>` : ''}<p class="err" id="ferr" role="alert"></p>
     <div class="row savebar"><button class="go" id="save">저장</button>${F.key.startsWith('config:') && V.items.find(i => i.key === F.key).state !== 'new' ? '' : `<button data-drop="${esc(F.key)}">빼기</button>`}</div>`;
@@ -182,7 +183,7 @@ function formHtml() {
       ${F.pairs.length ? '<div class="frow pr hd"><span>아래 종류</span><span>위 종류</span><span>관계 이름</span><span>관계의 방향</span><span></span></div>' : '<p>아직 없습니다.</p>'}
       ${F.pairs.map((p, i) => `<div class="frow pr"><select data-f="pl:${i}" aria-label="아래 종류">${opts(cs, p.lower)}</select><select data-f="pu:${i}" aria-label="위 종류">${opts(cs, p.upper)}</select>
         <input type="text" data-f="pr:${i}" aria-label="관계 이름" value="${esc(p.rel || '')}"><select data-f="ps:${i}" aria-label="관계의 방향"><option value="lower" ${p.src !== 'upper' ? 'selected' : ''}>아래에서 위로</option><option value="upper" ${p.src === 'upper' ? 'selected' : ''}>위에서 아래로</option></select>
-        <button class="mini" data-fdel="pair:${i}">빼기</button><textarea data-f="pt:${i}" aria-label="뜻" rows="${rowsOf(p['정의문'])}" placeholder="이 관계의 뜻">${esc(p['정의문'] || '')}</textarea></div>`).join('')}
+        <button class="mini" data-fdel="pair:${i}">빼기</button><textarea data-f="pt:${i}" aria-label="뜻" rows="${rowsOf(p['정의문'])}" placeholder="이 관계의 뜻">${esc(p['정의문'] || '')}</textarea>${V.llm ? `<button class="mini" data-def="pair:${i}" title="LLM이 뜻의 초안을 씁니다">초안</button>` : ''}</div>`).join('')}
       <button class="mini" data-fadd="pair">위아래 관계 더하기</button>
       <h3>빈 값으로 보는 표시</h3><input type="text" data-f="nm" aria-label="빈 값으로 보는 표시" value="${esc(F.nulls)}" placeholder="쉼표로 나눠 적습니다">${tail}</div>`;
   }
@@ -191,7 +192,7 @@ function formHtml() {
   return `<div class="form"><div class="frow two"><span>정보층</span><b>${esc(F.d.layer ?? '')}</b><span>판</span><input type="text" data-f="ver" aria-label="판" value="${esc(F.ver)}"></div>
     <h3>이 층이 정하는 종류</h3>
     ${F.cats.length ? '<div class="frow ct hd"><span>이름</span><span>정의</span><span></span></div>' : '<p>아직 없습니다.</p>'}
-    ${F.cats.map((c, i) => `<div class="frow ct"><input type="text" data-f="cn:${i}" aria-label="종류 이름" value="${esc(c.name)}"><textarea data-f="cd:${i}" aria-label="정의" rows="${rowsOf(c.def)}">${esc(c.def)}</textarea><button class="mini" data-fdel="cat:${i}">빼기</button></div>`).join('')}
+    ${F.cats.map((c, i) => `<div class="frow ct"><input type="text" data-f="cn:${i}" aria-label="종류 이름" value="${esc(c.name)}"><textarea data-f="cd:${i}" aria-label="정의" rows="${rowsOf(c.def)}">${esc(c.def)}</textarea><span class="side2"><button class="mini" data-fdel="cat:${i}">빼기</button>${V.llm ? `<button class="mini" data-def="cat:${i}" title="LLM이 정의의 초안을 씁니다">초안</button>` : ''}</span></div>`).join('')}
     <button class="mini" data-fadd="cat">종류 더하기</button>
     <h3>다른 층에서 빌려 쓰는 종류</h3>
     ${others.length ? `<div class="uses">${others.map(c => `<label><input type="checkbox" data-f="use:${esc(c)}" ${F.uses.includes(c) ? 'checked' : ''}>${esc(c)}</label>`).join('')}</div>` : '<p>다른 층에 종류가 없습니다.</p>'}
@@ -199,7 +200,7 @@ function formHtml() {
     ${F.rels.length ? '<div class="frow rl hd"><span>앞</span><span>관계 이름</span><span>뒤</span><span></span><span></span></div>' : '<p>아직 없습니다.</p>'}
     ${F.rels.map((r, i) => `<div class="frow rl"><select data-f="rs:${i}" aria-label="앞 종류">${opts(ends, r.src)}</select><input type="text" data-f="rr:${i}" aria-label="관계 이름" value="${esc(r.rel || '')}"><select data-f="rd:${i}" aria-label="뒤 종류">${opts(ends, r.dst)}</select>
       <label><input type="checkbox" data-f="ry:${i}" ${r.symmetric ? 'checked' : ''}>방향 없음</label><button class="mini" data-fdel="rel:${i}">빼기</button>
-      <textarea data-f="rt:${i}" aria-label="뜻" rows="${rowsOf(r['정의문'])}" placeholder="이 관계의 뜻">${esc(r['정의문'] || '')}</textarea></div>`).join('')}
+      <textarea data-f="rt:${i}" aria-label="뜻" rows="${rowsOf(r['정의문'])}" placeholder="이 관계의 뜻">${esc(r['정의문'] || '')}</textarea>${V.llm ? `<span></span><button class="mini" data-def="rel:${i}" title="LLM이 뜻의 초안을 씁니다">초안</button>` : ''}</div>`).join('')}
     <button class="mini" data-fadd="rel">관계 더하기</button>
     ${named.length ? `<p class="rest">이름만 적어 둔 관계: ${esc(named.join(', '))}</p>` : ''}${tail}</div>`;
 }
@@ -214,12 +215,64 @@ function formSet(el) {
   else if (f[0] === 'p') F.pairs[i][{pl: 'lower', pu: 'upper', pr: 'rel', ps: 'src', pt: '정의문'}[f]] = v;
   formDirty();
 }
-function formDirty() { const b = build(), same = b.text && JSON.stringify(parse(b.text)) === JSON.stringify(F.d); dirty = same ? null : {key: F.key, text: b.text || ''}; if ($('ferr')) $('ferr').textContent = ''; buttons(); }
+function formDirty() { const b = build(), same = b.text && JSON.stringify(parse(b.text)) === JSON.stringify(F.saved); dirty = same ? null : {key: F.key, text: b.text || ''}; if ($('ferr')) $('ferr').textContent = ''; buttons(); mapSoon(); }
 function formList(add, del) {
   if (add === 'cat') F.cats.push({name: '', def: ''}); if (add === 'rel') F.rels.push({src: '', rel: '', dst: '', symmetric: false, '정의문': ''}); if (add === 'pair') F.pairs.push({lower: '', upper: '', rel: '', src: 'lower', '정의문': ''});
   if (del) { const [w, i] = del.split(':'); ({cat: F.cats, rel: F.rels, pair: F.pairs})[w].splice(+i, 1); }
-  formDirty(); drawDetail();
+  formDirty(); drawDetail(); drawMap();
   if (add) { const rows = document.querySelectorAll(`.frow.${({cat: 'ct', rel: 'rl', pair: 'pr'})[add]}:not(.hd)`); rows[rows.length - 1]?.querySelector('input,select')?.focus(); }
+}
+
+// ---------------------------------------------------------------- 온톨로지 맵 — 지금 적힌 설정(저장하지 않은 양식 포함)으로 그린다. 적용된 것에 없으면 「새」
+// 글들 `{열쇠: 내용}` → 종류와 관계. from은 그것이 적힌 항목이다
+function mapOf(ds) {
+  const kinds = [], lines = [], kind = (name, layer, from) => { if (name && !kinds.some(k => k.name === name)) kinds.push({name, layer, from}); }, line = (src, rel, dst, from) => { if (src && rel && dst && !lines.some(x => x.src === src && x.rel === rel && x.dst === dst)) lines.push({src, rel, dst, from}); };
+  const pairs = (ps, from) => (Array.isArray(ps) ? ps : []).forEach(p => isObj(p) && (p.src === 'upper' ? line(p.upper, p.rel, p.lower, from) : line(p.lower, p.rel, p.upper, from)));
+  const cfg = Object.entries(ds).filter(([k, d]) => k.startsWith('config:') && isObj(d));
+  cfg.forEach(([k, d]) => Object.keys(isObj(d.categories) ? d.categories : {}).forEach(c => kind(c, k.slice(7), k)));
+  cfg.forEach(([k, d]) => { const s = isObj(d.skeleton) ? d.skeleton : null; if (!s?.category) return; kind(s.category, k.slice(7), k); Object.values(isObj(s.relations) ? s.relations : {}).forEach(r => line(s.category, r, s.category, k)); });
+  cfg.forEach(([k, d]) => { (Array.isArray(d.relation_patterns) ? d.relation_patterns : []).forEach(r => isObj(r) && line(r.src, r.rel, r.dst, k)); if (isObj(d.common)) pairs(d.common.parent_pairs, k); });
+  if (isObj(ds.common)) pairs(ds.common.parent_pairs, 'common');
+  return {kinds, lines, layers: cfg.map(([k]) => k.slice(7))};
+}
+// 양식에서 고치는 중인 것. 빈 칸이 있어도 그릴 수 있는 만큼 그린다
+const formNow = () => !F || F.off ? null : F.kind === 'common' ? {...F.d, parent_pairs: F.pairs} : {...F.d, categories: Object.fromEntries(F.cats.filter(c => c.name.trim()).map(c => [c.name.trim(), c.def])), relation_patterns: F.rels};
+function drawMap() {
+  if (!V || !$('pmap')) return;
+  const now = {}, was = {};
+  V.items.forEach(i => { now[i.key] = dirty?.key === i.key && mode === 'text' ? parse(dirty.text) ?? parse(i.text) : parse(i.text); const w = i.state === 'applied' ? i.text : i.was; if (w != null) was[i.key] = parse(w); });
+  if (F && !F.off && now[F.key]) now[F.key] = formNow();
+  const m = mapOf(now), old = V.applied ? mapOf(was) : null, has = (a, f) => !old || a.some(f);
+  m.kinds.forEach(k => { k.n = has(old?.kinds, o => o.name === k.name) ? 1 : 0; });
+  m.lines.forEach(x => { x.n = has(old?.lines, o => o.src === x.src && o.rel === x.rel && o.dst === x.dst) ? 1 : 0; });
+  const fresh = m.kinds.filter(k => !k.n).length + m.lines.filter(x => !x.n).length;
+  $('mapsec').hidden = !m.kinds.length;
+  $('mapkey').textContent = fresh ? `빈 원과 점선 ${fresh}개는 아직 적용하지 않은 것입니다.` : '';
+  OMap.draw($('pmap'), {...m, plan: true}, (what, v) => {                    // 누르면 그것이 적힌 설정으로 간다
+    const from = what === 'k' ? m.kinds.find(k => k.name === v)?.from : m.lines.find(x => [x.src, x.rel, x.dst].join('|') === v)?.from;
+    if (!from || from === open || !V.items.some(i => i.key === from) || !leave()) return;
+    dirty = null; node = ''; open = from; mode = 'form'; render();
+  });
+}
+let mapT = 0;
+const mapSoon = () => { clearTimeout(mapT); mapT = setTimeout(drawMap, 250); };
+
+// ---------------------------------------------------------------- 설명 초안 — LLM이 쓰고, 사람이 보고 넣는다
+async function defAsk(spec) {
+  const [w, i] = spec.split(':'), row = ({cat: F.cats, rel: F.rels, pair: F.pairs})[w][+i], now = {};
+  V.items.forEach(x => { now[x.key] = x.key === F.key ? formNow() : parse(x.text); });
+  const defs = Object.entries(now).filter(([k, d]) => k.startsWith('config:') && isObj(d)).flatMap(([k, d]) => Object.entries(isObj(d.categories) ? d.categories : {}).map(([n, t]) => ({'이름': n, '정보층': k.slice(7), '정의': typeof t === 'string' ? t : ''})));
+  const rels = Object.entries(now).flatMap(([k, d]) => !isObj(d) ? [] : k === 'common' ? (d.parent_pairs || []).map(p => ({'앞': p.src === 'upper' ? p.upper : p.lower, '관계': p.rel, '뒤': p.src === 'upper' ? p.lower : p.upper, '뜻': p['정의문'] || ''})) : (d.relation_patterns || []).map(r => ({'앞': r.src, '관계': r.rel, '뒤': r.dst, '뜻': r['정의문'] || ''})));
+  const t = w === 'cat' ? {'무엇': '종류', '이름': row.name.trim(), '정보층': F.d.layer || ''} : w === 'rel' ? {'무엇': '관계', '앞': row.src, '관계': (row.rel || '').trim(), '뒤': row.dst, '방향 없음': !!row.symmetric} :
+    {'무엇': '관계', '앞': row.src === 'upper' ? row.upper : row.lower, '관계': (row.rel || '').trim(), '뒤': row.src === 'upper' ? row.lower : row.upper};
+  if (w === 'cat' ? !t['이름'] : !(t['앞'] && t['관계'] && t['뒤'])) { $('ferr').textContent = w === 'cat' ? '종류의 이름을 먼저 적어 주세요.' : '관계의 앞, 이름, 뒤를 먼저 채워 주세요.'; return; }
+  const d = await post('define', {target: t, kinds: defs.filter(x => x['이름'] !== t['이름']), relations: rels.filter(x => !(x['앞'] === t['앞'] && x['관계'] === t['관계'] && x['뒤'] === t['뒤']))}, '초안을 쓰는 중입니다.');
+  llmPanel();
+  if (!d?.ok) { $('ferr').textContent = d?.why || ''; return; }
+  const name = w === 'cat' ? t['이름'] : `${t['앞']} ${t['관계']} ${t['뒤']}`;
+  if (!await dlg(`${name}: LLM이 쓴 초안`, `<p style="white-space:pre-wrap">${esc(d.out.text)}</p>`, '이 글 넣기')) return;
+  if (w === 'cat') row.def = d.out.text; else row['정의문'] = d.out.text;
+  formDirty(); drawDetail();
 }
 
 // ---------------------------------------------------------------- 저장하기 전에 바뀌는 곳을 보이고, 이전 판으로 되돌린다
@@ -244,7 +297,7 @@ async function saveAsk(key, text, what, head, lines) {
   const ch = a && b && !it.tree ? changes(a, b) : null;
   const body = lines ? diffs({[key]: lines}) : ch ? (ch.length ? chHtml(ch) : '<p>뜻은 그대로이고 적힌 모양만 바뀝니다.</p>') : b ? '' : '<p>JSON 형식이 깨져 있습니다. 저장은 되지만 검사에서 걸립니다.</p>';
   if (!await dlg(head || `${title(key)}: 이렇게 바뀝니다`, body, head ? '이 판으로 되돌리기' : '저장')) return false;
-  const d = await post('save', {key, text, what}, '저장하는 중');
+  const d = await post('save', {key, text, what, base: it.text}, '저장하는 중');
   if (d?.ok) { dirty = null; F = null; vers = null; render(); if (!V.need.length && V.dirty) check(); return true; }
   fail(d); return false;
 }
@@ -286,7 +339,7 @@ function render() {
   const f = $('facts');
   f.hidden = !V.applied;
   if (V.applied) f.innerHTML = `<h2>적용된 것</h2>${nums(V.applied, V.docs)}
-    <div class="row"><a class="go" href="/ingest">문서 인입으로</a><a href="/">메인에서 보기</a>${V.dirty ? '<span class="st">고치던 내용은 아직 적용되지 않았습니다.</span>' : ''}</div>`;
+    <div class="row"><a class="go" href="/ingest">문서 인입으로</a>${V.dirty ? '<span class="st">고치던 내용은 아직 적용되지 않았습니다.</span>' : ''}</div>`;
   if (!V.items.some(i => i.key === open) && !(open === MADE && V.made)) {       // 늘 하나는 열려 있다: 고칠 곳이 있는 것, 없으면 골격
     const s = V.items.find(i => problemsOf(i.key).length) || V.items.find(i => i.tree) || V.items[0];
     open = s?.key || null; mode = s ? modeOf(s.key) : 'form';
@@ -306,7 +359,7 @@ function render() {
       ${p.docs ? `<div class="problem warn"><b>이미 넣은 문서가 ${p.docs}건 있습니다.</b>${p.impact.map(esc).join('<br>') || '문서를 다시 읽을 필요는 없습니다.'}</div>` : ''}</div>`);
   }
   $('result').innerHTML = out.join('');
-  talk(); buttons();
+  drawMap(); talk(); buttons();
 }
 
 // ---------------------------------------------------------------- 넣기
@@ -366,7 +419,16 @@ document.querySelector('main').onclick = async e => {
   else if (b.dataset.fold) { document.querySelectorAll('.treebox details').forEach(d => { d.open = b.dataset.fold === '0'; d.open ? shut.delete(d.dataset.path) : shut.add(d.dataset.path); }); }
   else if (b.dataset.file) save(fileOf(b.dataset.file), dirty?.key === b.dataset.file ? dirty.text : V.items.find(i => i.key === b.dataset.file).text);
   else if (b.dataset.help) { if (!leave()) return; dirty = null; const text = `이 문제를 어떻게 고치면 되는지 알려 주고, 고칠 수 있으면 고칠 안을 보여 줘. ${b.dataset.help}`; $('log').scrollIntoView({block: 'nearest'}); talkDo('ask', {text}, {text, say: '걸린 곳을 보고 있습니다.'}); }
-  else if (b.dataset.mode) { if (!leave()) return; dirty = null; mode = b.dataset.mode; render(); }
+  else if (b.dataset.mode) {
+    const to = b.dataset.mode, pair = m => m === 'form' || m === 'text';
+    if (to === mode) return;
+    if (pair(mode) && pair(to) && dirty?.key === open) {                    // 양식과 JSON은 같은 글이다. 저장하지 않은 것도 그대로 넘어간다
+      if (mode === 'form' && !F.off) { const t = build(); if (t.err) { $('ferr').textContent = t.err; return; } dirty = {key: open, text: t.text}; }
+      mode = to; F = null; drawDetail(); return;
+    }
+    if (!leave()) return; dirty = null; mode = to; render();
+  }
+  else if (b.dataset.def) defAsk(b.dataset.def);
   else if (b.dataset.go) { if (dirty && dirty.key !== b.dataset.go && !leave()) return; if (dirty?.key !== b.dataset.go) dirty = null; goLine(b.dataset.go, +b.dataset.line); }
   else if (b.dataset.assign) { const d = await post('assign', {layer: b.dataset.assign}); render(); fail(d); }
   else if (b.dataset.drop) { if (!confirm(`${title(b.dataset.drop)}을(를) 뺄까요?`)) return; dirty = null; const d = await post('drop', {key: b.dataset.drop}); open = null; render(); fail(d); }
@@ -440,6 +502,8 @@ $('clear').onclick = async () => { if (confirm('대화를 지울까요? 고친 �
 
 $('detail').addEventListener('input', e => { if (e.target.dataset.f) formSet(e.target); });
 $('detail').addEventListener('change', e => { if (e.target.dataset.f && /^(cn|use|rs|rd|pl|pu)/.test(e.target.dataset.f)) { formSet(e.target); setTimeout(() => { const a = document.activeElement?.dataset?.f; drawDetail(); if (a) document.querySelector(`[data-f="${CSS.escape(a)}"]`)?.focus(); }, 0); } });
+$('mapb').onclick = () => { const s = $('mapsec').classList.toggle('shut'); $('mapb').textContent = s ? '펴기' : '접기'; try { localStorage.setItem('pmap', s ? 'shut' : ''); } catch { /* 저장하지 못해도 접힌다 */ } };
+try { if (localStorage.getItem('pmap') === 'shut') $('mapb').click(); } catch { /* 펴 둔다 */ }
 window.onbeforeunload = e => { if (dirty) e.preventDefault(); };
 (async () => {
   try {
