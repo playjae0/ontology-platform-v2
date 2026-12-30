@@ -153,7 +153,7 @@ class Main:
             raise Refused("아직 준비가 끝나지 않았습니다. 준비 화면에서 먼저 적용해 주세요.")
         facts = {"수": v["counts"], "종류": [{"이름": k["name"], "정보층": k["layer"], "노드": k["n"], "관계": k["rels"]} for k in v["kinds"]],
                  "관계": [{"무엇이": x["src"], "관계": x["rel"], "무엇에": x["dst"], "이어진 수": x["n"]} for x in v["lines"]],
-                 "문서": [{"이름": d["name"], "양식": d.get("form") or "", "상태": "양식 등록 필요" if d.get("need") else f"{d['put']['rows']}행 가운데 {d['put']['in']}행 들어감" if d.get("put") else "아직 넣지 않음",
+                 "문서": [{"이름": d["name"], "양식": d.get("form") or "", "상태": "양식 등록 필요" if d.get("need") else f"산문, 목차를 정한 시트 {d['prose']['ok']}/{d['prose']['all']}" if d.get("prose") else f"{d['put']['rows']}행 가운데 {d['put']['in']}행 들어감" if d.get("put") else "아직 넣지 않음",
                          "확인할 것": d.get("later") or 0} for d in v["docs"][:200]]}
         past = [{"role": "user" if m["who"] == "me" else "assistant", "content": m["text"]} for m in self.chat() if not m.get("bad")][-self.P.settings()["chat_turns"]:]
         self._say(who="me", text=text)

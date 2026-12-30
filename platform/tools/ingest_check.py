@@ -343,7 +343,68 @@ def t_first(root):
     assert r.r.view(DOC)["back"] and not r.r.view(DOC)["form"].get("base")
 
 
-TESTS = [t_main, t_folder, t_first, t_ahead, t_decide, t_variant, t_read, t_put, t_empty, t_learn, t_undo, t_fail, t_guard, t_talk]
+def t_prose(root):
+    """산문: 목차의 고침과 자르기는 엔진으로 하고(LLM 없음), 정한 것은 잠기고, 되돌리면 앞의 조각이 그대로 나온다. LLM의 답 자리에는 지어낸 목차를 넣는다."""
+    c = Case(root, [["노칭", "폭", "80", None]])
+    name, I = "글.xlsx", c.i
+    body = lambda k: [[f"{k}에 대한 지어낸 설명 {i}번째 줄이다. 길이를 채우려고 조금 길게 적는다."] for i in range(3)]                  # noqa: E731
+    rows = [["1. 가장치"], ["1.1 가하나"], *body("가하나"), ["1.2 가둘"], *body("가둘"), ["2. 나장치"], ["2.1 나하나"], *body("나하나"), ["2.2 나둘"], *body("나둘"), ["확인란"]]
+    I.add(name, RC.xlsx(rows, []))
+    v = I.view(name)
+    assert v["no"] and v["no"]["like"] != "table" and not v.get("prose"), v["no"]
+    sheet = I.grid(name)["sheets"][0]["name"]
+    H = lambda r, up, cut: {"row": r, "up": up, "role": "node", "name": None, "cut": cut}                                           # noqa: E731
+    tree = {"head": None, "ignore": [19], "heads": [H(1, None, False), H(2, 1, True), H(6, 1, True), H(10, None, False), H(11, 10, True), H(15, 10, True)]}
+    real = I.work
+
+    def work(act, n, **kw):
+        if act == "sheets":
+            return {"sheets": [{"name": sheet, "role": "read", "sure": True, "why": None}]}
+        if act == "outline":
+            return {"lines": [], "why": {}, **real("change", n, tool=kw["tool"], log=kw["log"], sheet=sheet, tree=tree, ops=[], more=[])}
+        return real(act, n, **kw)
+    I.work, I.prose._llm = work, lambda: None
+    was = c.files()
+    I.prose.start(name)
+    I.prose.outline(name, sheet)
+    S = lambda: I.view(name)["prose"]["read"][sheet]                                                                               # noqa: E731
+    a = S()
+    cut = lambda s: [(p["from"], p["to"], p["path"]) for p in s["pieces"]]                                                         # noqa: E731
+    assert cut(a) == [(3, 5, [1, 2]), (7, 9, [1, 6]), (12, 14, [10, 11]), (16, 18, [10, 15])], cut(a)
+    assert a["small"] and a["best"] is None or a["best"] == 1, (a["small"], a["best"])
+    I.prose.edit(name, sheet, [{"do": "cutlevel", "level": 1}])
+    b = S()
+    assert [p[2] for p in cut(b)] == [[1], [10]] and [x["on"] for x in b["cuts"]] == [True, False], cut(b)
+    I.prose.edit(name, sheet, [{"do": "body", "row": 6}, {"do": "unskip", "row": 19}])
+    assert 6 not in {h["row"] for h in S()["tree"]["heads"]} and cut(S())[-1][1] == 19, cut(S())
+    for ops, say in (([{"do": "up", "row": 2, "up": 11}], "앞에 있는 제목"), ([{"do": "cut", "row": 3, "on": True}], "제목이 아니라서"), ([{"do": "role", "row": 999, "role": "node"}], "없습니다")):
+        bad(lambda: I.prose.edit(name, sheet, ops), say)
+    I.prose.undo(name, sheet)
+    assert cut(S()) == cut(b)
+    I.prose.edit(name, sheet, [{"do": "skip", "row": 10}])                                                                       # 제목을 빼면 그 아래 글도 함께
+    assert [p[2] for p in cut(S())] == [[1]] and S()["tree"]["ignore"] == list(range(10, 20)), S()["tree"]
+    I.prose.undo(name, sheet)
+    I.prose.undo(name, sheet)
+    assert cut(S()) == cut(a) and S()["undo"] == 0
+    I.prose.fix(name, sheet, True)
+    bad(lambda: I.prose.edit(name, sheet, [{"do": "cutlevel", "level": 1}]), "다시 고치기")
+    bad(lambda: I.prose.stop(name), "정한 목차")
+    assert I.line(name)["prose"] == {"all": 1, "ok": 1} and c.files() == was, "산문을 읽고 고쳤는데 골격이나 등록부가 바뀌었다"
+    I.prose.fix(name, sheet, False)
+    I.prose.stop(name)
+    assert I.view(name)["no"], "산문을 그만두면 처음으로 돌아간다"
+
+
+def bad(fn, say):
+    try:
+        fn()
+    except IG.Refused as e:
+        assert say in str(e), e
+    else:
+        raise AssertionError(f"막아야 하는 일이 되었다: {say}")
+
+
+TESTS = [t_prose, t_main, t_folder, t_first, t_ahead, t_decide, t_variant, t_read, t_put, t_empty, t_learn, t_undo, t_fail, t_guard, t_talk]
 
 
 def main():

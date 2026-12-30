@@ -4,8 +4,8 @@
 const Docs = (() => {
   let at = null, q = '', st = '', naming = null, K = null;                // at: 보는 폴더(null 모두, '' 폴더 밖), naming: 이름을 적는 중 {of: 폴더, was: 고치면 지금 이름}
   const under = (v, f) => (v + '/').startsWith(f + '/'), leaf = f => f.split('/').at(-1), say = f => f.replaceAll('/', ' › '), inside = (d, f) => f === null || (f ? under(d.at, f) : !d.at);
-  const sel = new Set(), shut = new Set(), STATE = {need: '양식 등록 필요', none: '아직 넣지 않음', part: '일부 들어감', all: '모두 들어감', later: '확인할 것 있음'};
-  const state = d => !d.put ? d.need ? 'need' : 'none' : d.put.in < d.put.rows ? 'part' : 'all', kind = dt => K?.find(t => t.dt === dt)?.kind || dt || '';
+  const sel = new Set(), shut = new Set(), STATE = {need: '양식 등록 필요', prose: '산문, 목차 정하는 중', none: '아직 넣지 않음', part: '일부 들어감', all: '모두 들어감', later: '확인할 것 있음'};
+  const state = d => d.prose ? 'prose' : !d.put ? d.need ? 'need' : 'none' : d.put.in < d.put.rows ? 'part' : 'all', kind = dt => K?.find(t => t.dt === dt)?.kind || dt || '';
   const shown = () => V.docs.filter(d => inside(d, at) && (!q || d.name.toLowerCase().includes(q.toLowerCase())) && (!st || (st === 'later' ? d.later : state(d) === st)));
   const load = () => { if (!K) { K = []; fetch('/api/schemas', {cache: 'no-store'}).then(r => r.json()).then(d => { K = d.types || []; if (!V.name) { side(); list(); } }).catch(() => {}); } };
 
@@ -29,7 +29,7 @@ const Docs = (() => {
     if (!L.length) return `<p class="sub">${q || st ? '조건에 맞는 문서가 없습니다.' : at ? '빈 폴더입니다. 다른 폴더의 문서를 왼쪽의 폴더 이름 위로 끌어 놓으세요.' : '문서가 없습니다.'}</p>`;
     const move = sel.size ? `<b>${sel.size}개 고름</b><label>옮길 폴더 <select id="moveto"><option value="*">고르세요</option>${V.folders.filter(f => f !== at).map(f => `<option value="${esc(f)}">${esc(say(f))}</option>`).join('')}${at === '' ? '' : '<option value="">폴더 밖으로</option>'}</select></label>${V.folders.length ? '' : '<span class="sub">먼저 왼쪽에서 폴더를 만드세요.</span>'}` : '<span class="sub">문서를 폴더로 옮기려면 왼쪽 칸을 고르거나, 줄을 폴더로 끌어 놓으세요.</span>';
     return `<div class="moving">${move}</div><table class="list docs"><thead><tr><th><input type="checkbox" data-allsel="1" aria-label="보이는 문서 모두 고르기" ${sel.size === L.length ? 'checked' : ''}></th><th>문서</th><th>양식</th><th>상태</th><th>올린 날</th></tr></thead><tbody>${L.map(d => { const s = state(d); return `<tr draggable="true" data-doc="${esc(d.name)}"><td><input type="checkbox" data-sel="${esc(d.name)}" aria-label="${esc(d.name)} 고르기" ${sel.has(d.name) ? 'checked' : ''}></td>
-      <td><button type="button" class="lnk" data-open="${esc(d.name)}">${esc(d.name)}</button>${d.at && d.at !== at ? `<small>${esc(say(d.at))}</small>` : ''}</td><td>${esc(kind(d.form))}</td><td><span class="${s === 'need' ? 'badtx' : s === 'all' ? 'ok' : ''}">${d.put ? `${d.put.rows}행 가운데 ${d.put.in}행 들어감` : STATE[s]}</span>${d.later ? `<small>확인할 것 ${d.later}</small>` : ''}</td><td class="sub">${esc(d.up)}</td></tr>`; }).join('')}</tbody></table>`;
+      <td><button type="button" class="lnk" data-open="${esc(d.name)}">${esc(d.name)}</button>${d.at && d.at !== at ? `<small>${esc(say(d.at))}</small>` : ''}</td><td>${esc(kind(d.form))}</td><td><span class="${s === 'need' ? 'badtx' : s === 'all' ? 'ok' : ''}">${d.put ? `${d.put.rows}행 가운데 ${d.put.in}행 들어감` : d.prose ? `산문, 목차 ${d.prose.ok}/${d.prose.all} 시트 정함` : STATE[s]}</span>${d.later ? `<small>확인할 것 ${d.later}</small>` : ''}</td><td class="sub">${esc(d.up)}</td></tr>`; }).join('')}</tbody></table>`;
   }
   const list = () => { const D = $('docrows'); if (D) D.innerHTML = rows(); };
 

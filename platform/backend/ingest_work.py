@@ -70,8 +70,14 @@ def choose(file):
                "unsupported": "읽을 수 없는 형식입니다."}.get(sel["status"], "등록한 양식 가운데 맞는 것이 없습니다.")
         return None, {"why": why, "raw": _plain(sel.get("reason"))}
     if not sel.get("sheet"):
-        return None, {"why": "표로 읽는 양식이 아닙니다. 산문 문서를 넣는 것은 아직 만들지 않았습니다.", "raw": str(sel.get("reason") or "")}
+        return None, {"why": "표로 읽는 양식이 아닙니다.", "raw": str(sel.get("reason") or "")}
     return sel, None
+
+
+def form_like(file):
+    """표인가 글인가 — 엔진의 형태 판정(table, prose, 모르면 None. 모양만 본다. LLM 없음). 정하는 것은 사람이다."""
+    from cli.ingest_select import form_of
+    return (form_of(file) or {}).get("verdict")
 
 
 def near(file):
@@ -303,7 +309,7 @@ def read(job):
     nodes = tree()
     sel, no = choose(job["file"])
     if no:
-        return {"form": None, "no": {**no, "near": near(job["file"]) if Path(job["file"]).suffix.lower() in (".xlsx", ".xlsm") else []}, "tree": nodes}
+        return {"form": None, "no": {**no, "like": form_like(job["file"]), "near": near(job["file"]) if Path(job["file"]).suffix.lower() in (".xlsx", ".xlsm") else []}, "tree": nodes}
     sug, part = tagger.suggest_doc_coord(Path(job["file"]).name, doc_coord._nodes(), sheets=[sel["sheet"]])
     coord = job["coord"] if "coord" in job else sug
     if coord and coord not in {n["id"] for n in nodes}:

@@ -42,7 +42,7 @@ async function upload(files) {                                           // 하�
 
 // ---------------------------------------------------------------- 그리기
 function render() {
-  setup(); tools(); sheet(); side(); chat();
+  if (V.prose) Prose.render(); else { Prose.off(); setup(); tools(); sheet(); side(); chat(); }
   $('notice').innerHTML = busy ? `<div class="run">${esc(busy)}</div>` : note ? `<div class="problem" role="alert"><b>${esc(note)}</b></div>` : '';
   document.querySelectorAll('main button,aside button,main select').forEach(b => { if (busy) b.disabled = true; });
 }
@@ -67,7 +67,7 @@ function how() {
   const D = $('dlg');
   D.innerHTML = `<div class="pickbox"><div class="top"><h2>문서를 넣는 방법</h2>${B('data-close="1"', '닫기')}</div>
     <h3>표 (엑셀)</h3><ol><li>문서를 올립니다. 등록한 양식과 열 이름이 같으면 바로 읽습니다.</li><li>맞는 양식이 없으면 <b>먼저 양식을 등록합니다.</b> 어느 열이 공정이고 이름이고 값인지 LLM이 찾고 사람이 확인합니다. 양식마다 한 번만 하면 됩니다.<br><span class="sub">종류는 같은데 열 이름만 다르면 「변형」, 처음 보는 종류면 「새 양식」입니다.</span></li><li>골격에 없는 공정 이름을 맞추고 넣습니다.</li></ol>
-    <h3>산문 (엑셀 글, PPT)</h3><p>양식을 등록하지 않습니다. 어느 정보층으로 읽을지만 고릅니다. <span class="sub">아직 만들지 않았습니다.</span></p></div>`;
+    <h3>산문 (엑셀 글, PPT)</h3><ol><li>양식을 등록하지 않습니다. 올린 문서에서 「산문으로 읽기」를 누르면 시트마다 LLM이 목차를 읽습니다.</li><li>어느 단이 노드가 되고 어디서 자르는지 확인하고 정합니다.</li></ol><p class="sub">그다음 단계(노드의 자리, 추출, 넣기)와 PPT는 아직 만들지 않았습니다.</p></div>`;
   D.onclick = e => { if (e.target === D || e.target.closest('[data-close]')) D.close(); }; D.showModal();
 }
 function tools() {
@@ -116,10 +116,11 @@ function noForm(D) {
       <div class="a">${B(`data-roles="${esc(dt)}"`, '역할 보기')}${B(`data-as="${esc(dt)}" data-sheet="${esc(x.sheet)}"`, '이 양식의 변형으로 맞추기', true)}</div>
       <details class="more"><summary>다른 열 보기</summary><dl>${list('이 문서에만 있는 이름', x.new)}${list('등록한 양식에만 있는 이름', x.gone)}</dl></details></div>`; };
   const s = G?.sheets.find(x => x.name === V.no.near[0]?.sheet) || G?.sheets[0];
-  D.innerHTML = `<div class="pickform"><h2>${V.no.near.length ? '맞는 양식이 없습니다. 어떻게 등록할까요?' : '처음 넣는 표입니다. 양식부터 등록합니다.'}</h2>
+  const word = V.no.like !== 'table';                                    // 표로 보이지 않으면 산문을 먼저 권한다
+  D.innerHTML = `<div class="pickform"><h2>${word ? '표로 넣을까요, 글로 읽을까요?' : V.no.near.length ? '맞는 양식이 없습니다. 어떻게 등록할까요?' : '처음 넣는 표입니다. 양식부터 등록합니다.'}</h2>
     <p class="sub">${V.no.near.length ? '종류는 같고 열 이름만 다르면 <b>변형</b>입니다. ' : ''}한 번 등록하면 다음부터 같은 양식은 바로 읽습니다.</p>
-    ${Object.entries(by).map(card).join('')}
-    <div class="card"><div class="t"><b>새 양식으로 등록</b><span class="sub">${V.no.near.length ? '종류가 다르거나, 위 양식에 없는 정보를 넣어야 할 때' : '어느 열이 공정이고 이름이고 값인지 LLM이 찾고 확인합니다'}</span></div><div class="a">${B('data-as=""', '새 양식으로 등록')}</div></div></div>
+    ${word ? Prose.card(true) : ''}${Object.entries(by).map(card).join('')}
+    <div class="card"><div class="t"><b>새 양식으로 등록</b><span class="sub">${V.no.near.length ? '종류가 다르거나, 위 양식에 없는 정보를 넣어야 할 때' : '어느 열이 공정이고 이름이고 값인지 LLM이 찾고 확인합니다'}</span></div><div class="a">${B('data-as=""', '새 양식으로 등록')}</div></div>${word ? '' : Prose.card(false)}</div>
     ${s ? Sheet.html(s) : ''}`;
 }
 async function rolesBox(dt) {
@@ -268,10 +269,11 @@ function point(k, move) {
 }
 async function ask(text, key) {
   if (busy || !text.trim()) return;
-  waiting = text; const d = await post('ask', {text, key}, '코파일럿이 살펴보는 중입니다.'); waiting = null; render();
+  waiting = text; const d = V.prose ? await Prose.ask(text) || {} : await post('ask', {text, key}, '코파일럿이 살펴보는 중입니다.'); waiting = null; render();
   return d.ok;
 }
 document.addEventListener('click', e => {
+  if (Prose.click(e)) return;
   const li = e.target.closest('[data-lit]');
   if (li && !busy) { const a = li.dataset.lit.split(',').map(Number); lit = a.join() === lit.join() ? [] : a; hot = null; const y = $('names').scrollTop, open = [...document.querySelectorAll('#names details')].map(d => d.open); render(); document.querySelectorAll('#names details').forEach((d, i) => { d.open = open[i]; }); $('names').scrollTop = y; document.querySelector('.grid tr.lit2')?.scrollIntoView({block: 'center'}); return; }
   if (!busy && V?.form && V.name) {
@@ -288,6 +290,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest('button,#drop'); if (!b || busy || b.closest('#dlg,#llm')) return;
   const k = b.closest('.nm1')?.dataset.key, s = b.dataset;
   if (!V.name && Docs.click(e)) return;
+  if (s.prose) { post('prose', {}, '시트마다 읽을 글인지 보는 중입니다.').then(d => d.ok && Prose.readAll()); return; }
   if (b.id === 'up' || b.id === 'drop') $('file').click();
   else if (s.open) open(s.open);
   else if (s.take) post('add', {name: s.take}, '문서를 가져오는 중입니다.').then(d => d.ok && open(d.out.name));
@@ -315,7 +318,7 @@ document.addEventListener('change', e => {
   else if (e.target.id === 'coord') post('coord', {coord: e.target.value}, '문서를 다시 읽는 중입니다.');
   else if (e.target.id === 'file') { upload([...e.target.files]); e.target.value = ''; }
 });
-$('askf').onsubmit = async e => { e.preventDefault(); const t = $('ask').value; if (busy || !t.trim() || !V.form) return; $('ask').value = ''; if (!await ask(t, hot)) $('ask').value = t; };
+$('askf').onsubmit = async e => { e.preventDefault(); const t = $('ask').value; if (busy || !t.trim() || !(V.form || V.prose)) return; $('ask').value = ''; if (!await ask(t, hot)) $('ask').value = t; };
 $('ask').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('askf').requestSubmit(); } };
 addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.id === 'drop') { e.preventDefault(); $('file').click(); } });
 addEventListener('dragover', e => e.preventDefault());

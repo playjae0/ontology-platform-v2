@@ -18,6 +18,7 @@ import time
 from pathlib import Path
 
 import llm
+import prose
 from project import SAMPLE, Refused, _read
 
 WORK = Path(__file__).with_name("ingest_work.py")
@@ -38,6 +39,7 @@ class Ingest:
         self.P, self.dir, self.raw = project, project.root / "ingest", project.state / "raw"
         self.lock, self.by = threading.Lock(), WORK.stat().st_mtime_ns      # by: 읽는 코드가 바뀌면 전에 읽어 둔 것을 쓰지 않는다
         self.seen, self.tree = {}, self.dir / "folders.json"               # seen: 목록의 한 줄(문서 → 파일 시각, 줄), tree: 폴더의 이름과 문서의 자리
+        self.prose = prose.Prose(self)
         self.last, self.step = self.dir / "last.json", self.dir / "step.json"      # 마지막에 넣은 것, 그 뒤에 마지막으로 정한 것
 
     # ------------------------------------------------------------ 저장
@@ -132,18 +134,18 @@ class Ingest:
             self._folders(d)
 
     # ------------------------------------------------------------ 일꾼
-    def work(self, act, name, timeout=600, **kw):
+    def work(self, act, name, timeout=600, tool=WORK, log="ingest.jsonl", **kw):
         P = self.P
         (P.root / "log").mkdir(exist_ok=True)
-        job = {"act": act, "file": str(self.raw / name), "log": str(P.root / "log" / "ingest.jsonl"), **kw}
+        job = {"act": act, "file": str(self.raw / name), "log": str(P.root / "log" / log), **kw}
         try:
-            r = subprocess.run([sys.executable, str(WORK)], input=json.dumps(job, ensure_ascii=False), cwd=str(WORK.parents[2]), env=P.env_of(P.state),
+            r = subprocess.run([sys.executable, str(tool)], input=json.dumps(job, ensure_ascii=False), cwd=str(WORK.parents[2]), env=P.env_of(P.state),
                                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
         except subprocess.TimeoutExpired:
             raise Refused("시간이 너무 오래 걸려 멈췄습니다.") from None
         if r.returncode:
             print(r.stderr[-3000:], file=sys.stderr)
-            raise Refused(("LLM이 답하지 않아 멈췄습니다. 잠시 뒤 다시 눌러 주세요." if llm.ready(self.P.live) else "값이 이미 있는 것과 같은지 판단하려면 LLM이 필요한데 연결되지 않았습니다.") if "gateway" in r.stderr.lower() else "처리하지 못했습니다. 서버 창의 오류를 담당 개발자에게 전하세요.")
+            raise Refused(("LLM이 답하지 않아 멈췄습니다. 잠시 뒤 다시 눌러 주세요." if llm.ready(self.P.live) else "LLM이 필요한 일인데 연결되지 않았습니다.") if "gateway" in r.stderr.lower() else "처리하지 못했습니다. 서버 창의 오류를 담당 개발자에게 전하세요.")
         out = json.loads(r.stdout.strip().splitlines()[-1])
         if not out.pop("ok"):
             raise Refused(out["why"])
@@ -174,7 +176,7 @@ class Ingest:
         if self.seen.get(name, (None,))[0] != at:
             d = self.load(name)
             x, r = d.get("put"), d.get("read")
-            self.seen[name] = at, {"name": name, "up": time.strftime("%Y-%m-%d", time.localtime(at[1])), "form": ((r or {}).get("form") or {}).get("dt"), "need": bool(r) and not r.get("form"),
+            self.seen[name] = at, {"name": name, "up": time.strftime("%Y-%m-%d", time.localtime(at[1])), "form": ((r or {}).get("form") or {}).get("dt"), "need": bool(r) and not r.get("form") and not d.get("prose"), "prose": prose.line(d),
                                    "later": len((r or {}).get("later") or []) if x else 0, "put": x and {"at": x["at"], "in": len(x["result"]["in"]), "rows": x["result"]["rows"]}}
         return self.seen[name][1]
 
@@ -185,7 +187,11 @@ class Ingest:
         rows = [{**self.line(n), "at": F["at"].get(n, "")} for n in self.docs()]
         out = {"ready": bool(P.applied()), "forms": sorted(types), "docs": rows, "folders": F["names"], "samples": [s for s in P.samples() if s not in self.docs()],
                "llm": llm.ready(P.live), "name": None, "chat": [], "picks": {}, "names": []}
-        if name and out["ready"]:
+        d = self.load(name) if name and out["ready"] else None
+        if d and d.get("prose"):                                          # 산문은 양식도 골격도 보지 않으므로 다시 읽지 않는다
+            out.update(name=name, chat=d["chat"], prose=prose.view(d), guide=prose.guide(d["prose"]))
+            return out
+        if d is not None:
             with self.lock:
                 d = self._fresh(name, self.load(name))
             r, last, step, now = d["read"], _read(self.last), _read(self.step), self._print()

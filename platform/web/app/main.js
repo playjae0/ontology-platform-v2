@@ -5,7 +5,7 @@ const body = $('body'), nf = n => Number(n || 0).toLocaleString('ko'), enc = enc
 const get = async u => { const r = await fetch(u, {cache: 'no-store'}), d = await r.json(); if (!r.ok) throw Error(d.why || '읽지 못했습니다.'); return d; };
 const A = (h, t) => `<a href="${h}">${t}</a>`, K = k => `#k=${enc(k)}`, N = i => `#n=${enc(i)}`, R = (a, r, b) => `#r=${enc([a, r, b].join('|'))}`;
 const crumb = (...xs) => `<nav class="crumb" aria-label="지금 자리">${[A('#', '메인'), ...xs].join('<span>›</span>')}</nav>`;
-const state = d => d.need ? '양식 등록 필요' : d.put ? `${nf(d.put.rows)}행 가운데 ${nf(d.put.in)}행 들어감` : '아직 넣지 않음';
+const state = d => d.need ? '양식 등록 필요' : d.prose ? `산문, 목차 ${d.prose.ok}/${d.prose.all} 시트 정함` : d.put ? `${nf(d.put.rows)}행 가운데 ${nf(d.put.in)}행 들어감` : '아직 넣지 않음';
 const from = ps => ps.map(p => { const m = /^(.*?)#(.*)!R(\d+)$/.exec(p); return esc(m ? `${m[1]}, ${m[2]} 시트 ${m[3]}행` : p); }).join('<br>');
 const hue = l => { const i = V.layers.indexOf(l); return i < 0 ? '#7b8494' : OMap.PAL[i % OMap.PAL.length]; }, dot = l => `<i class="dot" style="background:${hue(l)}"></i>`;
 const table = (heads, rows, none) => rows.length ? `<table class="list"><thead><tr>${heads.map(h => `<th${h[0] === '#' ? ' class="n"' : ''}>${h.replace('#', '')}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table>` : `<p class="none">${none}</p>`;
