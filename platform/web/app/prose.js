@@ -3,8 +3,8 @@
 'use strict';
 const Prose = (() => {
   const ROLE3 = {node: '노드', group: '묶음', text: '설명 글'}, SHEET = {read: '읽기', ref: '참고만', skip: '읽지 않음'};
-  let sheet = null, row = null, how = 'cut', tab = 'look', lit = [], doc = null;      // how: cut 조각마다, all 목차와 본문, raw 원문
-  const shut = new Set(), opened = new Set();
+  let sheet = null, row = null, how = 'doc', tab = 'cut', lit = [], doc = null;      // how: doc 문서 그대로, all 목차와 본문. tab: cut 조각, look 살펴볼 곳, row 고른 줄
+  const shut = new Set();
   const P = () => V.prose, S = () => P().read[sheet], info = () => P().sheets.find(s => s.name === sheet), reads = () => P().sheets.filter(s => s.role === 'read');
   const left = () => reads().filter(s => !P().read[s.name]), short = (t, n) => { t = String(t ?? '').replace(/\s+/g, ' '); return t.length > n ? t.slice(0, n) + '…' : t; };
 
@@ -26,7 +26,7 @@ const Prose = (() => {
   const pathOf = p => p.path.map(r => nameOf(r)).join(' › ') || sheet;
 
   function render() {
-    if (doc !== V.name) { doc = V.name; sheet = row = null; shut.clear(); opened.clear(); lit = []; tab = 'look'; }
+    if (doc !== V.name) { doc = V.name; sheet = row = null; shut.clear(); lit = []; tab = 'cut'; }
     if (!P().sheets.some(s => s.name === sheet)) sheet = (reads()[0] || P().sheets[0])?.name;
     document.body.classList.add('prose'); M = null; if (S()) model();
     if (row && !M?.text.has(row)) row = null;
@@ -46,25 +46,19 @@ const Prose = (() => {
 
   // ---------------------------------------------------------------- 가운데
   function body() {
-    const D = $('doc'), s = S(), old = $('ol')?.scrollTop, g = () => G?.sheets.find(x => x.name === sheet);
+    const D = $('doc'), s = S(), was = $('ol') || D.querySelector('.gridbox'), key = [V.name, sheet, how].join('|'), old = was?.dataset.key === key ? was.scrollTop : 0, g = () => G?.sheets.find(x => x.name === sheet);
     if (info()?.role !== 'read') { D.innerHTML = g() ? Sheet.html(g()) : ''; return; }
     if (!s) { D.innerHTML = `<div class="pstart"><p>시트 ${left().length}개의 목차를 읽습니다. 시트마다 30초쯤 걸립니다.</p>${B('data-pread="1"', '목차 읽기', true)}</div>${g() ? Sheet.html(g()) : ''}`; return; }
-    const lock = s.ok ? 'disabled' : '', V2 = [['cut', '조각'], ['all', '목차와 본문'], ['raw', '원문']];
-    D.innerHTML = `<table class="lv"><thead><tr><th>단</th><th>제목</th><th>여기서 자르면</th></tr></thead><tbody>${s.cuts.map(c => level(c, lock)).join('')}</tbody></table>${s.small ? `<div class="psmall"><b>잘게 잘렸습니다.</b> ${s.pieces.length}조각 가운데 반 넘게가 너무 짧습니다. ${s.best && !s.ok ? B(`data-pcut="${s.best}"`, `${s.best}단에서 자르기`, true) : s.best ? '' : '글이 짧은 시트라 어느 단에서 잘라도 짧습니다.'}</div>` : ''}
-      <div class="obar"><div class="seg">${V2.map(([k, t]) => `<button type="button" data-phow="${k}" aria-pressed="${how === k}">${t}</button>`).join('')}</div><span>제목 ${s.tree.heads.length} · 조각 ${s.pieces.length}${s.cuts.some(c => c.on) ? '' : ' · 자른 단이 섞여 있음'}</span><span class="gap"></span>
+    const V2 = [['doc', '문서'], ['all', '목차와 본문']];
+    D.innerHTML = `<div class="obar"><div class="seg">${V2.map(([k, t]) => `<button type="button" data-phow="${k}" aria-pressed="${how === k}">${t}</button>`).join('')}</div><span>제목 ${s.tree.heads.length}개, 조각 ${s.pieces.length}개</span><span class="gap"></span>
         ${s.ok ? B('data-pfix=""', '다시 고치기') : `${B(`data-pundo="1" ${s.undo ? '' : 'disabled'}`, '되돌리기')}${B('data-pfix="1"', '이대로 정하기', true)}`}</div>
-      ${how === 'raw' ? raw(g()) : how === 'cut' ? `<div id="ol" class="cuts2">${cuts2(s)}</div>` : `<div id="ol" class="ol" tabindex="0">${lines()}</div>`}`;
-    if (old && $('ol')) $('ol').scrollTop = old;
+      ${how === 'doc' ? paper(g()) : `<div id="ol" class="ol" tabindex="0">${lines()}</div>`}`;
+    const box = $('ol') || D.querySelector('.gridbox'); if (box) { box.dataset.key = key; box.scrollTop = old; }
   }
   function level(c, lock) {
     const hs = M.by(c.level);
     return `<tr><td>${c.level}</td><td><button type="button" class="lnk" data-plit="${hs.map(h => h.row).join()}">${esc(hs.slice(0, 3).map(h => short(nameOf(h.row), 16)).join(', '))}${hs.length > 3 ? ` 외 ${hs.length - 3}` : ''}</button></td>
       <td><button type="button" class="cutb" ${lock} data-pcut="${c.level}" aria-pressed="${c.on}">${c.n}조각, ${c.min === c.max ? c.min : `${c.min}~${c.max}`}줄</button></td></tr>`;
-  }
-  // 조각마다 제목과 글. 제목이나 줄을 누르면 목차에서 그 자리를 고친다
-  function cuts2(s) {
-    return s.pieces.map((p, i) => `<article class="${lit.includes(p.from) ? 'lit' : ''}"><header><b>${i + 1}</b><h3>${p.path.length ? p.path.map(r => `<button type="button" class="lnk" data-pgo="${r}" data-all="1">${esc(short(nameOf(r), 40))}</button>`).join(' › ') : '<span class="badtx">제목 없음</span>'}</h3><span>${p.lines}줄, ${num(p.chars)}자${p.auto ? ', 길어서 더 나눔' : ''}</span></header>
-      <p>${s.lines.filter(l => l.row >= p.from && l.row <= p.to && !M.off.has(l.row)).slice(0, opened.has(i) ? 1e4 : 4).map(l => `<span data-prow="${l.row}" class="${M.H.has(l.row) ? 'h' : ''}">${esc(l.text)}</span>`).join('')}</p>${p.lines > 4 ? `<button type="button" class="lnk" data-popen="${i}">${opened.has(i) ? '접기' : `나머지 ${p.lines - 4}줄`}</button>` : ''}</article>`).join('');
   }
   function hidden(r) {                                                     // 접은 제목 아래인가
     for (let u = M.H.has(r) ? M.H.get(r).up : M.own.get(r); u != null; u = M.H.get(u)?.up) if (shut.has(u)) return true;
@@ -79,9 +73,17 @@ const Prose = (() => {
       return `<div class="${cls}" data-prow="${r}"><i>${p ? `조각 ${st + 1}` : ''}</i><u>${r}</u><p style="padding-left:${(d - 1) * 22}px">${h && kids.has(r) ? `<button type="button" class="tw" data-pshut="${r}" aria-expanded="${!shut.has(r)}" aria-label="접기와 펴기">${shut.has(r) ? '▸' : '▾'}</button>` : '<span class="tw"></span>'}<span>${esc(l.text)}</span></p><em>${say}</em><s>${p ? `${p.lines}줄${p.auto ? ', 길어서 더 나눔' : ''}` : ''}</s></div>`;
     }).join('');
   }
-  function raw(g) {
+  // 문서 그대로 — 조각이 시작하는 곳마다 띠를 넣고, 오른쪽 칸에 그 줄을 무엇으로 보았는지와 까닭을 적는다
+  function paper(g) {
     if (!g) return '';
-    return Sheet.html(g, {row: r => ({cls: `${M.off.has(r) ? 'off' : M.H.has(r) || r === S().tree.head ? 'hh' : ''} ${r === row ? 'on' : ''} ${lit.includes(r) ? 'lit2' : ''}`, tag: M.off.has(r) ? '읽지 않음' : M.H.has(r) ? `${M.depth.get(r)}단` : ''})});
+    const s = S(), doubt = new Map((s.more || []).flatMap(x => x.rows.map(r => [r, x.say]))), top = r => r === s.tree.head;
+    const at = new Map([...M.start]);
+    return Sheet.html(g, {rows: 3000, wide: 110, look: true, min: 40,
+      before: r => { const i = at.get(r); if (i === undefined) return ''; const p = s.pieces[i]; return `<b>조각 ${i + 1}</b><span>${p.path.length ? p.path.map(x => esc(short(nameOf(x), 40))).join(' › ') : '제목 없음'}</span><em>${p.lines}줄, ${num(p.chars)}자${p.auto ? ', 길어서 더 나눔' : ''}</em>`; },
+      row: r => { const i = M.piece.get(r); return {cls: [i === undefined ? 'np' : i % 2 ? 'p1' : 'p0', M.off.has(r) ? 'off' : M.H.has(r) || top(r) ? 'hh' : '', r === row ? 'on' : '', lit.includes(r) ? 'lit2' : ''].filter(Boolean).join(' ')}; },
+      note: {head: '제목으로 본 줄과 까닭', cell: r => {
+        const h = M.H.get(r), say = top(r) ? '시트의 제목' : M.off.has(r) ? '읽지 않음' : h ? `${M.depth.get(r)}단 제목${h.role ? `, ${ROLE3[h.role]}` : ''}` : '';
+        return `${say ? `<b>${say}</b>` : ''}${h && s.why[r] ? ` ${esc(s.why[r])}` : ''}${doubt.has(r) ? `<strong>${esc(doubt.get(r))}</strong>` : ''}`; }}});
   }
 
   // ---------------------------------------------------------------- 오른쪽
@@ -89,9 +91,12 @@ const Prose = (() => {
     const s = S(), n = s?.look.length || 0;
     $('nacts').innerHTML = '';
     if (!s) { $('tabs').innerHTML = '<h2>목차</h2>'; $('names').innerHTML = ''; return; }
-    $('tabs').innerHTML = [['look', `살펴볼 곳 ${n}`], ['row', row ? `${row}행` : '고른 줄']].map(([k, t]) => `<button type="button" role="tab" data-ptab="${k}" aria-selected="${tab === k}">${t}</button>`).join('');
-    $('names').innerHTML = `<div class="pad">${tab === 'look' ? look(s) : one(s)}</div>`;
+    $('tabs').innerHTML = [['cut', `조각 ${s.pieces.length}`], ['look', `살펴볼 곳 ${n}`], ['row', row ? `${row}행` : '고른 줄']].map(([k, t]) => `<button type="button" role="tab" data-ptab="${k}" aria-selected="${tab === k}">${t}</button>`).join('');
+    $('names').innerHTML = `<div class="pad">${tab === 'cut' ? cuts(s) : tab === 'look' ? look(s) : one(s)}</div>`;
   }
+  const cuts = s => `<table class="lv"><thead><tr><th>단</th><th>제목</th><th>여기서 자르면</th></tr></thead><tbody>${s.cuts.map(c => level(c, s.ok ? 'disabled' : '')).join('')}</tbody></table>
+      ${s.small ? `<div class="psmall"><b>잘게 잘렸습니다.</b> ${s.best && !s.ok ? B(`data-pcut="${s.best}"`, `${s.best}단에서 자르기`, true) : s.best ? '' : '글이 짧은 시트라 어느 단에서 잘라도 짧습니다.'}</div>` : ''}
+      <ol class="plist">${s.pieces.map((p, i) => `<li><button type="button" data-pband="${i}"><b>${i + 1}</b><span>${p.path.length ? esc(p.path.map(r => short(nameOf(r), 30)).join(' › ')) : '제목 없음'}</span><em>${num(p.chars)}자</em></button></li>`).join('')}</ol>`;
   const look = s => s.look.length ? s.look.map(x => `<div class="made1"><b>${esc(x.say)}</b>${x.rows.slice(0, 6).map(r => `<button type="button" class="lnk ln1" data-pgo="${r}">${r}행 ${esc(short(M.text.get(r), 34))}</button>`).join('')}${x.rows.length > 6 ? `<button type="button" class="lnk ln1" data-plit="${x.rows.join()}">모두 ${x.rows.length}줄 짚기</button>` : ''}</div>`).join('') : '<p>따로 살펴볼 곳이 없습니다.</p>';
   function one(s) {
     if (!row) return '<p>목차에서 줄을 누르세요.</p>';
@@ -120,7 +125,7 @@ const Prose = (() => {
   // ---------------------------------------------------------------- 하는 일. 처리했으면 true
   const toc = ops => post('toc', {sheet, ops}, '다시 자르는 중입니다.');      // 고침 → 엔진의 자르기 → 새 조각
   function go(r, move) {
-    row = r || null; lit = []; if (row && how === 'cut') how = 'all'; if (row) { tab = 'row'; for (let u = M.H.get(row)?.up ?? M.own.get(row); u != null; u = M.H.get(u)?.up) shut.delete(u); }
+    row = r || null; lit = []; if (row) { tab = 'row'; for (let u = M.H.get(row)?.up ?? M.own.get(row); u != null; u = M.H.get(u)?.up) shut.delete(u); }
     render(); if (move) see();
   }
   const see = () => (document.querySelector('#ol .on,#ol .lit') || document.querySelector('.grid tr.on,.grid tr.lit2'))?.scrollIntoView({block: 'center'});
@@ -131,13 +136,13 @@ const Prose = (() => {
   function click(e) {
     if (!V?.prose || busy) return false;
     const b = e.target.closest('button'), s = b?.dataset || {}, r = e.target.closest('[data-prow]')?.dataset.prow ?? e.target.closest('.grid tr')?.querySelector('th.r')?.dataset.r;
-    if ('plit' in s) { if (s.psheet) { sheet = s.psheet; render(); } lit = s.plit.split(',').map(Number); row = null; how = 'all'; shut.clear(); render(); see(); }
-    else if (s.psheet) { sheet = s.psheet; row = null; lit = []; tab = 'look'; shut.clear(); render(); }
+    if ('plit' in s) { if (s.psheet) { sheet = s.psheet; render(); } lit = s.plit.split(',').map(Number); row = null; shut.clear(); render(); see(); }
+    else if (s.psheet) { sheet = s.psheet; row = null; lit = []; tab = 'cut'; shut.clear(); render(); }
     else if (s.pread) readAll();
     else if (s.phow) { how = s.phow; render(); see(); }
     else if (s.pshut) { const x = +s.pshut; shut.has(x) ? shut.delete(x) : shut.add(x); render(); }
-    else if (s.popen) { const x = +s.popen; opened.has(x) ? opened.delete(x) : opened.add(x); render(); }
-    else if (s.pcut) { opened.clear(); toc([{do: 'cutlevel', level: +s.pcut}]); }
+    else if (s.pband) { how = 'doc'; render(); document.querySelectorAll('.grid tr.band')[+s.pband]?.scrollIntoView({block: 'start'}); }
+    else if (s.pcut) toc([{do: 'cutlevel', level: +s.pcut}]);
     else if (s.pundo) post('tocundo', {sheet}, '되돌리는 중입니다.');
     else if ('pfix' in s) post('tocfix', {sheet, on: !!s.pfix});
     else if (s.ptab) { tab = s.ptab; render(); }
@@ -145,7 +150,7 @@ const Prose = (() => {
     else if (s.pop) toc([{do: s.pop, row, ...(s.role ? {role: s.role} : {}), ...('on' in s ? {on: !!s.on} : {})}]);
     else if ('pans' in s) post('tocanswer', {yes: !!s.pans}, '고치는 중입니다.');
     else if (s.ptable) { if (confirm('산문으로 읽은 목차를 지우고, 이 문서를 어떻게 넣을지 처음부터 다시 고를까요?')) post('table', {}); }
-    else if (r && M && !b?.closest('#setup')) go(+r === row ? null : +r, how === 'cut');
+    else if (r && M && !b?.closest('#setup')) go(+r === row ? null : +r);
     else return false;
     return true;
   }

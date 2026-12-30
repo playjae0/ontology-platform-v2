@@ -1,4 +1,4 @@
-/* 산문의 목차 — 위는 단마다의 표, 아래는 목차와 본문. 줄의 왼쪽 띠가 조각이다 */
+/* 산문의 목차 — 가운데는 문서, 오른쪽은 조각과 살펴볼 곳. 줄의 왼쪽 띠가 조각이다 */
 .prose .gap{flex:1}
 .shs{display:flex;gap:2px;flex-wrap:wrap;flex:1}
 #tools .shs button{border:0;border-radius:0;background:none;min-height:40px;padding:2px 12px 4px;text-align:left;font-size:14px;line-height:1.3}
@@ -31,7 +31,6 @@ table.lv{border-collapse:collapse;width:100%;font-size:14px;flex:none}
 .ol .top em{color:var(--ink);font-weight:700}
 .ol .off p{color:var(--sub);text-decoration:line-through}
 .ol .ch{background:var(--warnbg)}.ol .lit{background:var(--mist)}.ol .on,.ol .on:hover{background:var(--mist);box-shadow:inset 0 0 0 2px var(--acc)}
-.grid tr.hh td{font-weight:700}
 #names .ln1{display:block;text-align:left;min-height:26px;color:var(--ink)}
 .ptext{font-weight:700;margin:4px 0;white-space:pre-line}.pchain{margin:0 0 6px;font-size:13.5px}
 .prow{display:grid;grid-template-columns:78px minmax(0,1fr);gap:4px 10px;align-items:center;border-top:1px solid var(--line);padding:7px 0;font-size:13.5px}.prow>span{color:var(--sub)}
@@ -42,10 +41,15 @@ table.lv{border-collapse:collapse;width:100%;font-size:14px;flex:none}
 /* 기다리는 말은 화면을 밀지 않게 아래에 띄운다 */
 .prose #notice .run{position:fixed;left:calc(var(--nav) + 16px);bottom:46px;z-index:12;background:var(--ink);color:var(--bg);padding:8px 16px;border-radius:8px}
 @media(max-width:1000px){.work:has(.ol){height:auto}.ol{max-height:70vh}.lv small{display:block;margin:2px 0 0}.ol>div{grid-template-columns:52px 34px minmax(0,1fr) auto}.ol s{display:none}}
-/* 조각마다 보기 */
-.cuts2{flex:1;min-height:160px;overflow:auto;border-top:1px solid var(--line);font-size:14px}
-.cuts2 article{border-bottom:1px solid var(--line);padding:9px 8px 9px 0}.cuts2 article.lit{background:var(--mist)}
-.cuts2 header{all:unset;display:flex;gap:10px;align-items:baseline}.cuts2 header b{flex:0 0 28px;text-align:right;font-variant-numeric:tabular-nums}.cuts2 h3{flex:1;margin:0;font-size:14.5px}.cuts2 header>span{font-size:13px;color:var(--sub);white-space:nowrap;font-variant-numeric:tabular-nums}
-.cuts2 h3 .lnk{color:var(--ink);text-decoration:none;font-weight:700;text-align:left}.cuts2 h3 .lnk:hover{text-decoration:underline}
-.cuts2 p{margin:3px 0 0 38px}.cuts2 p span{display:block;cursor:pointer;white-space:pre-line}.cuts2 p span:hover{text-decoration:underline}.cuts2 p .h{font-weight:700}.cuts2 article>.lnk{margin-left:38px}
+/* 문서 그대로 — 조각의 띠와 판단 칸 */
+.prose .grid td{white-space:pre-wrap;font-size:14px}
+.prose .grid .p0 th.r{border-left:5px solid light-dark(#4d9f7c,#2f8a63)}.prose .grid .p1 th.r{border-left:5px solid light-dark(#8fb2de,#4a6f9e)}
+.prose .grid .band td{position:sticky;top:29px;z-index:2;padding:6px 10px;color:#fff;border:0;cursor:default}
+.prose .grid .band.p0 td{background:#1f6b4b}.prose .grid .band.p1 td,.prose .grid .band.np td{background:#35588a}
+.band b,.band span{margin-right:14px}.band em{font-style:normal;font-variant-numeric:tabular-nums}
+.prose .grid .note{border-left:2px solid var(--line);font-size:13px;font-weight:400;text-align:left;white-space:normal}.prose .grid td.note b{margin-right:4px}.note strong{display:block;color:var(--bad)}
+.prose .grid .off td:not(.note){color:var(--sub);text-decoration:line-through}
+.plist{list-style:none;margin:10px 0 0;padding:0}.plist li{border-bottom:1px solid var(--line)}
+.plist button{all:unset;box-sizing:border-box;width:100%;display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:8px;padding:7px 2px;font-size:14px;cursor:pointer}.plist button:hover{background:var(--soft)}.plist button:focus-visible{outline:2px solid var(--acc)}
+.plist em{font-style:normal;font-size:13px;color:var(--sub);font-variant-numeric:tabular-nums}
 .psmall{background:var(--warnbg);padding:7px 12px;font-size:14px;flex:none}.psmall button{min-height:32px;padding:3px 12px;margin-left:8px}
