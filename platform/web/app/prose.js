@@ -78,7 +78,7 @@ const Prose = (() => {
     if (!g) return '';
     const s = S(), doubt = new Map((s.more || []).flatMap(x => x.rows.map(r => [r, x.say]))), top = r => r === s.tree.head;
     const at = new Map([...M.start]);
-    return Sheet.html(g, {rows: 3000, wide: 110, look: true, min: 40,
+    return Sheet.html(g, {rows: 3000, wide: Math.max(38, Math.floor(($('doc').clientWidth - 450) / 7.4)), look: true, min: 40,
       before: r => { const i = at.get(r); if (i === undefined) return ''; const p = s.pieces[i]; return `<b>조각 ${i + 1}</b><span>${p.path.length ? p.path.map(x => esc(short(nameOf(x), 40))).join(' › ') : '제목 없음'}</span><em>${p.lines}줄, ${num(p.chars)}자${p.auto ? ', 길어서 더 나눔' : ''}</em>`; },
       row: r => { const i = M.piece.get(r); return {cls: [i === undefined ? 'np' : i % 2 ? 'p1' : 'p0', M.off.has(r) ? 'off' : M.H.has(r) || top(r) ? 'hh' : '', r === row ? 'on' : '', lit.includes(r) ? 'lit2' : ''].filter(Boolean).join(' ')}; },
       note: {head: '제목으로 본 줄과 까닭', cell: r => {
