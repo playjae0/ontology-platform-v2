@@ -1,9 +1,9 @@
 /* 양식 등록 — 문서는 화면에 고정하고, 묻는 것은 문서 위에서 묻는다 */
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .c1{--t:#2563c9}.c2{--t:#00804d}.c3{--t:#7440c4}.c4{--t:#0b7289}.c5{--t:#666c78}.cu{--t:#c9213d}.c0{--t:#9aa0aa}
-.work{display:grid;grid-template-columns:minmax(0,1fr) 430px;height:calc(100vh - 34px - var(--top))}
+.work{display:grid;grid-template-columns:minmax(0,1fr) var(--aw,430px);height:calc(100vh - 34px - var(--top))}
 .work main{padding:12px 16px 10px;display:flex;flex-direction:column;gap:8px;overflow:hidden}
-.work aside{position:static;display:grid;grid-template-rows:minmax(0,46%) minmax(0,1fr);height:100%;overflow:hidden;align-self:stretch}
+.work aside{position:static;display:grid;grid-template-rows:minmax(0,var(--ah,46%)) minmax(0,1fr);height:100%;overflow:hidden;align-self:stretch}
 .work section{margin:0}
 #doc{flex:1;min-height:0;display:flex;flex-direction:column;gap:6px}#doc>.sub{margin:0}
 .gridbox{flex:1;min-height:0;overflow:auto;border:1px solid var(--line);border-radius:8px}
@@ -96,7 +96,7 @@ table.grid{border-collapse:separate;border-spacing:0;font-size:13px;table-layout
 button.lnk{border:0;background:none;padding:0;min-height:0;color:var(--acc);text-decoration:underline;font:inherit;text-align:left}
 .made,.made ul{list-style:none;margin:0;padding:0}.made ul{margin-left:12px;padding-left:12px;border-left:2px solid var(--line)}.made li{margin:6px 0}.made .rel{font:600 12px Consolas,monospace;color:var(--sub)}.made>li{border-top:1px solid var(--line);padding-top:6px}.clash td{background:var(--warnbg)}
 .seal{position:sticky;bottom:-16px;background:var(--bg);border-top:1px solid var(--line);margin:12px -20px -16px;padding:10px 20px 14px;display:grid;gap:8px}.seal .says,.seal .problem{margin:0;max-height:24vh;overflow:auto}.seal .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0}.seal .ok{color:var(--acc);font-weight:700}
-.work.booked{grid-template-columns:minmax(0,1fr) 340px 430px}#book{overflow:auto;border-left:1px solid var(--line);padding:0 12px 14px;font-size:13.5px}#book[hidden]{display:none}#book .top{position:sticky;top:0;background:var(--bg);display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}#book h2,#onto h2{font-size:14.5px;margin:0}
+.work.booked{grid-template-columns:minmax(0,1fr) 340px var(--aw,430px)}#book{overflow:auto;border-left:1px solid var(--line);padding:0 12px 14px;font-size:13.5px}#book[hidden]{display:none}#book .top{position:sticky;top:0;background:var(--bg);display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}#book h2,#onto h2{font-size:14.5px;margin:0}
 #menu .grp{display:grid;grid-template-columns:62px 1fr;gap:4px 8px;align-items:start;margin:7px 0}#menu .grp>b{font-size:12.5px;color:var(--sub);font-weight:500;padding-top:5px}#menu .grp>div{display:flex;flex-wrap:wrap;gap:3px}#menu .grp .r{display:inline-flex;width:auto;min-height:30px;padding:3px 7px}#menu .grp+.grp{border-top:1px solid var(--line);padding-top:7px}
 .seal a.mini,#tools a.mini{border:1px solid var(--line);border-radius:7px;padding:5px 10px;color:var(--ink);text-decoration:none}
 .big .fmap .cat{font-size:12px}
@@ -136,7 +136,7 @@ table.ba{width:100%;border-collapse:collapse;font-size:13.5px;margin-top:8px;whi
 .steps{display:flex;gap:4px 6px;flex-wrap:wrap;list-style:none;margin:0;padding:0;font-size:13px;color:var(--sub)}
 .steps li+li::before{content:"→";margin-right:6px;color:var(--sub);font-weight:400}
 .steps [aria-current]{color:var(--ink);font-weight:700}.steps .past{color:var(--acc)}
-.work.var aside{grid-template-rows:minmax(0,62%) minmax(0,1fr)}
+.work.var aside{grid-template-rows:minmax(0,var(--ah,62%)) minmax(0,1fr)}
 #ontobody h3{font-size:13px;color:var(--sub);font-weight:500;margin:12px 0 2px}
 .role{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:4px 10px;align-items:start;border-top:1px solid var(--line);padding:6px 4px 6px 8px;border-left:3px solid transparent}
 .role .what small{display:block;color:var(--sub);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

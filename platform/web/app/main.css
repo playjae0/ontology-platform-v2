@@ -1,8 +1,8 @@
 /* 메인 — 현황의 수, 온톨로지 맵, 표. 눌러서 들어간 자리도 같은 표 모양을 쓴다. 바탕은 색을 섞지 않은 흰색과 회색이다 */
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-.mainp{display:grid;grid-template-columns:minmax(0,1fr) 360px;height:calc(100vh - 34px - var(--top))}
+.mainp{display:grid;grid-template-columns:minmax(0,1fr) var(--aw,360px);height:calc(100vh - 34px - var(--top))}
 .mainp>main{overflow:auto;padding:18px 22px 28px;background:light-dark(#f4f5f7,#101214)}
-.mainp>aside{position:static;height:100%}.mainp .chat{height:100%}
+.mainp>aside{position:relative;height:100%}.mainp .chat{height:100%}
 .mainp h1{font-size:20px;margin:0 0 10px;display:flex;align-items:center;gap:8px}.mainp main h2{font-size:14.5px;margin:0 0 8px}
 .mainp main section{margin:0 0 14px}
 .box{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:12px 14px}

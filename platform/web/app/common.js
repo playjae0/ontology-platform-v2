@@ -21,6 +21,27 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '
   let s = false; try { s = localStorage.getItem(key) === 'shut'; } catch { /* 처음에는 펴 둔다 */ }
   set(s); c.querySelector('.top').append(b);
 })();
+// 경계를 끌어 오른쪽의 넓이와 코파일럿의 높이를 바꾼다. 화면마다 따로 기억하고, 두 번 누르면 처음 크기로 돌아간다
+(() => {
+  const A = document.querySelector('aside'), c = document.querySelector('aside>.chat'), R = document.documentElement.style, page = document.querySelector('header').dataset.page; if (!A) return;
+  function grip(at, cls, name, v, now, fit, unit) {
+    const g = document.createElement('div'), key = `size${page}${v}`; let on = false;
+    const put = (x, keep) => { x = Math.round(fit(x) * 10) / 10; R.setProperty(v, unit === 'px' ? `min(${x}px,60vw)` : x + unit); if (keep) try { localStorage.setItem(key, x); } catch { /* 저장하지 못해도 바뀐다 */ } };
+    g.className = 'grip ' + cls; g.tabIndex = 0; g.title = '끌어서 크기를 바꿉니다. 두 번 누르면 처음 크기로 돌아갑니다';
+    g.setAttribute('role', 'separator'); g.setAttribute('aria-orientation', cls === 'gx' ? 'vertical' : 'horizontal'); g.setAttribute('aria-label', name);
+    g.onpointerdown = e => { on = true; g.setPointerCapture(e.pointerId); g.classList.add('on'); e.preventDefault(); };
+    g.onpointermove = e => { if (on) put(now(e)); };
+    g.onpointerup = g.onpointercancel = e => { if (on) { on = false; g.classList.remove('on'); if (e.type === 'pointerup') put(now(e), true); } };
+    g.ondblclick = () => { R.removeProperty(v); try { localStorage.removeItem(key); } catch { /* 저장된 것이 없다 */ } };
+    g.onkeydown = e => { const s = {ArrowLeft: 1, ArrowUp: -1, ArrowRight: -1, ArrowDown: 1}[e.key]; if (!s || (cls === 'gx') !== /Left|Right/.test(e.key)) return; e.preventDefault(); const b = A.getBoundingClientRect(); put(cls === 'gx' ? b.width + s * 24 : (c.getBoundingClientRect().top - b.top) / b.height * 100 + s * 3, true); };
+    at.append(g);
+    let x = null; try { x = localStorage.getItem(key); } catch { /* 처음 크기로 */ }
+    if (x && +x) put(+x);
+  }
+  const edge = () => A.getBoundingClientRect();
+  grip(A, 'gx', '오른쪽 넓이', '--aw', e => edge().right - e.clientX, x => Math.max(260, Math.min(x, innerWidth * .6)), 'px');
+  if (c) grip(c, 'gy', '코파일럿 높이', '--ah', e => (e.clientY - edge().top) / edge().height * 100, x => Math.max(12, Math.min(x, 86)), '%');
+})();
 const hi = t => `<div class="msg hi">${esc(t)}</div>`;                      // 코파일럿의 첫 말
 
 const llmBox = document.createElement('div');

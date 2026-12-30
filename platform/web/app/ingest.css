@@ -1,5 +1,5 @@
 /* 문서 인입 — 왼쪽은 원문, 오른쪽은 골격에서 찾지 못한 이름. 넓이와 원문 모양은 register.css의 것을 쓴다 */
-.work aside{grid-template-rows:minmax(0,58%) minmax(0,1fr)}
+.work aside{grid-template-rows:minmax(0,var(--ah,58%)) minmax(0,1fr)}
 #names{flex:1;overflow:auto;font-size:14px}
 #names>p{padding:10px 14px;margin:0}
 .nm1{border-bottom:1px solid var(--line);padding:9px 14px}
